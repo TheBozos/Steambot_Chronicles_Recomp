@@ -185,9 +185,10 @@ colours and the ambient, 76 the fog.
   skinning matrix (the bone's world matrix x its bind matrix, from the coordinate's +0x40 and +0xd8 +0x90) in the
   scratchpad at slot x 0x40; a native site after it (0x23a898) skins each vertex (the weighted sum of position x
   bone) and draws it through Object x Screen.
-- Lighting (types 72 with flags +8 & 0x60000000, and 88): the object's normalised rows times the light directions
-  (VU 64-66), their colours (VU 72-74) and the ambient (VU 75): ambient + the sum of max(0, normal . direction) x
-  colour. `SBC_3D_NO_LIGHTS=1` turns it off, `SBC_3D_OFF=1` the whole 3D.
+- Lighting (type 88, and the water): the light directions (VU 64-66, already in the normals' space: the VU program,
+  0x1f70, dots them with the normal as they are; turning them by the object's rows again darkened the characters' skin),
+  their colours (VU 72-74) and the ambient (VU 75): (ambient + the sum of max(0, normal . direction) x colour) x VU56 +
+  VU57. `SBC_3D_NO_LIGHTS=1` turns it off, `SBC_3D_OFF=1` the whole 3D.
 
 The textures first did not load: the game's file loader (0x2a1840) reads each archive into an IOP buffer at 0xd0000
 (`sceCdReadIOPm`) and takes every file back with `sceSifGetOtherData`, which BozoEngine did not answer: the guest's

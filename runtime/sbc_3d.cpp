@@ -112,12 +112,17 @@ namespace sbc::draw3d
             Matrix light, colour;
             matrixAt(spr, 0x240u + 64u * 16u, light);
             matrixAt(spr, 0x240u + 72u * 16u, colour);
+            // VU 64-66 already hold the directions in the space of the vertex normals (the VU program dots them with the
+            // normal as they are, 0x1f70); SBC_3D_LIGHTS_OBJECT=1 turns them by the object's rows again (a diagnostic).
+            static const bool raw = std::getenv("SBC_3D_LIGHTS_OBJECT") == nullptr;
+            static const float sign = std::getenv("SBC_3D_LIGHTS_NEGATE") ? -1.0f : 1.0f; // a diagnostic
             for (int i = 0; i < 3; ++i)
             {
                 const float length = std::sqrt(object[i][0] * object[i][0] + object[i][1] * object[i][1] + object[i][2] * object[i][2]);
                 const float k = length > 0 ? 1.0f / length : 0.0f;
                 for (int j = 0; j < 3; ++j)
-                    l.direction[i][j] = k * (object[i][0] * light[0][j] + object[i][1] * light[1][j] + object[i][2] * light[2][j]);
+                    l.direction[i][j] = sign * (raw ? light[i][j]
+                                                    : k * (object[i][0] * light[0][j] + object[i][1] * light[1][j] + object[i][2] * light[2][j]));
             }
             for (int j = 0; j < 3; ++j)
                 for (int c = 0; c < 3; ++c)
@@ -1065,6 +1070,14 @@ namespace sbc::draw3d
                         g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
         const Lights lights = lightsOf(spr, object);
+        if (static int traced = 0; std::getenv("SBC_TRACE_LIGHTS") && traced++ < 3)
+        {
+            const float *v = reinterpret_cast<const float *>(spr + 0x240u + 64u * 16u);
+            for (int q = 0; q < 12; ++q)
+                std::printf("[sbc:lights] VU%d %g %g %g %g\n", 64 + q, v[4 * q], v[4 * q + 1], v[4 * q + 2], v[4 * q + 3]);
+            const float *m = reinterpret_cast<const float *>(spr + 0x240u + 56u * 16u);
+            std::printf("[sbc:lights] VU56 %g %g %g %g VU57 %g %g %g %g\n", m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]);
+        }
         const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
         std::vector<Vertex> lists[4];
         batches(prim + 0x30, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
