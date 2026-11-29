@@ -108,6 +108,21 @@ libraries build them (found by their messages): g2d sprites and fonts (0x221000-
 decoding (`Tim2DecodeTex` near 0x26b3xx), the IMD/g3d model drivers (0x228000-0x22f000). The next step answers g2d and
 the texture system natively (Onimusha's way: the game's own draw calls, not its GIF packets), drawn in bucket order.
 
+What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use):
+- `g2dSpriteSetPkt(sprite)` 0x222780 (71 callers): the texture at `sprite+0x40` (a descriptor: +0 texture id, +2/+4
+  width and height, +8/+0xa/+0xc/+0xe the UV rectangle in texels); `TexGetTEXimage(id)` 0x260c00 (`gp-0x7cc0`
+  table, `gp-0x7ccc` count; 0x7ff0-0x7ff2 the frame buffers); `TexLoadImagePacket2(img, 1)` 0x261a20 returns TEX0,
+  set with A+D; GS state helpers 0x262720, 0x262aa0, 0x2627b0, 0x262b50; the quad from 0x221870(sprite, template).
+- 0x221870: a matrix (VU0 macro) from the sprite's position (+0/+2, shorts), pivot (+0xc/+0xe), scale
+  (+0x10/+0x14), rotations (+0x20/+0x24/+0x28, 0x222010/0x222150/0x2222a0) and screen terms at `gp-0x7fe4/-0x7fe0`
+  and `gp-0x7fec/-0x7fe8`; the corners (0,0), (0,h), (w,0), (w,h) through it. Flags (+8) & 3: a 4-vertex
+  triangle strip (rotated), else a GS sprite; & 4 point sampling (UV + 8 half texel vs + 1); & 0x100 another
+  blend.
+- TEXimage: +0 the levels' image-transfer packets (BITBLTBUF +0x30 + 8 x level, offsets +0x68), +0x10 the CLUT's
+  (+0x50), TEX0 bits +0x20 / CLUT bits +0x28, the result cached at +0x58, sizes +0x64 / +0x66, the levels - 1 at
+  +0x74, flags +0x76 (0x1000 texels, 0x2000 CLUT, 1 resident). The packets point at the TIM2 texels in EE memory:
+  decoded natively from there (linear, no GS memory), keyed by the texture.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's: the engine's libmpeg runs it with `sdkDemux` (`runtime/sbc_main.cpp`).
