@@ -10,8 +10,8 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 ![Platform](https://img.shields.io/badge/platform-Windows%20(Linux%20later)-1b8cff)
 ![Compiler](https://img.shields.io/badge/compiler-GCC%20%7C%20Clang-1b8cff)
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine-17a35b)
-![Status](https://img.shields.io/badge/status-starting-e0a100)
-![Goal](https://img.shields.io/badge/first%20goal-main%20menu-8a5cf6)
+![Status](https://img.shields.io/badge/status-main%20menu-17a35b)
+![Goal](https://img.shields.io/badge/first%20goal-main%20menu%20reached-17a35b)
 
 </div>
 
@@ -30,15 +30,25 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 |---|:---:|
 | Disc layout, executable sections and code overlays mapped | ✅ |
 | Whole program recompiled by bozo-recomp (12,134 functions + 55 code overlays) | ✅ |
-| Library symbol map for the executable (201 of the engine's 277 names) | ✅ |
+| Library symbol map for the executable (207 of the engine's 277 names) | ✅ |
 | Port build (`sbc-headless`, `steambot`) linked against BozoEngine | ✅ |
-| IOP sound modules statically compiled (Sony modsound, CDVDSTM, Irem's IREMSND) | ✅ |
-| Boot: kernel, SIF, CD, IOP modules (85 frames, waits on the render scheduler) | 🔧 |
-| First frame drawn natively | ⏳ |
-| Title screen and menus | ⏳ |
+| IOP sound modules statically compiled (Sony modsound, CDVDSTM, Irem's IREMSND, its CD streaming) | ✅ |
+| Boot: kernel, SIF, CD, IOP modules, the render scheduler answered natively | ✅ |
+| 2D drawn natively: the game's sprite calls and its TIM2 textures, no GIF packets read | ✅ |
+| Title screen and main menu | ✅ |
+| Intro movies (skipped for now: BozoEngine's libmpeg callbacks) | 🔧 |
+| Text (the game's font system), the 3D | ⏳ |
 | Gameplay | ⏳ |
 | Save states, memory-card saves | ⏳ |
 | Linux build | ⏳ |
+
+## Screenshots
+
+<div align="center">
+  <img src="docs/screenshots/2026-11-29-title.png" width="400" alt="The title screen: the town in a brass frame over a brick wall, PUSH START BUTTON, the Steambot Chronicles logo and Irem's copyright">
+  <img src="docs/screenshots/2026-11-29-main-menu.png" width="400" alt="The main menu: START, CONTINUE, TUTORIAL and two locked entries over the town's slideshow">
+  <br><sub>2026-11-29: the title screen and the main menu, every sprite drawn from the game's own sprite calls and TIM2 data.</sub>
+</div>
 
 ## Building
 

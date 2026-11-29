@@ -171,7 +171,68 @@ namespace sbc::render
             }
             return v;
         }
+
+        // SBC_TRACE_GIF=<kick>: that frame's DIRECT GIF packets as tags, A+D writes and image sizes (a diagnostic for
+        // reading which of the game's functions drew what; nothing is drawn from it).
+        void traceGif(const std::vector<uint8_t> &s)
+        {
+            auto word = [&](size_t i) { uint32_t w; std::memcpy(&w, s.data() + i, 4); return w; };
+            auto dword = [&](size_t i) { uint64_t w; std::memcpy(&w, s.data() + i, 8); return w; };
+            uint32_t cl = 1, wl = 1;
+            size_t at = 0;
+            while (at + 4 <= s.size())
+            {
+                const uint32_t code = word(at), cmd = (code >> 24) & 0x7Fu, imm = code & 0xFFFFu, num = (code >> 16) & 0xFFu;
+                at += 4;
+                if (cmd >= 0x60u)
+                {
+                    const uint32_t vn = (cmd >> 2) & 3u, vl = cmd & 3u, n = num ? num : 256u;
+                    const uint32_t bits = vl == 3u ? 16u : (32u >> vl) * (vn + 1u);
+                    const uint32_t elements = cl >= wl ? n : (n / wl) * cl + std::min(n % wl, cl);
+                    at += (elements * bits + 31u) / 32u * 4u;
+                    continue;
+                }
+                if (cmd == 0x01) { cl = imm & 0xFFu; wl = (imm >> 8) & 0xFFu; }
+                else if (cmd == 0x20) at += 4;
+                else if (cmd == 0x30 || cmd == 0x31) at += 16;
+                else if (cmd == 0x4A) at += (num ? num : 256u) * 8u;
+                else if (cmd == 0x50 || cmd == 0x51)
+                {
+                    const size_t end = at + (imm ? imm : 65536u) * 16u;
+                    std::printf("[sbc:gif] DIRECT %u qw at %zu\n", imm, at);
+                    while (at + 16 <= end && at + 16 <= s.size())
+                    {
+                        const uint64_t lo = dword(at), hi = dword(at + 8);
+                        const uint32_t nloop = lo & 0x7FFFu, flg = (lo >> 58) & 3u, nreg = (lo >> 60) ? uint32_t(lo >> 60) : 16u;
+                        at += 16;
+                        std::printf("[sbc:gif]   tag nloop %u flg %u nreg %u eop %u pre %u prim %03llx regs %016llx\n", nloop,
+                                    flg, nreg, unsigned((lo >> 15) & 1), unsigned((lo >> 46) & 1),
+                                    static_cast<unsigned long long>((lo >> 47) & 0x7FF), static_cast<unsigned long long>(hi));
+                        if (flg == 0)
+                        {
+                            for (uint32_t i = 0; i < nloop * nreg && at + 16 <= end; ++i, at += 16)
+                            {
+                                const uint32_t r = (hi >> (4 * (i % nreg))) & 15u;
+                                if (r == 0xE)
+                                    std::printf("[sbc:gif]     A+D %02llx = %016llx\n", static_cast<unsigned long long>(dword(at + 8) & 0xFF),
+                                                static_cast<unsigned long long>(dword(at)));
+                                else if (i < 4 * nreg)
+                                    std::printf("[sbc:gif]     r%x %016llx %016llx\n", r, static_cast<unsigned long long>(dword(at)),
+                                                static_cast<unsigned long long>(dword(at + 8)));
+                            }
+                        }
+                        else if (flg == 1)
+                            at += (nloop * nreg + 1) / 2 * 16;
+                        else
+                            at += nloop * 16;
+                    }
+                    at = end;
+                }
+            }
+        }
     } // namespace
+
+    uint64_t frames() { return g_frames; }
 
     bool registerSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc)
     {
@@ -213,6 +274,8 @@ namespace sbc::render
             bool complete = false;
             const std::vector<uint8_t> s = stream(chain, complete);
             const VifTally v = tally(s);
+            if (const char *g = std::getenv("SBC_TRACE_GIF"); g && g_frames == std::strtoull(g, nullptr, 0))
+                traceGif(s);
             std::printf("[sbc:kick] frame %llu chain %08x: %zu bytes%s; DIRECT %u (%llu qw), UNPACK %u (%llu words), MSCAL %u, "
                         "MSCNT %u, MPG %u (%llu pairs), FLUSH %u/%u/%u, STROW %u, MSKPATH3 %u%s\n",
                         static_cast<unsigned long long>(g_frames), chain, s.size(), complete ? "" : " (cut)",
@@ -246,6 +309,7 @@ namespace sbc::render
             k.wakeupThread(main, true);
         }
         ++g_frames;
+        draw2d::publish();
         bozo::port::host(rt).frameEnd(rt, ctx);
         return true;
     }

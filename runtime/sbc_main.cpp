@@ -219,6 +219,7 @@ int main(int argc, char **argv)
                 std::fclose(f);
             }
         std::printf("[sbc] frames=%llu end=%s\n", (unsigned long long)frames, host.endReason().c_str());
+        sbc::probe::report();
         // SBC_THREADS_END=1: every thread at the end, each of its contexts (pc, ra, sp): where a deadlock waits.
         if (std::getenv("SBC_THREADS_END"))
             for (const auto &[id, t] : d.kernel().threads())

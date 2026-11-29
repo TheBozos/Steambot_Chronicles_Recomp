@@ -94,7 +94,7 @@ namespace sbc
             case 0x00263f0cu: // native site: sd: DISPLAY1
             case 0x00263f10u: // native site: sd: EXTWRITE
                 return render::registerSite(rdram, ctx, rt, pc);
-            default: return false;
+            default: return probe::site(rdram, ctx, rt, pc);
             }
         }
     } // namespace
@@ -111,6 +111,7 @@ namespace sbc
         r.registerFunction(0x2405f0, returnZero);
         if (!std::getenv("SBC_MOVIES"))
             r.registerFunction(0x271390, skipMovie);
+        draw2d::install(r);
         r.nativeGraphics(&nativeInstruction);
     }
 } // namespace sbc

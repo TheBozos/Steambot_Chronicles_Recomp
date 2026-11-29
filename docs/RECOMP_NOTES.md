@@ -90,6 +90,9 @@ cleanly. First full build: about 6 minutes (`scripts/build_runtime.sh -DSBC_WIND
    the EE stream functions are thin `sceCdStream` (N-command 9) wrappers, named by their sub-command (Start 1, Read 2,
    Stop 3, Init 5, Pause 7, Resume 8; `recomp/sbc_symbols_reviewed.txt`). Then a deadlock (below, "Movies"); the
    movies are skipped for now. 3000 frames run, the game idles on a 2D screen.
+9. **The title screen and the main menu, drawn natively** (below, "Drawing"): `g2dSpriteSetPkt` answered from the
+   sprite records, textures decoded from the game's TIM2 data. START (pad script `1950:START/6`) opens the main menu:
+   START, CONTINUE, TUTORIAL and two locked entries.
 
 ## Drawing
 
@@ -107,6 +110,8 @@ libraries build them (found by their messages): g2d sprites and fonts (0x221000-
 0x2228xx), the texture system (0x260a00-0x262600: `TexReadMem`, `TexGetTEXimage`, `TexLoadImagePacket2`), TIM2
 decoding (`Tim2DecodeTex` near 0x26b3xx), the IMD/g3d model drivers (0x228000-0x22f000). The next step answers g2d and
 the texture system natively (Onimusha's way: the game's own draw calls, not its GIF packets), drawn in bucket order.
+Window captures: `SBC_UNPACED=1 SBC_CAPTURE_FRAMES=<frame> PS2X_CAPTURE_WINDOW_DIR=<dir> steambot --hidden --mute
+--frames <n> [--pad-script <file>]` (a capture lands a few frames after the one asked for).
 
 What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use):
 - `g2dSpriteSetPkt(sprite)` 0x222780 (71 callers): the texture at `sprite+0x40` (a descriptor: +0 texture id, +2/+4
@@ -118,6 +123,15 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
   and `gp-0x7fec/-0x7fe8`; the corners (0,0), (0,h), (w,0), (w,h) through it. Flags (+8) & 3: a 4-vertex
   triangle strip (rotated), else a GS sprite; & 4 point sampling (UV + 8 half texel vs + 1); & 0x100 another
   blend.
+- The title screen and the main menu are four sprites a frame (`SBC_PROBE=<kick>` counts the g2d and texture calls):
+  the town's 896 x 180 strip (two 448 x 180 halves at twice their size), the 640 x 448 frame image over it (its
+  window part transparent), the menu or PUSH START line (256 x 24), all PSMT8 with a 256-colour CT32 CLUT.
+- `runtime/sbc_2d.cpp` answers `g2dSpriteSetPkt`: the game's transform redone from the record (pivot, scale, Rz Ry Rx,
+  position, the screen terms at `gp-0x7fe4/-0x7fe0`, the offset (1728, 1824) at `gp-0x7fec/-0x7fe8`), the quad kept
+  with the bucket current at the call (`gp-0x7e80`), the frame's quads drawn in bucket order at the kick. The texture
+  is the TEXimage's own transfer: its BITBLTBUF (format), TRXREG (size) and DMA REF tag (the TIM2 texels or colours
+  in EE memory), decoded once by its bytes' hash; indexed formats through the CLUT in CSM1 order. `SBC_TRACE_2D=1`
+  prints each texture and sprite; `SBC_DUMP_SPRITES=1` dumps each texture's records once.
 - TEXimage: +0 the levels' image-transfer packets (BITBLTBUF +0x30 + 8 x level, offsets +0x68), +0x10 the CLUT's
   (+0x50), TEX0 bits +0x20 / CLUT bits +0x28, the result cached at +0x58, sizes +0x64 / +0x66, the levels - 1 at
   +0x74, flags +0x76 (0x1000 texels, 0x2000 CLUT, 1 resident). The packets point at the TIM2 texels in EE memory:

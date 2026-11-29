@@ -26,5 +26,22 @@ namespace sbc
         // A graphics register load or store of the game's own code (a native site): the GS display registers kept,
         // CSR answered (FIELD, FINISH done), the graphics DMA channels idle.
         bool registerSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // The frames the kick has ended so far.
+        uint64_t frames();
     } // namespace render
+
+    namespace draw2d
+    {
+        // The game's sprites drawn natively (runtime/sbc_2d.cpp): g2dSpriteSetPkt answered, the renderer set up.
+        void install(bozo::port::Registry &registry);
+        // The frame's quads to the renderer in bucket order, published (called by the kick, before the frame ends).
+        void publish();
+    } // namespace draw2d
+
+    namespace probe
+    {
+        // A probe site (runtime/sbc_probe.cpp): counted with SBC_PROBE, never answered (false).
+        bool site(uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        void report();
+    } // namespace probe
 } // namespace sbc
