@@ -338,6 +338,17 @@ namespace sbc::draw3d
             matrixAt(spr, 0x240u, object);
             matrixAt(spr, 0x240u + 48u * 16u, screen);
             multiply(object, screen, toScreen);
+            if (const char *e = std::getenv("SBC_TRACE_DARK"); e && render::frames() == std::strtoull(e, nullptr, 0))
+                if (const MaterialTexture d = materialTexture(); d.texture)
+                {
+                    uint64_t sum = 0;
+                    for (uint32_t c : d.texture->rgba)
+                        sum += (c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF);
+                    const uint64_t mean = sum / (3 * (d.texture->rgba.empty() ? 1 : d.texture->rgba.size()));
+                    if (mean < 24)
+                        std::printf("[sbc:dark] %08x flags %08x TEXimage %08x %ux%u mean %llu\n", prim, rd32(prim + 8),
+                                    g_textureImage, d.texture->width, d.texture->height, static_cast<unsigned long long>(mean));
+                }
             if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
                 std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f\n", prim, rd32(prim + 8),
                             g_textureImage, object[3][0], object[3][1], object[3][2]);

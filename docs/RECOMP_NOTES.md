@@ -203,7 +203,8 @@ object's itself), and every vertex's alpha takes the material's (VU 56, the type
 the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e0e0). With several bones the skinning matrices already hold the character's rotation (its facing, its scale) but not its
 place: the object's matrix (the character's root) adds only its translation; with its rotation too the body turned twice
 and the rigid parts (the hair, placed by the head coordinate's world matrix) came apart from it while running. Known:
-large black shapes near some cliffs; a translucent near-camera shape in some cutscene views. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
+large black shapes near some cliffs (`SBC_TRACE_DARK=<kick>`: the only dark texture there is a 32 x 64 tile drawn
+unlit, decoded as stored: dark geometry seen from close, which the game may keep the camera from); a translucent near-camera shape in some cutscene views. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
 `SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`, `SBC_TRACE_OBJECTS=<kick>` (each draw's object translation). At a running
 frame this showed the bones and the root sharing the facing (the fix above). The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
 
