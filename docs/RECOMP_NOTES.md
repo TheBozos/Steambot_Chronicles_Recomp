@@ -27,6 +27,9 @@ How the port of *Steambot Chronicles* (NTSC-U, `SLUS-21344`) is made, stage by s
   selected at run time by its header (Onimusha's scheme: `tools/sbc_prepare.py`, `tools/sbc_modules_gen.py`).
 - Data: `ROOT/COMMON/PLAYER/SE/STR.DAT` archives with `.FAT` indexes (`FAT ` magic), `DATA/MAP*/M_xx_yy.DAT/FAT`
   per map, `MPEG/*.PSS` movies, IOP modules packed in `IOP/IOP.DAT` plus `IOPRP300.IMG`.
+- `IOP/IOP.DAT` (a `FAT ` pack, 12 IRX at 0x250..0x53c00): SIO2MAN, PADMAN, MCMAN, MCSERV, CDVDSTM, LIBSD, SDRDRV,
+  MODMIDI, MODHSYN, MODSEIN, MODSESQ2 and Irem's IREMSND. The sound stack is Sony's modsound family (Onimusha's LIBSD,
+  SDRDRV, MODMIDI, MODHSYN: `tools/oni_bozo_audio.py` compiles those natively) plus IREMSND on top.
 
 ## Symbol map
 
