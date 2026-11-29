@@ -215,8 +215,7 @@ drawn as a darkening, Cd (1 - As x the colour's brightness)); ZBUF's ZMSK leaves
 decides texture and fog: batches without TME (untextured: the material's colour, VU 56, times the vertex's) are drawn
 as their own meshes; with FGE the VU program's fog F = clamp(VU78.z + VU78.w / w, VU78.x, VU78.y) (0..255, 255 no fog)
 takes the colour toward FOGCOL (also from the shadows; 0xffe600 on the beach, which turns the sky and the far sea to the
-day's cyan). Flags +8 0x20000000 / 0x40000000 are not lighting but the toon outline passes (0x2366b0 / 0x236aa0: the
-primitive again at XYOFFSET +- the width, in the colour at +0xc; not drawn yet), so rigid meshes are not lit
+day's cyan). Flags +8 0x20000000 / 0x40000000 are not lighting but the toon outline passes (below), so rigid meshes are not lit
 (`SBC_3D_LIGHT_MASK=<flags>` lights some). Type 100 is a morph mesh (driver 0x23bbd0; native site 0x23bc28 after its
 set-up 0x23c0b0): at +0x70 the DMA tag, each vertex N position / normal pairs (N = +0x50) and its s, t, blended by the
 weights at +0x30..+0x4c (VU 92-93; the water ripple rings). Meshes are submitted in packet-bucket order (`gp-0x7e80`,
@@ -233,10 +232,22 @@ material's +0x38), 0x13f1fc (material VU 56-58 and lights staged; s5 the object,
 the descriptor's height field (+0x74, +0x60 x +0x64 vertices, +0x6c bytes a row, the origin at +0x30, the cell at
 +0x40): P = (x0 + k cell, y0 + H[r][k], z0 + r cell), the normal from the neighbours as 0x140940 makes it, the texture
 mapped by the reflected eye vector (s, t = 0.5 + 0.5 (Rx, Rz)(Rx^2 + Rz^2)), colour diffuse x VU56 + VU57 + specular x
-VU58, alpha VU56.w, no fog. Not drawn: its shore foam passes (descriptor +0x24: 32 flat layers counting the water's
-depth into the frame's green channel, copied to the destination alpha, then a grey blend by it, which greys the
-shallows). `SBC_3D_NO_WATER` turns the sea off. Also not done: the toon outlines; the other primitive types (38 a
-light, 2 groups with no draw, 64 a float quad); 0x1afe70 is the full-screen colour effects (ScrnEffHueAdd), not 3D.
+VU58, alpha VU56.w, no fog. Its shore foam (descriptor +0x24) counts, into the frame's alpha, which of 32 flat layers
+0.002 apart are above the ground (Ad = (25 + 103 n / 32) / 128), then blends the plane in grey by it (Cd Ad + grey
+(1 - Ad)): here the ground's height under each water vertex comes from the world's rigid triangles (world space,
+cached per plane, the topmost surface no more than 1 above the sea), and a grey copy of the plane carries 1 - Ad as
+its alpha. `SBC_3D_NO_WATER`, `SBC_3D_NO_FOAM` turn them off.
+
+The toon outlines: a primitive with flags +8 & 0x60000000 (and its DMA tag's byte +8 zero) is drawn first by an
+outline pass (0x2366b0; 0x236aa0 / 0x237140 the variants, treated alike): the same geometry without texture in a flat
+colour (the tag's bytes +0xc..+0xe, times light 0's colour when +0xa is 1), four times with XYOFFSET moved by
++-(width, width) (the tag's byte +9, 0 meaning 0x20, times the IMD state's +0x734, in 1/16 pixels; the state's +0x725
+turns them on), back faces only (the VU program flips its culling, VU109.y = -1): an inverted hull. Natively the copies
+go through the matrix moved by the offset in screen space, and keep the triangles facing away (the strip flag's sign
+is the triangle's winding, so the strips are kept with one winding). `SBC_3D_NO_OUTLINES` turns them off.
+
+Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad); 0x1afe70 is the full-screen
+colour effects (ScrnEffHueAdd), not 3D.
 
 ## Movies
 
