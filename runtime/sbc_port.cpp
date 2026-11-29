@@ -96,6 +96,10 @@ namespace sbc
                 return draw3d::materialSite(rdram, ctx, rt, pc);
             case 0x0023a898u: // native site: lw a0,-0x7d5c(gp) in the IMD type-88 driver, after its bone matrices (0x23aea0)
                 return draw3d::skinnedSite(rdram, ctx, rt, pc);
+            case 0x0013eec0u: // native site: lw v1,0x1b4(s5) in the water plane's draw 0x13ed10, after its TexGetTEXimage
+                return draw3d::waterImageSite(rdram, ctx, rt, pc);
+            case 0x0013f1fcu: // native site: lw v0,0x44c(sp) in 0x13ed10, its material and lights staged
+                return draw3d::waterSite(rdram, ctx, rt, pc);
             case 0x0023bc28u: // native site: lw v1,-0x7d5c(gp) in the IMD type-100 driver, after its morph set-up (0x23c0b0)
                 return draw3d::morphSite(rdram, ctx, rt, pc);
             default: return probe::site(rdram, ctx, rt, pc);
