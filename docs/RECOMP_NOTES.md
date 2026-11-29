@@ -247,8 +247,26 @@ turns them on), back faces only (the VU program flips its culling, VU109.y = -1)
 go through the matrix moved by the offset in screen space, and keep the triangles facing away (the strip flag's sign
 is the triangle's winding, so the strips are kept with one winding). `SBC_3D_NO_OUTLINES` turns them off.
 
-Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad); 0x1afe70 is the full-screen
-colour effects (ScrnEffHueAdd), not 3D.
+The distance haze is the game's full-screen effect ScrnEffHueAdd (0x1af6a0, MSCAL at 0x1afe70; the object at
+`*(0x58bdf0)`), not GS fog: the IMD programs leave every vertex at F = 0xff (MPG 0x3cd3f0 for types 72 / 73, 0x3c9400
+for 88; the VU78 fog kernel is behind a vi2 bit no entry sets), so PRIM's FGE and FOGCOL (a cyan) change nothing.
+ScrnEffHueAdd turns the depth into D = min(255, Z >> (24 - p)) (p at +0x64f0, 14 on the beach) and, for each enabled
+entry of the active page (+0x6328; entries of 0x38 bytes from +0x632c), adds the entry's HSV colour times
+Ad = (128 - v / 2) x alpha x the global alpha, v = min(256, 256 ln(1 + D / 2^k) / ln(1 + 256 / 2^k)). On the beach a
+warm (255,202,175) and a violet (79,70,91) haze: the far scene and the sky go lavender. Natively one additive
+full-screen draw after the 3D takes its colour from the depth (the renderer's depth lookup, 64 steps of D);
+`SBC_NO_SCREEN_EFFECTS` turns it off, `SBC_3D_GS_FOG` brings the FOGCOL fog back as a diagnostic. Draws whose FRAME
+FBMSK masks the colour (0xffff00ff: the shadow masks written into green for a later pass) are not drawn
+(`SBC_3D_NO_FRAME_MASK`); untextured batches take the lights (the Trotmobile's metal; `SBC_3D_UNTEXTURED_UNLIT`).
+
+PCSX2 references without focus: `tools/pcsx2_postkeys_replay.py SCRIPT OUTDIR --until F --capture-from A
+--capture-every N` starts PCSX2 on the ISO, posts the pad script's keys to its windows (its Pad 1 keyboard bindings: Cross
+K, Start Return, the arrows) and saves PrintWindow captures; `tools/routes/pcsx2_beach.txt` reaches the beach (the
+cutscene from about 4500, gameplay from about 8100). The virtual-pad route (`tools/pcsx2_vpad_replay.py`, from VP2S)
+needs HidHide's elevated CLI. Compared on the beach: the sky and the haze now match; the port's sand is brighter than
+the PS2's (a darker wet band by the water there).
+
+Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
 
 ## Movies
 

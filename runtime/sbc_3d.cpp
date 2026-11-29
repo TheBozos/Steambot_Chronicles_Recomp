@@ -339,8 +339,11 @@ namespace sbc::draw3d
             }
             // PRIM's FGE: the VU program's F is clamp(VU78.z + VU78.w / w, VU78.x, VU78.y) (0..255, 255 no fog); the GS
             // takes the colour toward FOGCOL by 1 - F / 255.
-            static const bool noFog = std::getenv("SBC_3D_NO_FOG") != nullptr; // a diagnostic
-            const bool fog = fogged && spr && !noFog;
+            // The IMD programs the game uses (MPG 0x3cd3f0 for types 72 / 73, 0x3c9400 for 88) leave every vertex at
+            // F = 0xff (L_2250: XYZF's F 0xff; the VU78 kernel sits behind a vi2 bit no entry sets): no GS fog, whatever
+            // PRIM's FGE and FOGCOL say. The distance haze is the screen effect (screenEffects). SBC_3D_GS_FOG=1 applies it.
+            static const bool gsFog = std::getenv("SBC_3D_GS_FOG") != nullptr; // a diagnostic
+            const bool fog = fogged && spr && gsFog;
             if (fog)
             {
                 float f[4];
@@ -465,6 +468,11 @@ namespace sbc::draw3d
             // Cd - Cs As, the shadows), ZBUF's ZMSK (no depth written), FOGCOL. Texels with no alpha are not drawn (the
             // GS's alpha test: cut-outs).
             const uint64_t alphaRegister = gsRegister(spr, 0x42), zbuf = gsRegister(spr, 0x4e);
+            // FRAME's FBMSK: a draw that leaves the colour channels alone writes a mask for a later full-screen pass
+            // (0xffff00ff: green only, the shadow masks), not a picture.
+            static const bool noFrameMask = std::getenv("SBC_3D_NO_FRAME_MASK") != nullptr; // a diagnostic
+            if (!noFrameMask && spr && (gsRegister(spr, 0x4c) >> 32) != 0)
+                return;
             m.blend = Material::Blend::Alpha;
             m.alphaTest = true;
             m.alphaFunc = Material::AlphaFunc::Greater;
@@ -495,8 +503,11 @@ namespace sbc::draw3d
                 m.fogColour = static_cast<uint32_t>(gsRegister(spr, 0x3d)) & 0xFFFFFFu;
             }
             if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && render::frames() == std::strtoull(e, nullptr, 0))
-                std::printf("[sbc:blend] %08x ALPHA %02x ZMSK %d fog %d textured %d TEXimage %08x colour %08x, %zu triangles\n",
-                            g_currentPrim, static_cast<unsigned>(alphaRegister & 0xFFu), static_cast<int>((zbuf >> 32) & 1u),
+                std::printf("[sbc:blend] %08x flags %08x FRAME %016llx TEST %llx ALPHA %02x ZMSK %d fog %d textured %d "
+                            "TEXimage %08x colour %08x, %zu triangles\n",
+                            g_currentPrim, rd32(g_currentPrim + 8), static_cast<unsigned long long>(gsRegister(spr, 0x4c)),
+                            static_cast<unsigned long long>(gsRegister(spr, 0x47)),
+                            static_cast<unsigned>(alphaRegister & 0xFFu), static_cast<int>((zbuf >> 32) & 1u),
                             fog ? 1 : 0, m.textured ? 1 : 0, g_textureImage, triangles.empty() ? 0u : triangles[0].rgba,
                             triangles.size() / 3);
             m.tex0 = t.texture ? t.texture->key : 0;
@@ -681,6 +692,9 @@ namespace sbc::draw3d
             const MaterialTexture t = materialTexture();
             // Not lit (lightMask: the world's geometry carries its own colour).
             const Lights lights = (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+            // Untextured batches take the lights (their colour is the material's, shaded: the Trotmobile's metal).
+            static const bool untexturedUnlit = std::getenv("SBC_3D_UNTEXTURED_UNLIT") != nullptr; // a diagnostic
+            const Lights untexturedLights = untexturedUnlit ? lights : lightsOf(spr, object);
             const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
             std::vector<Vertex> lists[4];
             batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
@@ -712,7 +726,8 @@ namespace sbc::draw3d
                 }
                 if (skipUntextured(gsPrim))
                     return;
-                strip(count, stride, at, t, lights, material, lists[kindOf(gsPrim)], [](uint32_t v, float scale, Vertex &o, float *) {
+                strip(count, stride, at, t, (gsPrim & 0x10u) ? lights : untexturedLights, material, lists[kindOf(gsPrim)],
+                      [](uint32_t v, float scale, Vertex &o, float *) {
                     o.x = rd16(v) * scale;
                     o.y = rd16(v + 2) * scale;
                     o.z = rd16(v + 4) * scale;
@@ -1070,13 +1085,12 @@ namespace sbc::draw3d
                         g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
         const Lights lights = lightsOf(spr, object);
-        if (static int traced = 0; std::getenv("SBC_TRACE_LIGHTS") && traced++ < 3)
+        if (const char *e = std::getenv("SBC_TRACE_LIGHTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
         {
             const float *v = reinterpret_cast<const float *>(spr + 0x240u + 64u * 16u);
-            for (int q = 0; q < 12; ++q)
-                std::printf("[sbc:lights] VU%d %g %g %g %g\n", 64 + q, v[4 * q], v[4 * q + 1], v[4 * q + 2], v[4 * q + 3]);
-            const float *m = reinterpret_cast<const float *>(spr + 0x240u + 56u * 16u);
-            std::printf("[sbc:lights] VU56 %g %g %g %g VU57 %g %g %g %g\n", m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]);
+            std::printf("[sbc:lights] %08x bones %u L0 %.3f %.3f %.3f  root x %.2f %.2f %.2f z %.2f %.2f %.2f\n", prim,
+                        boneCount, v[0], v[4], v[8], object[0][0], object[0][1], object[0][2], object[2][0], object[2][1],
+                        object[2][2]);
         }
         const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
         std::vector<Vertex> lists[4];
@@ -1136,6 +1150,109 @@ namespace sbc::draw3d
     {
         r.registerFunction(0x237df0, drawGeometry); // IMD type 72, mode 4
         r.registerFunction(0x23b1f0, drawGeometry); // IMD type 73 (a colour a vertex), mode 4
+    }
+
+    // ScrnEffHueAdd (0x1af6a0, each frame; the object at *(0x58bdf0)): the game turns the depth buffer into
+    // D = min(255, Z >> (24 - p)) (ZSys 0x1adf20; p at +0x64f0), then for each enabled entry of the active page
+    // (+0x6328; four of 0x38 bytes from +0x632c, a page 0xe0) writes Ad = CLUT[D] into the frame's alpha (DAlphaSys
+    // 0x1adcd0; the CLUT from 0x1acf60: v = min(256, 256 ln(1 + D / 2^k) / ln(1 + 256 / 2^k)), Ad = (128 - v / 2) x
+    // alpha (+4) x the global alpha (+0x64fc); flags +0x2c bit 0 takes v / 2, bit 1 reverses D) and fills the screen in
+    // the entry's HSV colour (+0x14..+0x1c) blended by it (FillSys 0x1aee00): blend 2 adds, rgb += C Ad / 128. On the
+    // beach two entries add a warm and a violet haze by distance (the lavender far scene and sky). Natively: one
+    // additive full-screen draw whose colour comes from the depth (the renderer's depth lookup, 64 steps of D).
+    void screenEffects(Renderer &renderer, const bozo::render::Screen &screen)
+    {
+        static const bool none = std::getenv("SBC_NO_SCREEN_EFFECTS") != nullptr; // a diagnostic
+        if (none || !g_ram)
+            return;
+        const auto f32 = [](uint32_t a) {
+            float v;
+            std::memcpy(&v, g_ram + (a & 0x1FFFFFFu), 4);
+            return v;
+        };
+        const uint32_t object = rd32(0x58bdf0u);
+        if (object < 0x100000u || object >= 0x2000000u)
+            return;
+        const uint32_t page = rd32(object + 0x6328u);
+        if (page > 3)
+            return;
+        const float shift = f32(object + 0x64f0u), global = f32(object + 0x64fcu);
+        if (!(shift >= 0 && shift <= 24))
+            return;
+        float added[64][3] = {};
+        bool any = false;
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            const uint32_t e = object + 0x632cu + page * 0xe0u + i * 0x38u;
+            if (!g_ram[e + 8])
+                continue;
+            const uint32_t blend = rd32(e), kind = rd32(e + 0xc), mode = rd32(e + 0x20), flags = rd32(e + 0x2c);
+            if (blend != 2 || kind != 0 || mode != 1)
+            {
+                if (static int traced = 0; traced++ < 4)
+                    std::printf("[sbc:3d] screen effect entry %u: blend %u kind %u mode %u not drawn\n", i, blend, kind, mode);
+                continue;
+            }
+            // HSV (degrees, 0..1, 0..1) to RGB (0x1ad9c0).
+            const float h = f32(e + 0x14), s = f32(e + 0x18), v = f32(e + 0x1c);
+            const float c = v * s, hh = std::fmod(h < 0 ? h + 360.0f : h, 360.0f) / 60.0f;
+            const float x = c * (1 - std::fabs(std::fmod(hh, 2.0f) - 1)), m = v - c;
+            float rgb[3];
+            switch (static_cast<int>(hh))
+            {
+            case 0: rgb[0] = c, rgb[1] = x, rgb[2] = 0; break;
+            case 1: rgb[0] = x, rgb[1] = c, rgb[2] = 0; break;
+            case 2: rgb[0] = 0, rgb[1] = c, rgb[2] = x; break;
+            case 3: rgb[0] = 0, rgb[1] = x, rgb[2] = c; break;
+            case 4: rgb[0] = x, rgb[1] = 0, rgb[2] = c; break;
+            default: rgb[0] = c, rgb[1] = 0, rgb[2] = x; break;
+            }
+            const float alpha = f32(e + 4), b = std::pow(2.0f, f32(e + 0x30));
+            for (int bucket = 0; bucket < 64; ++bucket)
+            {
+                int d = bucket * 4 + 2;
+                if (flags & 2u)
+                    d = 255 - d;
+                const int curve = std::min(256, static_cast<int>(256.0f * std::log(1.0f + d / b) / std::log(1.0f + 256.0f / b)));
+                const float base = (flags & 1u) ? static_cast<float>(curve >> 1) : 128.0f - static_cast<float>(curve >> 1);
+                const float ad = std::floor(base * alpha * global);
+                for (int k = 0; k < 3; ++k)
+                    added[bucket][k] += (rgb[k] + m) * ad / 128.0f;
+            }
+            any = true;
+        }
+        if (!any)
+            return;
+        auto processing = std::make_shared<Material::ImageProcessing>();
+        processing->depthLookup = true;
+        processing->depthColours = true;
+        // The renderer's index is (1 - window depth) x scale = Z / depthMax x scale: one entry per four steps of D.
+        processing->depthScale = screen.depthMax / (std::pow(2.0f, 24.0f - shift) * 4.0f);
+        for (int bucket = 0; bucket < 64; ++bucket)
+        {
+            for (int k = 0; k < 3; ++k)
+                processing->depthWeights[4 * bucket + k] = std::min(1.0f, added[bucket][k]);
+            processing->depthWeights[4 * bucket + 3] = 1.0f;
+        }
+        Material m;
+        m.textured = false;
+        m.blend = Material::Blend::Additive;
+        m.alphaTest = false;
+        m.depthTest = false;
+        m.depthWrite = false;
+        m.imageProcessing = processing;
+        const auto corner = [](float x, float y) {
+            Vertex v;
+            v.x = x, v.y = y, v.z = 0, v.rgba = 0x80808080u;
+            return v;
+        };
+        const float x0 = screen.originX, y0 = screen.originY, x1 = x0 + screen.width, y1 = y0 + screen.height;
+        const Vertex quad[6] = {corner(x0, y0), corner(x1, y0), corner(x0, y1), corner(x1, y0), corner(x1, y1), corner(x0, y1)};
+        static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        renderer.draw(m, identity, quad, 6);
+        if (static int traced = 0; trace() && traced++ < 2)
+            std::printf("[sbc:3d] screen effect: p %g, far +(%.2f %.2f %.2f), D 128 +(%.2f %.2f %.2f)\n", shift, added[0][0],
+                        added[0][1], added[0][2], added[32][0], added[32][1], added[32][2]);
     }
 
     void submit(Renderer &renderer)
