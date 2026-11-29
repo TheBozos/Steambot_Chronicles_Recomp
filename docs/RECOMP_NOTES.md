@@ -89,7 +89,7 @@ cleanly. First full build: about 6 minutes (`scripts/build_runtime.sh -DSBC_WIND
    with the EE's `sceCdStRead` and demuxes, 0x273390 decodes). Its reader stopped in libcdvd's N-command bind loop:
    the EE stream functions are thin `sceCdStream` (N-command 9) wrappers, named by their sub-command (Start 1, Read 2,
    Stop 3, Init 5, Pause 7, Resume 8; `recomp/sbc_symbols_reviewed.txt`). Then a deadlock (below, "Movies"); the
-   movies are skipped for now. 3000 frames run, the game idles on a 2D screen.
+   movies first deadlocked (below, "Movies"). 3000 frames run, the game idles on a 2D screen.
 9. **The title screen and the main menu, drawn natively** (below, "Drawing"): `g2dSpriteSetPkt` answered from the
    sprite records, textures decoded from the game's TIM2 data. START (pad script `1950:START/6`) opens the main menu:
    START, CONTINUE, TUTORIAL and two locked entries.
@@ -139,10 +139,22 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
 
 ## Movies
 
-The player is Sony's sample, as Shinobido's: the engine's libmpeg runs it with `sdkDemux` (`runtime/sbc_main.cpp`).
-It deadlocks: the engine delivers libmpeg's callbacks (each stream packet's, Nodata, StopDMA/RestartDMA) as queued
-handlers on whichever thread runs next, where the SDK calls them on the calling thread. The video callback
-(`viBufBeginPut` 0x272d00) then waits on the IPU input ring's lock, held by the main thread it was stacked on
-(`SBC_THREADS_END=1` shows it: thread 1 in `SignalSema` from 0x272c60, the callback above it at 0x272d30). The engine
-needs callbacks run on the demuxing / decoding thread. Until then 0x271390 is answered with an immediate return
-(`SBC_MOVIES=1` plays them; its caller uses no result).
+The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
+`sceCdStRead` and demuxes, 0x273390 decodes), run by the engine's libmpeg with `sdkDemux`, `sdkNodata` and
+`callbacksOnCaller` (`runtime/sbc_main.cpp`).
+
+It first deadlocked: the engine delivered libmpeg's callbacks (each stream packet's, Nodata) as handlers queued for
+whichever thread ran next, where the SDK calls them on the calling thread. The video callback (`viBufBeginPut`
+0x272d00) then waited on the IPU input ring's lock, held by the main thread it was stacked on (`SBC_THREADS_END=1`
+showed it: thread 1 in `SignalSema` from 0x272c60, the callback above it at 0x272d30). BozoEngine's
+`MpegOptions::callbacksOnCaller` (TheBozos/BozoEngine#169) binds each callback to the caller's thread and makes the
+call again after it: the demux goes on from where it was, `sceMpegGetPicture` calls Nodata again until a picture is
+there (the SDK's loop).
+
+The pictures: the player's vblank callback 0x26f470 (libgraph's sync-V callback, installed through 0x23ead0) flips
+with `sceGsSwapDBuff` 0x23def0 once a picture is due. `runtime/sbc_movie.cpp` answers that flip (only from the
+player; the display mode functions' calls go to the engine): libmpeg's latest picture (`setMoviePictureHook`, 640 x
+448) over the whole screen, the host frame ended. 30 pictures a second; the title's attract loop plays its movies
+(the demo, the harmonica at Nefroburg Bakery) and comes back to the title. `SBC_TRACE_MOVIES=1` prints the flips,
+`SBC_SKIP_MOVIES=1` skips the movies. The sound plays through the same mix (a `--wav` capture: music-like, 1 to 6 %
+zero crossings a sample).

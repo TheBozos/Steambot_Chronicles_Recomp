@@ -38,6 +38,13 @@ namespace sbc
         void publish();
     } // namespace draw2d
 
+    namespace movie
+    {
+        // The movies' pictures (runtime/sbc_movie.cpp): libmpeg's pictures shown at the player's sceGsSwapDBuff.
+        void install(bozo::port::Registry &registry);
+        uint64_t flips();
+    } // namespace movie
+
     namespace probe
     {
         // A probe site (runtime/sbc_probe.cpp): counted with SBC_PROBE, never answered (false).

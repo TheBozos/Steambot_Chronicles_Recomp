@@ -42,11 +42,9 @@ namespace sbc
             ctx->pc = ctx->r[31].uw[0];
         }
 
-        // The movie player (0x271390: Sony's sample, threads 0x2711b0 reading and demuxing, 0x273390 decoding) played
-        // to its end, or skipped: its caller (the scene 0x143010) uses no result. Played with SBC_MOVIES=1: the
-        // engine's libmpeg delivers the sample's callbacks (the stream's, Nodata, StopDMA) on whichever thread runs
-        // next, where the SDK calls them on the calling thread; the video callback then waits on the IPU ring's lock
-        // held by the thread it interrupted (docs/RECOMP_NOTES.md, "Movies").
+        // The movie player (0x271390: Sony's sample, threads 0x2711b0 reading and demuxing, 0x273390 decoding) plays
+        // each movie to its end (runtime/sbc_movie.cpp shows the pictures); SBC_SKIP_MOVIES=1 skips them: its caller
+        // (the scene 0x143010) uses no result (docs/RECOMP_NOTES.md, "Movies").
         void skipMovie(uint8_t *, R5900Context *ctx, Runtime *)
         {
             static const bool trace = std::getenv("SBC_TRACE_MOVIES") != nullptr;
@@ -109,9 +107,10 @@ namespace sbc
         // hardware is modelled, so there is nothing to reset. Called once, by the game's graphics init 0x263fc0
         // between sceGsResetPath and sceGsResetGraph.
         r.registerFunction(0x2405f0, returnZero);
-        if (!std::getenv("SBC_MOVIES"))
+        if (std::getenv("SBC_SKIP_MOVIES"))
             r.registerFunction(0x271390, skipMovie);
         draw2d::install(r);
+        movie::install(r);
         r.nativeGraphics(&nativeInstruction);
     }
 } // namespace sbc

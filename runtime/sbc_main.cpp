@@ -124,8 +124,10 @@ int main(int argc, char **argv)
     // libmpeg: the SDK's own layout, not Twisted Metal: Black's fixed addresses (the engine's default reference layout).
     // The player (0x2711b0 reads with sceCdStRead and demuxes, 0x273390 decodes) is Sony's sample, as Shinobido's: each
     // stream packet's callback runs inside the demux (its locks around the IPU input ring), pictures as decoded.
-    host.libraries().mpegOptions = {.referenceLayout = false, .paced = false, .sdkNodata = false, .picturesAhead = 32,
-                                    .sdkDemux = true};
+    // Its callbacks take the IPU input ring's lock: they run on the calling thread, as the SDK makes them
+    // (callbacksOnCaller), and its Nodata callback is the SDK's (it returns 1 while there is input).
+    host.libraries().mpegOptions = {.referenceLayout = false, .paced = false, .sdkNodata = true, .picturesAhead = 32,
+                                    .sdkDemux = true, .callbacksOnCaller = true};
     d.setFunctions(sbc_function_table, sbc_function_count, sbc_resume_table, sbc_resume_count);
     bozo::port::Registry registry;
     sbc::installAudio(host.libraries(), registry);

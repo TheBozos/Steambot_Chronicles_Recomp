@@ -357,7 +357,6 @@ namespace sbc::draw2d
             s.height = 448.0f * (g_screen.scaleY ? g_screen.scaleY : 1.0f);
             return s;
         }
-        bool g_open = false;
     } // namespace
 
     void install(bozo::port::Registry &r)
@@ -373,8 +372,7 @@ namespace sbc::draw2d
     {
         Renderer &renderer = Renderer::instance();
         const bozo::render::Screen screen = rendererScreen();
-        if (!g_open)
-            renderer.beginFrame(screen);
+        renderer.beginFrame(screen); // the frame's quads are kept until here (a movie's frames come between)
         std::stable_sort(g_quads.begin(), g_quads.end(),
                          [](const Quad &a, const Quad &b) { return a.bucket != b.bucket ? a.bucket < b.bucket : a.order < b.order; });
         for (const Quad &q : g_quads)
@@ -383,7 +381,5 @@ namespace sbc::draw2d
         renderer.endFrame();
         g_quads.clear();
         g_order = 0;
-        renderer.beginFrame(screen);
-        g_open = true;
     }
 } // namespace sbc::draw2d

@@ -36,7 +36,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Boot: kernel, SIF, CD, IOP modules, the render scheduler answered natively | ✅ |
 | 2D drawn natively: the game's sprite calls and its TIM2 textures, no GIF packets read | ✅ |
 | Title screen and main menu | ✅ |
-| Intro movies (skipped for now: BozoEngine's libmpeg callbacks) | 🔧 |
+| Movies (native libmpeg, its callbacks on the caller's thread) | ✅ |
 | Text (the game's font system), the 3D | ⏳ |
 | Gameplay | ⏳ |
 | Save states, memory-card saves | ⏳ |
@@ -48,6 +48,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-11-29-title.png" width="400" alt="The title screen: the town in a brass frame over a brick wall, PUSH START BUTTON, the Steambot Chronicles logo and Irem's copyright">
   <img src="docs/screenshots/2026-11-29-main-menu.png" width="400" alt="The main menu: START, CONTINUE, TUTORIAL and two locked entries over the town's slideshow">
   <br><sub>2026-11-29: the title screen and the main menu, every sprite drawn from the game's own sprite calls and TIM2 data.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-11-29-attract-movie.png" width="400" alt="The title's attract movie: Nefroburg Bakery at dusk, the harmonica minigame's notes, Bravo!">
+  <br><sub>The title's attract movie, decoded by BozoEngine's native libmpeg.</sub>
 </div>
 
 ## Building
