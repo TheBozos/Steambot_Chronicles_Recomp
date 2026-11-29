@@ -393,7 +393,10 @@ namespace sbc::draw3d
         // The character's placement: the object's matrix (VU 0-3), after the bones' skinning matrices.
         Matrix object, toScreen;
         matrixAt(spr, 0x240u, object);
-        multiply(object, screen, toScreen);
+        // The bones' matrices already hold the character's rotation (and scale) but not its place: with several bones the
+        // object's matrix (the character's root) adds only its translation.
+        Matrix place = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {object[3][0], object[3][1], object[3][2], 1}};
+        multiply(boneCount > 1 ? place : object, screen, toScreen);
         if (static const bool noObject = std::getenv("SBC_3D_SKIN_NO_OBJECT") != nullptr; noObject && boneCount > 1)
             std::memcpy(toScreen, screen, sizeof screen); // a diagnostic
         if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
@@ -434,7 +437,7 @@ namespace sbc::draw3d
             });
         });
         (void)identity;
-        if (static int traced = 0; std::getenv("SBC_TRACE_SKIN") && traced < 6 && !triangles.empty())
+        if (static int traced = 0; std::getenv("SBC_TRACE_SKIN") && render::frames() >= std::strtoull(std::getenv("SBC_TRACE_SKIN"), nullptr, 0) && traced < 6 && !triangles.empty())
         {
             ++traced;
             std::printf("[sbc:skin] prim %08x bones", prim);
@@ -445,6 +448,8 @@ namespace sbc::draw3d
             std::printf("\n[sbc:skin]   first vertex world %.2f %.2f %.2f; object matrix t %.2f %.2f %.2f\n", triangles[0].x,
                         triangles[0].y, triangles[0].z, reinterpret_cast<const float *>(spr + 0x240u)[12],
                         reinterpret_cast<const float *>(spr + 0x240u)[13], reinterpret_cast<const float *>(spr + 0x240u)[14]);
+            std::printf("[sbc:skin]   object x %.2f %.2f %.2f  y %.2f %.2f %.2f  z %.2f %.2f %.2f\n", object[0][0], object[0][1],
+                        object[0][2], object[1][0], object[1][1], object[1][2], object[2][0], object[2][1], object[2][2]);
         }
         keep(toScreen, t, std::move(triangles));
         return false; // the driver goes on (its VU packets are not drawn)

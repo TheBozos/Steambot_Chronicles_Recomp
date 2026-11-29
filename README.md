@@ -55,7 +55,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><sub>The title's attract movie, decoded by BozoEngine's native libmpeg.</sub>
   <br><br>
   <img src="docs/screenshots/2026-11-29-beach-cutscene.png" width="400" alt="The beach after the shipwreck: Vanilla and Connie in the opening cutscene, subtitle: Sea...gull... Beach?">
-  <img src="docs/screenshots/2026-11-29-beach-gameplay.png" width="400" alt="Gameplay on the beach: Vanilla standing among the wreckage, the burning ship and the rocks behind">
+  <img src="docs/screenshots/2026-11-29-beach-gameplay.png" width="400" alt="Gameplay on the beach: Vanilla running across the sand, the rocks and the trees ahead">
   <br><sub>The first map in 3D: the game's own IMD models (rigid, prelit and skinned) drawn natively from its model data, no VU program run.</sub>
 </div>
 

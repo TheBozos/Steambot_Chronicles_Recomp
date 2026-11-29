@@ -200,14 +200,12 @@ requests, `SBC_TRACE_TEXREAD=1` the texture lookups.
 Since then: triangles with a vertex nearer than w 0.5 are dropped (the VU program clips them; `SBC_3D_NEAR`), a
 one-bone skinned mesh goes through the object's matrix alone (the driver's 0x23aea0 makes the bone's matrix the
 object's itself), and every vertex's alpha takes the material's (VU 56, the type-32 primitive's +0x10, 128 = 1.0) times
-the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e0e0). Known: rigid parts attached to a
-character (Vanilla's hair) stay near where she started while she runs (their object matrix is root-relative where the
-skinned body takes the root through VU 0-3: the g3d coordinates' update is next to read); large black shapes near
-some cliffs. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
+the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e0e0). With several bones the skinning matrices already hold the character's rotation (its facing, its scale) but not its
+place: the object's matrix (the character's root) adds only its translation; with its rotation too the body turned twice
+and the rigid parts (the hair, placed by the head coordinate's world matrix) came apart from it while running. Known:
+large black shapes near some cliffs; a translucent near-camera shape in some cutscene views. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
 `SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`, `SBC_TRACE_OBJECTS=<kick>` (each draw's object translation). At a running
-frame the skinned body's object matrix is the player's root (-30.503, -0.749, -8.596) and the head parts' (the hair)
-the head coordinate's world (-30.348, -2.130, -8.665): about one frame of running apart, so the two come from the
-coordinates at different updates; the g3d coordinates' update order (0x225dd0, the list at +0xdc) is the next to read. The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
+frame this showed the bones and the root sharing the facing (the fix above). The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
 
 The first map (the beach after the shipwreck, `DATA\MAP00\M_01_01`) draws: the terrain, the rocks, the burning ship,
 the wreckage, Vanilla and Connie. Not done: a translucent near-camera shape in some views (the game's near fade or
