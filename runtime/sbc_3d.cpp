@@ -138,6 +138,49 @@ namespace sbc::draw3d
             return out;
         }
 
+        // The material's colour as the VU program takes it: the type-32 primitive's diffuse (VU 56 in the staging buffer,
+        // 128 = 1.0) times the global colour (*(gp-0x7d5c) + 0x30, ImdSetColor 0x22e0e0; the game's fades). Its alpha
+        // scales every vertex's (a faded object, the camera's occluders); its colour the lit vertices'.
+        struct MaterialColour
+        {
+            float rgba[4] = {1, 1, 1, 1};
+        };
+        MaterialColour materialColourOf(const uint8_t *spr, uint32_t gp)
+        {
+            MaterialColour m;
+            static const bool disabled = std::getenv("SBC_3D_NO_MATERIAL") != nullptr;
+            if (disabled)
+                return m;
+            float diffuse[4], global[4];
+            std::memcpy(diffuse, spr + 0x240u + 56u * 16u, 16);
+            const uint32_t state = rd32(gp - 0x7d5cu);
+            if ((state & 0xF0000000u) == 0x70000000u) // the IMD state may live in the scratchpad
+                std::memcpy(global, spr + ((state + 0x30u) & 0x3FF0u), 16);
+            else
+                std::memcpy(global, g_ram + ((state + 0x30u) & 0x1FFFFFFu), 16);
+            if (static int traced = 0; std::getenv("SBC_TRACE_MATERIAL") && traced++ < 12)
+                std::printf("[sbc:3d] material diffuse %g %g %g %g global %g %g %g %g (%08x %08x)\n", diffuse[0], diffuse[1],
+                            diffuse[2], diffuse[3], global[0], global[1], global[2], global[3], rd32(state + 0x30u), rd32(state + 0x3cu));
+            for (int c = 0; c < 4; ++c)
+            {
+                const float d = diffuse[c] / 128.0f, g = global[c];
+                m.rgba[c] = (d >= 0 && d < 4 ? d : 1.0f) * (g >= 0 && g < 4 ? g : 1.0f);
+            }
+            return m;
+        }
+        uint32_t withMaterial(uint32_t rgba, const MaterialColour &m, bool colour)
+        {
+            uint32_t out = 0;
+            for (int c = 0; c < 4; ++c)
+            {
+                float v = static_cast<float>((rgba >> (8 * c)) & 0xFFu);
+                if (c == 3 || colour)
+                    v *= m.rgba[c];
+                out |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
+            }
+            return out;
+        }
+
         // The current material's texture and how its s, t map onto the decoded image.
         struct MaterialTexture
         {
@@ -198,7 +241,7 @@ namespace sbc::draw3d
         // A batch's strip as triangles, each vertex placed by `position(vertex address, scale, out)`.
         template <class Position>
         void strip(uint32_t count, uint32_t stride, uint32_t at, const MaterialTexture &t, const Lights &lights,
-                   std::vector<Vertex> &triangles, Position &&position)
+                   const MaterialColour &material, std::vector<Vertex> &triangles, Position &&position)
         {
             const uint32_t bytes = stride * 8u;
             const float scale = static_cast<float>(rd16(at + 8 + 6)) / 32768.0f;
@@ -211,13 +254,15 @@ namespace sbc::draw3d
                 position(v, scale, o, normal);
                 o.u = rd16(v + 16) / 4096.0f * t.uScale;
                 o.v = rd16(v + 18) / 4096.0f * t.vScale;
-                if (stride == 4) // type 73's prelit colour
+                static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
+                if (stride == 4 && !noPrelit) // type 73's prelit colour
                     o.rgba = (rd16(v + 24) & 0xFFu) | ((rd16(v + 26) & 0xFFu) << 8) | ((rd16(v + 28) & 0xFFu) << 16) |
                              ((rd16(v + 30) & 0xFFu) << 24);
                 else if (lights.on)
                     o.rgba = lit(lights, normal);
                 else
                     o.rgba = 0x80808080u;
+                o.rgba = withMaterial(o.rgba, material, false); // the alpha (the colour is in the lights already)
             }
             for (uint32_t i = 2; i < count; ++i)
             {
@@ -231,6 +276,30 @@ namespace sbc::draw3d
 
         void keep(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> &&triangles)
         {
+            // Triangles reaching behind the camera: the VU program clips them; drawn as they are, the divide by w turns
+            // them across the screen. Those with a vertex nearer than the near distance are dropped.
+            static const float nearW = [] {
+                const char *e = std::getenv("SBC_3D_NEAR");
+                return e ? static_cast<float>(std::atof(e)) : 0.5f;
+            }();
+            size_t kept = 0;
+            for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+            {
+                bool front = true;
+                for (size_t k = 0; k < 3 && front; ++k)
+                {
+                    const Vertex &v = triangles[i + k];
+                    const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                    front = w > nearW;
+                }
+                if (!front)
+                    continue;
+                if (kept != i)
+                    for (size_t k = 0; k < 3; ++k)
+                        triangles[kept + k] = triangles[i + k];
+                kept += 3;
+            }
+            triangles.resize(kept);
             if (triangles.empty())
                 return;
             Mesh mesh;
@@ -273,9 +342,10 @@ namespace sbc::draw3d
             // Lit only when the primitive asks for it (flags +8 & 0x60000000: the driver's lighting paths, 0x2366b0 /
             // 0x236aa0); the world's own geometry is drawn with its texture as it is.
             const Lights lights = (rd32(prim + 8) & 0x60000000u) ? lightsOf(spr, object) : Lights{};
+            const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
             std::vector<Vertex> triangles;
             batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at) {
-                strip(count, stride, at, t, lights, triangles, [](uint32_t v, float scale, Vertex &o, float *) {
+                strip(count, stride, at, t, lights, material, triangles, [](uint32_t v, float scale, Vertex &o, float *) {
                     o.x = rd16(v) * scale;
                     o.y = rd16(v + 2) * scale;
                     o.z = rd16(v + 4) * scale;
@@ -297,28 +367,38 @@ namespace sbc::draw3d
     {
         g_ram = rdram;
         const uint32_t prim = ctx->r[20].uw[0];
-        if (off() || !prim)
+        static const bool noSkin = std::getenv("SBC_3D_NO_SKIN") != nullptr; // a diagnostic
+        if (off() || noSkin || !prim)
             return false;
         ++g_primitives;
         ++g_skinned;
         const uint8_t *spr = bozo::port::scratchpad(rt);
         Matrix bones[8], screen, identity = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
         bool used[8];
+        uint32_t boneCount = 0;
         for (uint32_t k = 0; k < 8; ++k)
         {
             used[k] = static_cast<int32_t>(rd32(prim + 0x10 + 4 * k)) >= 0;
+            boneCount += used[k];
             matrixAt(spr, k * 0x40u, bones[k]);
         }
+        // One bone: 0x23aea0 made its matrix the object's (VU 0-3) itself; the vertices go through it alone.
+        if (boneCount == 1)
+            for (uint32_t k = 0; k < 8; ++k)
+                std::memcpy(bones[k], identity, sizeof identity);
         matrixAt(spr, 0x240u + 48u * 16u, screen);
         // The character's placement: the object's matrix (VU 0-3), after the bones' skinning matrices.
         Matrix object, toScreen;
         matrixAt(spr, 0x240u, object);
         multiply(object, screen, toScreen);
+        if (static const bool noObject = std::getenv("SBC_3D_SKIN_NO_OBJECT") != nullptr; noObject && boneCount > 1)
+            std::memcpy(toScreen, screen, sizeof screen); // a diagnostic
         const MaterialTexture t = materialTexture();
         const Lights lights = lightsOf(spr, object);
+        const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
         std::vector<Vertex> triangles;
         batches(prim + 0x30, [&](uint32_t count, uint32_t stride, uint32_t at) {
-            strip(count, stride, at, t, lights, triangles, [&](uint32_t v, float scale, Vertex &o, float *normal) {
+            strip(count, stride, at, t, lights, material, triangles, [&](uint32_t v, float scale, Vertex &o, float *normal) {
                 const float p[3] = {rd16(v) * scale, rd16(v + 2) * scale, rd16(v + 4) * scale};
                 float w[4] = {0, 0, 0, 0}, n[3] = {0, 0, 0}, total = 0;
                 for (uint32_t k = 0; k < 8; ++k)

@@ -197,6 +197,15 @@ libsif sent a SIF command no IOP answered, so the models were zeros (`ImdGetObjF
 provides). `SBC_TRACE_PRINTF=1` prints the game's own (silent) debug messages, `SBC_TRACE_LOADS=1` the loader's
 requests, `SBC_TRACE_TEXREAD=1` the texture lookups.
 
+Since then: triangles with a vertex nearer than w 0.5 are dropped (the VU program clips them; `SBC_3D_NEAR`), a
+one-bone skinned mesh goes through the object's matrix alone (the driver's 0x23aea0 makes the bone's matrix the
+object's itself), and every vertex's alpha takes the material's (VU 56, the type-32 primitive's +0x10, 128 = 1.0) times
+the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e0e0). Known: rigid parts attached to a
+character (Vanilla's hair) stay near where she started while she runs (their object matrix is root-relative where the
+skinned body takes the root through VU 0-3: the g3d coordinates' update is next to read); large black shapes near
+some cliffs. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
+`SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`. The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
+
 The first map (the beach after the shipwreck, `DATA\MAP00\M_01_01`) draws: the terrain, the rocks, the burning ship,
 the wreckage, Vanilla and Connie. Not done: a translucent near-camera shape in some views (the game's near fade or
 clipping), fog, the other primitive types (38 a light, 2 groups with no draw).
