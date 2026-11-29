@@ -269,14 +269,23 @@ the PS2's (a darker wet band by the water there).
 Vertex colours and lights (the types 72 / 73 microcode, MPG 0x3cd3f0): a type-72 primitive with flags +8 & 0x400
 runs program mode 3 (0x880 / 0x890; L_2018 then L_29f0), whose vertex colour is the second vector's x, y, z as
 integers (0x80 = 1.0; w the batch's scale): a baked colour, not a normal. The sand is darker toward the sea that way (its
-dry part 0.58, the wet band by the water about 0.3), which is what the PS2 shows. Without 0x400 the second vector is a
-normal and the mesh is lit. The staged lights (VU 64-66 directions, 72-74 colours, 75 ambient) are the frame's, in world
-space; rigid, morph and one-bone meshes take them through their object's rows, multi-bone skinned meshes (normals in
-world space) as they are; the directions point from the light (the opposite lit Vanilla's back in the cutscene where the
-PS2 lights his face). Diagnostics: `SBC_3D_NO_VERTEX_COLOUR`, `SBC_3D_LIGHTS_UNNEGATE`, `SBC_3D_LIT_MATERIAL`,
-`SBC_TRACE_BLACK=<kick>`, `SBC_TRACE_LIGHTS=<kick>`. Compared with PCSX2 on the beach (dry sand, wet band, rocks, water,
-sky: 97/98, 37/42, 141/146, 73/81, 208/203): close. Still off: Vanilla's hair (olive, blond on the PS2), the
-Trotmobile's panels (peach, brown-grey on the PS2), a small untextured box at the water's edge (black, grey on the PS2).
+dry part 0.58, the wet band by the water about 0.3), which is what the PS2 shows. Without 0x400 or 0x800 the second vector is a
+normal: mode 0 (0x820; 0x840 with flags 8: mode 1, unlit), Lambert. With 0x800 (gp-0x7ee8, 0x8c0: mode 5 | 0x80) the
+mesh is toon-shaded: L_2098 replaces s, t with (0.5 + 0.5 n . L0, 0.5) into the material's ramp (the 64 x 16 and
+128 x 16 textures, e.g. 0xaaed40, a skin-tone ramp) and L_2c50 colours it (light 0 + ambient) x 128 x VU108 (VU124 x the
+global colour). The kernels light the normal as stored with the staged directions as they are: the staged lights are
+the frame's, in world space, the same for every mesh (traced: light 0 does not follow the objects' rotation), and the
+skinned program lights the bind-space normal, so the port does the same (`SBC_3D_LIGHTS_OBJECT`,
+`SBC_3D_SKINNED_NORMALS`, `SBC_3D_LIGHTS_NEGATE` bring back the other choices). The kernels' material (lit colour x
+VU56 + VU57) is not applied: read at the port's sites it is not always the mesh's own (Vanilla's hair strands each came
+out in another colour, his hand red; `SBC_3D_LIT_MATERIAL`). Program tables: types 72 / 73 from 0x42ade0 (outline) and
+gp-0x7ee8 / -0x7eec / -0x7ef0 (0x8c0, 0x890, 0x880), type 88 from 0x42ad60 set 1 / 3 (mode 0 / 1 / 2 by
+(flags | state +0x64) & 0x3f: 0x20 selects mode 2, a specular kernel with VU58 and VU118-121). Diagnostics:
+`SBC_3D_NO_VERTEX_COLOUR`, `SBC_3D_NO_TOON`, `SBC_TRACE_MODES=<kick>`, `SBC_TRACE_BLACK=<kick>`,
+`SBC_TRACE_LIGHTS=<kick>`, `SBC_DUMP_TEXTURE=<TEXimage>`. Compared with PCSX2 on the beach (dry sand, wet band, rocks,
+water, sky: 97/98, 37/42, 141/130, 73/62, 208/203): close. Still off: Vanilla's face and hair are darker than on the
+PS2 (the material colour is missing), the Trotmobile's toon panels are peach (brown-grey on the PS2), a small untextured
+box at the water's edge is black (grey on the PS2).
 
 Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
 
