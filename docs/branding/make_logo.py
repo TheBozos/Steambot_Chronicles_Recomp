@@ -523,17 +523,151 @@ def icon_oni(px):
     return bg.resize((px, px), Image.LANCZOS)
 
 
+BRASS = (214, 168, 84)
+BRASS_LIT = (255, 216, 130)
+BRASS_DARK = (122, 84, 36)
+HAT = (36, 30, 44)
+HAT_LIT = (78, 66, 96)
+LENS = (96, 214, 255)
+
+
+def cog(canvas, cx, cy, r, teeth, col=BRASS, dark=BRASS_DARK, lit=BRASS_LIT, alpha=255, hole=0.34, spokes=5, rot=0.0):
+    """A brass cog wheel: a toothed rim, a lighter ring, spokes and a hub."""
+    layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    pts = []
+    for i in range(teeth * 4):
+        a = rot + 2 * math.pi * i / (teeth * 4)
+        rr = r if i % 4 in (1, 2) else r * 0.84
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    d.polygon(pts, fill=dark + (alpha,))
+    k = 0.8
+    d.ellipse([cx - r * k, cy - r * k, cx + r * k, cy + r * k], fill=col + (alpha,))
+    k = 0.66
+    d.ellipse([cx - r * k, cy - r * k, cx + r * k, cy + r * k], fill=dark + (alpha,))
+    for i in range(spokes):
+        a = rot + 2 * math.pi * i / spokes
+        d.line([(cx, cy), (cx + r * 0.66 * math.cos(a), cy + r * 0.66 * math.sin(a))], fill=col + (alpha,),
+               width=max(2, int(r * 0.14)))
+    d.ellipse([cx - r * hole, cy - r * hole, cx + r * hole, cy + r * hole], fill=col + (alpha,))
+    d.ellipse([cx - r * 0.12, cy - r * 0.12, cx + r * 0.12, cy + r * 0.12], fill=dark + (alpha,))
+    d.arc([cx - r * 0.78, cy - r * 0.78, cx + r * 0.78, cy + r * 0.78], 200, 290, fill=lit + (alpha,),
+          width=max(2, int(r * 0.05)))
+    canvas.alpha_composite(layer)
+
+
+def steam(canvas, x, y, s, alpha=150):
+    """A soft steam cloud: a few overlapping white puffs, blurred."""
+    layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for dx, dy, rr in ((0, 0, 0.5), (0.45, -0.25, 0.42), (0.85, 0.05, 0.36), (-0.4, -0.2, 0.34), (0.3, -0.62, 0.3)):
+        d.ellipse([x + (dx - rr) * s, y + (dy - rr) * s, x + (dx + rr) * s, y + (dy + rr) * s],
+                  fill=(236, 242, 255, alpha))
+    canvas.alpha_composite(layer.filter(ImageFilter.GaussianBlur(s * 0.08)))
+
+
+def steambot_back(canvas, cx, cy, r):
+    """Behind the head (the clown's fire_hair hook): a big brass cog and a smaller one, steam rising between them."""
+    glow = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse([cx - r * 1.5, cy - r * 1.5, cx + r * 1.5, cy + r * 1.5], fill=BRASS + (90,))
+    canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(r * 0.25)))
+    cog(canvas, cx - r * 0.25, cy - r * 0.15, r * 1.42, 14, rot=0.1)
+    cog(canvas, cx + r * 1.25, cy - r * 1.0, r * 0.62, 9, rot=0.3, spokes=4)
+    steam(canvas, cx + r * 0.9, cy - r * 1.75, r * 0.55, alpha=170)
+
+
+def steambot_front(canvas, cx, cy, r):
+    """Over the head: a short top hat with a brass band, and aviator goggles pushed up on its brim."""
+    d = ImageDraw.Draw(canvas)
+    top, brim = cy - r * 1.62, cy - r * 0.72
+    d.rounded_rectangle([cx - r * 0.56, top, cx + r * 0.56, brim], radius=r * 0.08, fill=HAT + (255,))
+    d.rectangle([cx - r * 0.5, top + r * 0.06, cx - r * 0.36, brim - r * 0.06], fill=HAT_LIT + (255,))
+    d.rectangle([cx - r * 0.56, brim - r * 0.3, cx + r * 0.56, brim - r * 0.16], fill=BRASS + (255,))
+    d.rounded_rectangle([cx - r * 0.98, brim - r * 0.1, cx + r * 0.98, brim + r * 0.1], radius=r * 0.1,
+                        fill=HAT + (255,))
+    # The goggles on the brim: a leather strap and two brass-rimmed glowing lenses.
+    gy = brim + r * 0.02
+    d.rectangle([cx - r * 0.9, gy - r * 0.07, cx + r * 0.9, gy + r * 0.07], fill=(92, 58, 34, 255))
+    for side in (-1, 1):
+        x = cx + side * r * 0.36
+        gr = r * 0.25
+
+        def lens(dd, x=x, gr=gr):
+            dd.ellipse([x - gr * 0.72, gy - gr * 0.72, x + gr * 0.72, gy + gr * 0.72], fill=LENS + (255,))
+        d.ellipse([x - gr, gy - gr, x + gr, gy + gr], fill=BRASS_DARK + (255,))
+        d.ellipse([x - gr * 0.88, gy - gr * 0.88, x + gr * 0.88, gy + gr * 0.88], fill=BRASS + (255,))
+        glow_shape(canvas, lens, r * 0.08, 1.2)
+        d = ImageDraw.Draw(canvas)
+        d.ellipse([x - gr * 0.5, gy - gr * 0.55, x - gr * 0.1, gy - gr * 0.2], fill=(255, 255, 255, 150))
+        for k in range(6):
+            a = 2 * math.pi * k / 6 + 0.3
+            px, py = x + gr * 0.94 * math.cos(a), gy + gr * 0.94 * math.sin(a)
+            d.ellipse([px - r * 0.02, py - r * 0.02, px + r * 0.02, py + r * 0.02], fill=BRASS_LIT + (255,))
+
+
+_engine_clown = clown
+
+
+def steambot_clown(canvas, cx, cy, r, **_):
+    """The clown with fire=True (no puffs, no cone hat), its fire_hair hook drawing the cogs; then the hat and goggles."""
+    global fire_hair
+    saved, fire_hair = fire_hair, steambot_back
+    try:
+        _engine_clown(canvas, cx, cy, r, fire=True)
+    finally:
+        fire_hair = saved
+    steambot_front(canvas, cx, cy, r)
+
+
+def icon_sbc(px):
+    """Steambot Chronicles: the Bozos clown in a top hat with brass goggles, before big brass cogs and a puff of steam,
+    on the team's PS2 blue. Generic shapes only, no game art."""
+    W = px * SS
+    bg = background(W, W).convert('RGBA')
+    bg.alpha_composite(towers(W * 0.4, W, W, W * 1.02, 9, dim=0.7))
+    steambot_clown(bg, W * 0.5, W * 0.62, W * 0.2)
+    bg = scanlines(bg, SS * 3)
+    mask = Image.new('L', (W, W), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, W - 1], radius=W * 0.18, fill=255)
+    bg.putalpha(mask)
+    return bg.resize((px, px), Image.LANCZOS)
+
+
+def banner_sbc():
+    """The wordmark with the steampunk clown, and a row of cogs and steam along the bottom right."""
+    global clown
+    w, h = 2000, 600
+
+    def themed(canvas, cx, cy, r, **_):
+        steambot_clown(canvas, cx, cy + r * 0.3, r * 0.78)
+    clown = themed
+    try:
+        img = wordmark(w, h, False, title='STEAMBOT CHRONICLES', subtitle='NATIVE PC PORT  ·  THE BOZOS',
+                       title_size=0.26, fire=True)
+    finally:
+        clown = _engine_clown
+    big = img.resize((w * SS // 2, h * SS // 2), Image.LANCZOS).convert('RGBA')
+    W, H = big.size
+    over = Image.new('RGBA', big.size, (0, 0, 0, 0))
+    for x, rr, teeth, rot in ((0.6, 0.11, 12, 0.0), (0.7, 0.07, 9, 0.2), (0.79, 0.12, 13, 0.1), (0.9, 0.08, 10, 0.4),
+                              (0.98, 0.1, 12, 0.0)):
+        cog(over, W * x, H * 1.02, H * rr * 1.4, teeth, alpha=150, rot=rot)
+    steam(over, W * 0.66, H * 0.84, H * 0.12, alpha=90)
+    steam(over, W * 0.86, H * 0.82, H * 0.1, alpha=80)
+    big.alpha_composite(over)
+    return big.resize((w, h), Image.LANCZOS)
+
+
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == 'sbc':
-    # Steambot Chronicles's starting logo: the team clown with the game's name. Make it the game's own (a variant like the ones above:
-    # the clown plus a few generic shapes from the game, no game art) and rerun: python make_logo.py sbc
-    big = icon(1024)
+    # Steambot Chronicles' logo: the team clown as a steampunk inventor (top hat, brass goggles, cogs and steam);
+    # the window's icon at the usual Windows sizes.
+    big = icon_sbc(1024)
     big.save(os.path.join(OUT, 'sbc_icon_1024.png'))
-    icon(256).save(os.path.join(OUT, 'sbc_icon_256.png'))
+    icon_sbc(256).save(os.path.join(OUT, 'sbc_icon_256.png'))
     app = os.path.join(os.path.dirname(os.path.dirname(OUT)), 'runtime', 'app')
     os.makedirs(app, exist_ok=True)
     big.save(os.path.join(app, 'steambot.ico'), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    wordmark(2000, 600, False, title='STEAMBOT CHRONICLES', subtitle='NATIVE PC PORT  \u00b7  THE BOZOS',
-             title_size=0.26).save(os.path.join(OUT, 'sbc_banner.png'))
+    banner_sbc().save(os.path.join(OUT, 'sbc_banner.png'))
     print('sbc done')
     sys.exit(0)
 

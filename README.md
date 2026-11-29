@@ -11,6 +11,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 ![Compiler](https://img.shields.io/badge/compiler-GCC%20%7C%20Clang-1b8cff)
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine-17a35b)
 ![Status](https://img.shields.io/badge/status-starting-e0a100)
+![Goal](https://img.shields.io/badge/first%20goal-main%20menu-8a5cf6)
 
 </div>
 
@@ -27,9 +28,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 
 | Milestone | |
 |---|:---:|
-| Disc layout, executable sections and IOP modules mapped | ⏳ |
+| Disc layout, executable sections and code overlays mapped | ✅ |
 | Whole program recompiled by bozo-recomp | ⏳ |
-| Library symbol map for the executable | ⏳ |
+| Library symbol map for the executable | 🔧 |
 | Port build (`sbc-headless`, `steambot`) linked against BozoEngine | ⏳ |
 | Boot, memory-card check, logos | ⏳ |
 | Title screen and menus | ⏳ |
