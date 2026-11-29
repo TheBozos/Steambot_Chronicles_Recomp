@@ -103,7 +103,10 @@ namespace sbc::draw3d
             float colour[3][3], ambient[3];
             bool on = false;
         };
-        Lights lightsOf(const uint8_t *spr, const Matrix object)
+        // The staged lights (VU 64-66 directions, 72-74 colours, 75 ambient) are the frame's, in world space (the same
+        // for every mesh): a mesh whose normals are in its object's space (rigid, morph, water, one-bone skinned) takes
+        // them through its object's rows; a skinned mesh's normals are in world space already.
+        Lights lightsOf(const uint8_t *spr, const Matrix object, bool objectSpace = true)
         {
             Lights l;
             static const bool disabled = std::getenv("SBC_3D_NO_LIGHTS") != nullptr;
@@ -112,10 +115,10 @@ namespace sbc::draw3d
             Matrix light, colour;
             matrixAt(spr, 0x240u + 64u * 16u, light);
             matrixAt(spr, 0x240u + 72u * 16u, colour);
-            // VU 64-66 already hold the directions in the space of the vertex normals (the VU program dots them with the
-            // normal as they are, 0x1f70); SBC_3D_LIGHTS_OBJECT=1 turns them by the object's rows again (a diagnostic).
-            static const bool raw = std::getenv("SBC_3D_LIGHTS_OBJECT") == nullptr;
-            static const float sign = std::getenv("SBC_3D_LIGHTS_NEGATE") ? -1.0f : 1.0f; // a diagnostic
+            const bool raw = !objectSpace;
+            // The staged directions point from the light (the VU program's max(0, n . L) takes their opposite);
+            // SBC_3D_LIGHTS_UNNEGATE=1 uses them as they are (a diagnostic).
+            static const float sign = std::getenv("SBC_3D_LIGHTS_UNNEGATE") ? 1.0f : -1.0f;
             for (int i = 0; i < 3; ++i)
             {
                 const float length = std::sqrt(object[i][0] * object[i][0] + object[i][1] * object[i][1] + object[i][2] * object[i][2]);
@@ -271,6 +274,7 @@ namespace sbc::draw3d
                 o.u = rd16(v + stAt) / 4096.0f * t.uScale;
                 o.v = rd16(v + stAt + 2) / 4096.0f * t.vScale;
                 static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
+                static const bool noVertexColour = std::getenv("SBC_3D_NO_VERTEX_COLOUR") != nullptr; // a diagnostic
                 if (stride == 4 && !noPrelit) // type 73's prelit colour: 0x80 is 1.0, up to 0xFF (2.0) and past it
                 {
                     o.rgba = 0;
@@ -282,11 +286,25 @@ namespace sbc::draw3d
                     if (static int traced = 0; std::getenv("SBC_TRACE_PRELIT") && traced++ < 40)
                         std::printf("[sbc:prelit] %d %d %d %d\n", rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30));
                 }
+                else if (stride == 3 && !lights.on && !noVertexColour)
+                {
+                    // Type 72's second vector is the vertex's baked colour (R, G, B, 0x80 = 1.0; w the batch's scale),
+                    // not a normal: the sand darker toward the sea, the shade under the rocks.
+                    o.rgba = 0x80000000u;
+                    for (uint32_t c = 0; c < 3; ++c)
+                    {
+                        const int32_t value = rd16(v + 8 + 2 * c);
+                        o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
+                    }
+                }
                 else if (lights.on)
                     o.rgba = lit(lights, normal);
                 else
                     o.rgba = 0x80808080u;
-                o.rgba = withMaterial(o.rgba, material, false); // the alpha (the colour is in the lights already)
+                // The material gives the alpha (its colour times the lights gave rainbow hair: VU 56 at this point is not
+                // always the mesh's own; SBC_3D_LIT_MATERIAL=1 applies it, a diagnostic).
+                static const bool litMaterial = std::getenv("SBC_3D_LIT_MATERIAL") != nullptr;
+                o.rgba = withMaterial(o.rgba, material, litMaterial && lights.on && stride != 4);
             }
             for (uint32_t i = 2; i < count; ++i)
             {
@@ -323,9 +341,12 @@ namespace sbc::draw3d
             // shadows under the characters, the dark sheets).
             if (!textured && spr)
             {
-                // The vertex's own colour (its lighting, 0x80 = 1.0, or neutral) times the material's.
+                // The vertex's own colour (0x80 = 1.0) times the material's.
                 float diffuse[4];
                 std::memcpy(diffuse, spr + 0x240u + 56u * 16u, 16);
+                if (std::getenv("SBC_3D_UNTEXTURED_NO_MATERIAL")) // a diagnostic
+                    for (float &d : diffuse)
+                        d = 128.0f;
                 for (Vertex &v : triangles)
                 {
                     uint32_t rgba = 0;
@@ -471,8 +492,16 @@ namespace sbc::draw3d
             // FRAME's FBMSK: a draw that leaves the colour channels alone writes a mask for a later full-screen pass
             // (0xffff00ff: green only, the shadow masks), not a picture.
             static const bool noFrameMask = std::getenv("SBC_3D_NO_FRAME_MASK") != nullptr; // a diagnostic
+            static const bool showMasked = std::getenv("SBC_3D_SHOW_MASKED") != nullptr; // a diagnostic: in red
             if (!noFrameMask && spr && (gsRegister(spr, 0x4c) >> 32) != 0)
-                return;
+            {
+                if (!showMasked)
+                    return;
+                for (Vertex &v : triangles)
+                    v.rgba = 0x800000FFu;
+                mesh.texture = nullptr;
+                m.textured = false;
+            }
             m.blend = Material::Blend::Alpha;
             m.alphaTest = true;
             m.alphaFunc = Material::AlphaFunc::Greater;
@@ -691,10 +720,11 @@ namespace sbc::draw3d
                             g_textureImage, object[3][0], object[3][1], object[3][2]);
             const MaterialTexture t = materialTexture();
             // Not lit (lightMask: the world's geometry carries its own colour).
-            const Lights lights = (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
-            // Untextured batches take the lights (their colour is the material's, shaded: the Trotmobile's metal).
-            static const bool untexturedUnlit = std::getenv("SBC_3D_UNTEXTURED_UNLIT") != nullptr; // a diagnostic
-            const Lights untexturedLights = untexturedUnlit ? lights : lightsOf(spr, object);
+            // Flags +8 & 0x400: the vertices carry a baked colour (type 72's second vector); without it a normal, lit by
+            // the staged lights (the poles, the rocks' loose stones, the wreckage, Vanilla's hair).
+            const bool baked = (rd32(prim + 8) & 0x400u) != 0 && rd32(prim) == 72u;
+            const Lights lights = !baked || (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+            const Lights &untexturedLights = lights;
             const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
             std::vector<Vertex> lists[4];
             batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
@@ -737,6 +767,19 @@ namespace sbc::draw3d
                 for (const Vertex &v : lists[kind])
                     for (int j = 0; j < 3; ++j)
                         g_worldTriangles.push_back(v.x * object[0][j] + v.y * object[1][j] + v.z * object[2][j] + object[3][j]);
+            if (const char *e = std::getenv("SBC_TRACE_BLACK"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            {
+                size_t dark = 0, all = 0;
+                for (const auto &list : lists)
+                    for (const Vertex &v : list)
+                    {
+                        ++all;
+                        dark += ((v.rgba & 0xFFu) < 12u && ((v.rgba >> 8) & 0xFFu) < 12u && ((v.rgba >> 16) & 0xFFu) < 12u);
+                    }
+                if (all && dark * 2 > all)
+                    std::printf("[sbc:black] %08x type %u flags %08x TEXimage %08x texture %d lit %d: %zu of %zu dark\n", prim,
+                                rd32(prim), rd32(prim + 8), g_textureImage, t.texture ? 1 : 0, lights.on ? 1 : 0, dark, all);
+            }
             keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x10, spr));
         }
     } // namespace
@@ -886,7 +929,8 @@ namespace sbc::draw3d
             {
                 Vertex &o = grid[static_cast<size_t>(r) * width + k];
                 o.x = x0 + k * cell;
-                o.y = y0 + h(r, k);
+                static const float heightSign = std::getenv("SBC_3D_WATER_NEGATE") ? -1.0f : 1.0f; // a diagnostic
+                o.y = y0 + heightSign * h(r, k);
                 o.z = z0 + r * cell;
                 // The normal from the neighbours (0x140940): (dx + d, -cell, dz - d), d along the diagonal.
                 const float d = 0.7071f * (h(r - 1, k + 1) - h(r + 1, k - 1));
@@ -1084,7 +1128,7 @@ namespace sbc::draw3d
             std::printf("[sbc:obj] skinned %08x bones %u texture %08x object t %.3f %.3f %.3f\n", prim, boneCount,
                         g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
-        const Lights lights = lightsOf(spr, object);
+        const Lights lights = lightsOf(spr, object, boneCount == 1);
         if (const char *e = std::getenv("SBC_TRACE_LIGHTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
         {
             const float *v = reinterpret_cast<const float *>(spr + 0x240u + 64u * 16u);

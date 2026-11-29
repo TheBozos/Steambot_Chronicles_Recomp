@@ -266,6 +266,18 @@ cutscene from about 4500, gameplay from about 8100). The virtual-pad route (`too
 needs HidHide's elevated CLI. Compared on the beach: the sky and the haze now match; the port's sand is brighter than
 the PS2's (a darker wet band by the water there).
 
+Vertex colours and lights (the types 72 / 73 microcode, MPG 0x3cd3f0): a type-72 primitive with flags +8 & 0x400
+runs program mode 3 (0x880 / 0x890; L_2018 then L_29f0), whose vertex colour is the second vector's x, y, z as
+integers (0x80 = 1.0; w the batch's scale): a baked colour, not a normal. The sand is darker toward the sea that way (its
+dry part 0.58, the wet band by the water about 0.3), which is what the PS2 shows. Without 0x400 the second vector is a
+normal and the mesh is lit. The staged lights (VU 64-66 directions, 72-74 colours, 75 ambient) are the frame's, in world
+space; rigid, morph and one-bone meshes take them through their object's rows, multi-bone skinned meshes (normals in
+world space) as they are; the directions point from the light (the opposite lit Vanilla's back in the cutscene where the
+PS2 lights his face). Diagnostics: `SBC_3D_NO_VERTEX_COLOUR`, `SBC_3D_LIGHTS_UNNEGATE`, `SBC_3D_LIT_MATERIAL`,
+`SBC_TRACE_BLACK=<kick>`, `SBC_TRACE_LIGHTS=<kick>`. Compared with PCSX2 on the beach (dry sand, wet band, rocks, water,
+sky: 97/98, 37/42, 141/146, 73/81, 208/203): close. Still off: Vanilla's hair (olive, blond on the PS2), the
+Trotmobile's panels (peach, brown-grey on the PS2), a small untextured box at the water's edge (black, grey on the PS2).
+
 Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
 
 ## Movies
