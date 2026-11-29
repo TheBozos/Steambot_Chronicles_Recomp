@@ -78,6 +78,8 @@ namespace sbc::draw3d
         std::vector<Mesh> g_meshes;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
         uint32_t g_gp = 0;     // the game's gp, for its IMD globals
+        // This frame's rigid textured triangles in world space (x, y, z a vertex): the ground under the sea's foam.
+        std::vector<float> g_worldTriangles;
         uint64_t g_primitives = 0, g_triangles = 0, g_skinned = 0;
 
         using Matrix = float[4][4];
@@ -283,10 +285,13 @@ namespace sbc::draw3d
             }
             for (uint32_t i = 2; i < count; ++i)
             {
-                if (rd16(at + i * bytes + 6) == 0) // a strip starts here
+                const int16_t flag = rd16(at + i * bytes + 6);
+                if (flag == 0) // a strip starts here
                     continue;
-                triangles.push_back(s[i - 2]);
-                triangles.push_back(s[i - 1]);
+                // The flag's sign is the triangle's winding (the VU program's culling): the triangles are kept with one
+                // winding, so that the outlines can tell their back faces.
+                triangles.push_back(s[flag < 0 ? i - 1 : i - 2]);
+                triangles.push_back(s[flag < 0 ? i - 2 : i - 1]);
                 triangles.push_back(s[i]);
             }
         }
@@ -509,8 +514,109 @@ namespace sbc::draw3d
         }
         // A primitive's batches sorted by their PRIM's TME (1) and FGE (2): each kind its own draw.
         uint32_t kindOf(uint32_t gsPrim) { return ((gsPrim & 0x10u) ? 1u : 0u) | ((gsPrim & 0x20u) ? 2u : 0u); }
-        void keepAll(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> (&lists)[4], const uint8_t *spr)
+        // The toon outline (flags +8 & 0x60000000, the DMA tag's byte +8 zero: 0x2366b0 / 0x236aa0 / 0x237140): before the
+        // primitive, its geometry again without texture in a flat colour (the tag's bytes +0xc..+0xe, times light 0's
+        // colour, VU 72, when +0xa is 1) four times, XYOFFSET moved by +-(width, width) (the tag's byte +9, 0 meaning
+        // 0x20, times the IMD state's +0x734, in 1/16 pixels; the state's +0x725 turns them on).
+        struct Outline
         {
+            bool on = false;
+            float pixels = 0;
+            uint32_t rgba = 0;
+        };
+        Outline outlineOf(uint32_t prim, uint32_t tag, const uint8_t *spr)
+        {
+            Outline o;
+            static const bool none = std::getenv("SBC_3D_NO_OUTLINES") != nullptr; // a diagnostic
+            if (none || !g_gp || !spr || !(rd32(prim + 8) & 0x60000000u) || (rd32(tag + 8) & 0xFFu))
+                return o;
+            const uint32_t state = rd32(g_gp - 0x7d5cu);
+            uint8_t enabled;
+            float scale;
+            if ((state & 0xF0000000u) == 0x70000000u)
+            {
+                enabled = spr[(state + 0x725u) & 0x3FFFu];
+                std::memcpy(&scale, spr + ((state + 0x734u) & 0x3FFCu), 4);
+            }
+            else
+            {
+                enabled = g_ram[(state + 0x725u) & 0x1FFFFFFu];
+                std::memcpy(&scale, g_ram + ((state + 0x734u) & 0x1FFFFFCu), 4);
+            }
+            uint32_t width = (rd32(tag + 8) >> 8) & 0xFFu;
+            width = width ? width : 0x20u;
+            const int32_t units = static_cast<int32_t>(static_cast<float>(width) * scale);
+            if (!enabled || units <= 0)
+                return o;
+            o.on = true;
+            o.pixels = static_cast<float>(units) / 16.0f;
+            float colour[3] = {static_cast<float>((rd32(tag + 0xc)) & 0xFFu), static_cast<float>((rd32(tag + 0xc) >> 8) & 0xFFu),
+                               static_cast<float>((rd32(tag + 0xc) >> 16) & 0xFFu)};
+            if (((rd32(tag + 8) >> 16) & 0xFFu) == 1u)
+            {
+                float light[4];
+                std::memcpy(light, spr + 0x240u + 72u * 16u, 16);
+                for (int c = 0; c < 3; ++c)
+                    colour[c] *= light[c];
+            }
+            // An untextured colour, 0x80 = full: the GS's display byte halved.
+            o.rgba = 0x80000000u;
+            for (int c = 0; c < 3; ++c)
+            {
+                const float v = colour[c] / 2.0f;
+                o.rgba |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
+            }
+            if (static int traced = 0; trace() && traced++ < 4)
+                std::printf("[sbc:3d] outline %08x: %.2f px, colour %08x\n", prim, o.pixels, o.rgba);
+            return o;
+        }
+
+        void keepAll(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> (&lists)[4], const uint8_t *spr,
+                     const Outline &outline = Outline{})
+        {
+            if (outline.on)
+            {
+                // The back faces only (the VU program flips its culling for the outline, VU 109.y = -1): an inverted hull.
+                static const float side = std::getenv("SBC_3D_OUTLINE_FRONT") ? -1.0f : 1.0f; // a diagnostic
+                std::vector<Vertex> all;
+                for (const auto &list : lists)
+                    for (size_t i = 0; i + 2 < list.size(); i += 3)
+                    {
+                        float sx[3], sy[3];
+                        bool behind = false;
+                        for (int k = 0; k < 3; ++k)
+                        {
+                            const Vertex &v = list[i + k];
+                            const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                            behind = behind || w <= 0;
+                            sx[k] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w;
+                            sy[k] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w;
+                        }
+                        const float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
+                        if (behind || area * side > 0)
+                            continue;
+                        all.insert(all.end(), list.begin() + static_cast<std::ptrdiff_t>(i),
+                                   list.begin() + static_cast<std::ptrdiff_t>(i + 3));
+                    }
+                for (Vertex &v : all)
+                {
+                    v.rgba = outline.rgba;
+                    v.fog = 1.0f;
+                }
+                static const float signs[4][2] = {{-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+                for (const auto &sign : signs)
+                {
+                    Matrix shifted;
+                    std::memcpy(shifted, matrix, sizeof shifted);
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        shifted[i][0] += sign[0] * outline.pixels * matrix[i][3];
+                        shifted[i][1] += sign[1] * outline.pixels * matrix[i][3];
+                    }
+                    std::vector<Vertex> copy = all;
+                    keep(shifted, t, std::move(copy), false, nullptr, false);
+                }
+            }
             for (uint32_t k = 0; k < 4; ++k)
                 if (!lists[k].empty())
                     keep(matrix, t, std::move(lists[k]), (k & 1u) != 0, spr, (k & 2u) != 0);
@@ -607,7 +713,11 @@ namespace sbc::draw3d
                     o.z = rd16(v + 4) * scale;
                 });
             });
-            keepAll(toScreen, t, lists, spr);
+            for (uint32_t kind : {1u, 3u})
+                for (const Vertex &v : lists[kind])
+                    for (int j = 0; j < 3; ++j)
+                        g_worldTriangles.push_back(v.x * object[0][j] + v.y * object[1][j] + v.z * object[2][j] + object[3][j]);
+            keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x10, spr));
         }
     } // namespace
 
@@ -675,7 +785,7 @@ namespace sbc::draw3d
                 },
                 16u * targets);
         });
-        keepAll(toScreen, t, lists, spr);
+        keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x70, spr));
         return false; // the driver goes on (its VU packets are not drawn)
     }
 
@@ -809,7 +919,107 @@ namespace sbc::draw3d
             std::printf("[sbc:3d] water %08x: %ux%u, cell %g, TEXimage %08x, colour %08x\n", object, width, height, cell,
                         g_waterImage, grid[0].rgba);
         ++g_primitives;
+        const std::vector<Vertex> water = triangles;
         keep(toScreen, tex, std::move(triangles), tex.texture != nullptr, nullptr, false);
+        // The shore foam (descriptor +0x24): the game counts, into the frame's alpha, which of 32 flat layers 0.002 apart
+        // (from the plane's height - 0.008) are above the ground: Ad = (25 + 103 n / 32) / 128; then it draws the plane
+        // in grey (128) blended Cd Ad + grey (1 - Ad): the shallows and the shoreline go grey. Here the ground's height
+        // under each vertex comes from the world's triangles (cached a plane, the topmost seen), and the grey plane
+        // carries 1 - Ad as its alpha.
+        static const bool noFoam = std::getenv("SBC_3D_NO_FOAM") != nullptr; // a diagnostic
+        if (!noFoam && (rd32(desc + 0x24) & 0xFFu))
+        {
+            struct Ground
+            {
+                uint32_t field = 0;
+                float base[3] = {0, 0, 0};
+                std::vector<float> y; // NaN: not seen yet
+                float up = 0;         // +1 if y grows upward, -1 if downward
+            };
+            static std::vector<Ground> grounds;
+            Ground *ground = nullptr;
+            for (Ground &g : grounds)
+                if (g.field == field && g.base[0] == objectMatrix[3][0] && g.base[1] == objectMatrix[3][1] &&
+                    g.base[2] == objectMatrix[3][2])
+                    ground = &g;
+            if (!ground)
+            {
+                grounds.push_back(Ground{});
+                ground = &grounds.back();
+                ground->field = field;
+                for (int j = 0; j < 3; ++j)
+                    ground->base[j] = objectMatrix[3][j];
+                ground->y.assign(static_cast<size_t>(width) * height, std::nanf(""));
+                ground->up = eyeWorld[1] < objectMatrix[3][1] + y0 ? -1.0f : 1.0f; // the camera is above the sea
+            }
+            // The plane's grid in world space is its origin plus (k, r) cells (its matrix a translation, as the
+            // beach's: the rotation is ignored here).
+            const float gx = objectMatrix[3][0] + x0, gz = objectMatrix[3][2] + z0, up = ground->up;
+            for (size_t i = 0; i + 8 < g_worldTriangles.size(); i += 9)
+            {
+                const float *tri = &g_worldTriangles[i];
+                const float minX = std::fmin(tri[0], std::fmin(tri[3], tri[6])), maxX = std::fmax(tri[0], std::fmax(tri[3], tri[6]));
+                const float minZ = std::fmin(tri[2], std::fmin(tri[5], tri[8])), maxZ = std::fmax(tri[2], std::fmax(tri[5], tri[8]));
+                const int32_t k0 = static_cast<int32_t>(std::ceil((minX - gx) / cell)), k1 = static_cast<int32_t>(std::floor((maxX - gx) / cell));
+                const int32_t r0 = static_cast<int32_t>(std::ceil((minZ - gz) / cell)), r1 = static_cast<int32_t>(std::floor((maxZ - gz) / cell));
+                if (k1 < 0 || r1 < 0 || k0 >= static_cast<int32_t>(width) || r0 >= static_cast<int32_t>(height))
+                    continue;
+                const float det = (tri[5] - tri[8]) * (tri[0] - tri[6]) + (tri[6] - tri[3]) * (tri[2] - tri[8]);
+                if (std::fabs(det) < 1e-9f)
+                    continue;
+                for (int32_t r = r0 < 0 ? 0 : r0; r <= r1 && r < static_cast<int32_t>(height); ++r)
+                    for (int32_t k = k0 < 0 ? 0 : k0; k <= k1 && k < static_cast<int32_t>(width); ++k)
+                    {
+                        const float x = gx + k * cell, z = gz + r * cell;
+                        const float a = ((tri[5] - tri[8]) * (x - tri[6]) + (tri[6] - tri[3]) * (z - tri[8])) / det;
+                        const float b = ((tri[8] - tri[2]) * (x - tri[6]) + (tri[0] - tri[6]) * (z - tri[8])) / det;
+                        const float c = 1 - a - b;
+                        if (a < -1e-4f || b < -1e-4f || c < -1e-4f)
+                            continue;
+                        const float y = a * tri[1] + b * tri[4] + c * tri[7];
+                        if ((y - (objectMatrix[3][1] + y0)) * up > 1.0f)
+                            continue; // far above the sea (the sky, a deck, a rock's top): not its ground
+                        float &known = ground->y[static_cast<size_t>(r) * width + k];
+                        if (std::isnan(known) || (y - known) * up > 0)
+                            known = y; // the topmost surface
+                    }
+            }
+            const float layerBase = objectMatrix[3][1] + y0;
+            std::vector<Vertex> grey;
+            grey.reserve(water.size());
+            size_t foamy = 0;
+            const auto alphaAt = [&](const Vertex &v) -> uint32_t {
+                const int32_t k = static_cast<int32_t>(std::lround((v.x - x0) / cell)), r = static_cast<int32_t>(std::lround((v.z - z0) / cell));
+                if (k < 0 || r < 0 || k >= static_cast<int32_t>(width) || r >= static_cast<int32_t>(height))
+                    return 0;
+                const float groundY = ground->y[static_cast<size_t>(r) * width + k];
+                if (std::isnan(groundY))
+                    return 0;
+                uint32_t above = 0;
+                for (int i = 0; i < 32; ++i)
+                    above += (layerBase + 0.002f * static_cast<float>(i - 4) * -up - groundY) * up > 0 ? 1u : 0u;
+                float ad = (25.0f + 103.0f * static_cast<float>(above) / 32.0f) / 128.0f;
+                ad = ad > 1 ? 1 : ad;
+                return static_cast<uint32_t>((1.0f - ad) * 128.0f + 0.5f);
+            };
+            for (const Vertex &v : water)
+            {
+                Vertex o = v;
+                const uint32_t alpha = alphaAt(v);
+                foamy += alpha != 0;
+                o.rgba = 0x00404040u | (alpha << 24); // grey 128 (0x40 halved), alpha 1 - Ad
+                grey.push_back(o);
+            }
+            if (static int traced = 0; trace() && traced++ < 4)
+                std::printf("[sbc:3d] foam: %zu of %zu vertices, up %g, %zu world triangles\n", foamy, grey.size(), up,
+                            g_worldTriangles.size() / 9);
+            if (foamy)
+            {
+                keep(toScreen, tex, std::move(grey), false, nullptr, false);
+                if (!g_meshes.empty())
+                    g_meshes.back().material.depthWrite = false;
+            }
+        }
         return false;
     }
 
@@ -905,7 +1115,7 @@ namespace sbc::draw3d
             std::printf("[sbc:skin]   object x %.2f %.2f %.2f  y %.2f %.2f %.2f  z %.2f %.2f %.2f\n", object[0][0], object[0][1],
                         object[0][2], object[1][0], object[1][1], object[1][2], object[2][0], object[2][1], object[2][2]);
         }
-        keepAll(toScreen, t, lists, spr);
+        keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x30, spr));
         return false; // the driver goes on (its VU packets are not drawn)
     }
 
@@ -938,6 +1148,7 @@ namespace sbc::draw3d
             std::printf("[sbc:3d] %zu meshes (%llu skinned), %llu triangles\n", g_meshes.size(),
                         static_cast<unsigned long long>(g_skinned), static_cast<unsigned long long>(g_triangles));
         g_meshes.clear();
+        g_worldTriangles.clear();
         g_primitives = g_triangles = g_skinned = 0;
     }
 } // namespace sbc::draw3d
