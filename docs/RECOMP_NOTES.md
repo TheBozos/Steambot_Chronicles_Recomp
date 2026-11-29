@@ -224,10 +224,19 @@ stable; all in bucket 1 on the beach). Diagnostics: `SBC_3D_NO_FOG`, `SBC_3D_NO_
 `SBC_3D_NO_MORPH`, `SBC_3D_CALL_ORDER`, `SBC_TRACE_BLEND=<kick>`, `SBC_TRACE_UNTEXTURED=<kick>`, `SBC_TRACE_PRELIT`.
 
 The first map (the beach after the shipwreck, `DATA\MAP00\M_01_01`) draws: the terrain, the rocks, the burning ship,
-the wreckage, Vanilla and Connie, the sky, the ripples. Not done: the sea itself, which the water module (0x13e000-0x143000,
-`WaterPlaneSetup`, its own VU1 packets from 0x13ed10, not IMD) draws (the rocks' prelit bases are black where the water
-covers them on the PS2); the toon outlines; the other primitive types (38 a light, 2 groups with no draw, 64 a float
-quad).
+the wreckage, Vanilla and Connie, the sky, the ripples, the sea.
+
+The sea is not IMD: the water module (0x13e000-0x143000, `WaterPlaneSetup`) keeps 32 plane slots at 0x57faf0 (0x300
+bytes: the object, a g3d coordinate, at +0x140; the descriptor at +0xc0) and draws each with its own VU1 microcode
+(0x3c6e20) from 0x13ed10. Two native sites answer it: 0x13eec0 takes the plane's TEXimage (TexGetTEXimage of the
+material's +0x38), 0x13f1fc (material VU 56-58 and lights staged; s5 the object, `*(sp+0x44c)` the descriptor) draws
+the descriptor's height field (+0x74, +0x60 x +0x64 vertices, +0x6c bytes a row, the origin at +0x30, the cell at
++0x40): P = (x0 + k cell, y0 + H[r][k], z0 + r cell), the normal from the neighbours as 0x140940 makes it, the texture
+mapped by the reflected eye vector (s, t = 0.5 + 0.5 (Rx, Rz)(Rx^2 + Rz^2)), colour diffuse x VU56 + VU57 + specular x
+VU58, alpha VU56.w, no fog. Not drawn: its shore foam passes (descriptor +0x24: 32 flat layers counting the water's
+depth into the frame's green channel, copied to the destination alpha, then a grey blend by it, which greys the
+shallows). `SBC_3D_NO_WATER` turns the sea off. Also not done: the toon outlines; the other primitive types (38 a
+light, 2 groups with no draw, 64 a float quad); 0x1afe70 is the full-screen colour effects (ScrnEffHueAdd), not 3D.
 
 ## Movies
 

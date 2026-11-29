@@ -679,6 +679,140 @@ namespace sbc::draw3d
         return false; // the driver goes on (its VU packets are not drawn)
     }
 
+    // The water module (0x13e000-0x143000) draws its planes with its own VU1 program (not IMD): 0x13ed10 for each of
+    // the 32 slots at 0x57faf0 (0x300 bytes; the object, a g3d coordinate, at +0x140, its descriptor at +0xc0).
+    // 0x13eec0, after its TexGetTEXimage(*(material + 0x38)): s1 the plane's TEXimage.
+    namespace
+    {
+        uint32_t g_waterImage = 0;
+    }
+    bool waterImageSite(uint8_t *, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_waterImage = ctx->r[17].uw[0];
+        return false;
+    }
+
+    // 0x13f1fc, once a plane a frame, its material (VU 56-58) and lights (VU 64-75) staged and the object's matrix in VU
+    // 0-3: s5 the object, *(sp + 0x44c) the descriptor. The descriptor's height field (+0x74, +0x60 x +0x64 vertices,
+    // +0x6c bytes a row; +0x30 the origin, +0x40 the cell) is the surface: P = (x0 + k cell, y0 + H[r][k], z0 + r cell).
+    // The VU program (the water's own microcode at 0x3c6e20, byte 0x2d0) maps the texture by the reflected eye vector,
+    // R = 2 (N.V) N - V: s, t = 0.5 + 0.5 (Rx, Rz) (Rx^2 + Rz^2); colour = diffuse x VU56 + VU57 + specular x VU58
+    // (specular = light 0's colour x max(0, (1 - k) + k L0.R), k = VU58.w), alpha VU56.w; ALPHA 0x44, depth written, no
+    // fog. The shore foam passes (descriptor +0x24: 32 flat layers into the frame's green channel, then a grey blend by
+    // the destination alpha) are not drawn.
+    bool waterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
+    {
+        g_ram = rdram;
+        static const bool noWater = std::getenv("SBC_3D_NO_WATER") != nullptr; // a diagnostic
+        if (off() || noWater)
+            return false;
+        const uint32_t object = ctx->r[21].uw[0], desc = rd32(ctx->r[29].uw[0] + 0x44c);
+        if (!object || !desc)
+            return false;
+        const uint8_t *spr = bozo::port::scratchpad(rt);
+        const auto f32 = [](uint32_t a) {
+            float v;
+            std::memcpy(&v, g_ram + (a & 0x1FFFFFFu), 4);
+            return v;
+        };
+        const uint32_t width = rd32(desc + 0x60), height = rd32(desc + 0x64), pitch = rd32(desc + 0x6c),
+                       field = rd32(desc + 0x74);
+        if (!field || width < 2 || height < 2 || width > 4096 || height > 4096 || pitch < width * 4)
+            return false;
+        g_currentPrim = object;
+        g_gp = ctx->r[28].uw[0];
+        g_bucket = rd32(g_gp - 0x7e80u);
+        const float x0 = f32(desc + 0x30), y0 = f32(desc + 0x34), z0 = f32(desc + 0x38), cell = f32(desc + 0x40);
+        Matrix objectMatrix, screen, toScreen;
+        matrixAt(spr, 0x240u, objectMatrix);
+        matrixAt(spr, 0x240u + 48u * 16u, screen);
+        multiply(objectMatrix, screen, toScreen);
+        // The eye in the object's space (the camera at VU 112; the object's rows orthonormal).
+        float eyeWorld[3], eye[3];
+        std::memcpy(eyeWorld, spr + 0x240u + 112u * 16u, 12);
+        for (int j = 0; j < 3; ++j)
+        {
+            eye[j] = 0;
+            for (int i = 0; i < 3; ++i)
+                eye[j] += (eyeWorld[i] - objectMatrix[3][i]) * objectMatrix[j][i];
+        }
+        float diffuseColour[4], addColour[4], specularColour[4];
+        std::memcpy(diffuseColour, spr + 0x240u + 56u * 16u, 16);
+        std::memcpy(addColour, spr + 0x240u + 57u * 16u, 16);
+        std::memcpy(specularColour, spr + 0x240u + 58u * 16u, 16);
+        const Lights lights = lightsOf(spr, objectMatrix);
+        const uint32_t saved = g_textureImage;
+        g_textureImage = g_waterImage;
+        const MaterialTexture tex = materialTexture();
+        g_textureImage = saved;
+        const auto h = [&](int32_t r, int32_t k) {
+            r = r < 0 ? 0 : r >= static_cast<int32_t>(height) ? static_cast<int32_t>(height) - 1 : r;
+            k = k < 0 ? 0 : k >= static_cast<int32_t>(width) ? static_cast<int32_t>(width) - 1 : k;
+            return f32(field + static_cast<uint32_t>(r) * pitch + static_cast<uint32_t>(k) * 4u);
+        };
+        std::vector<Vertex> grid(static_cast<size_t>(width) * height);
+        for (int32_t r = 0; r < static_cast<int32_t>(height); ++r)
+            for (int32_t k = 0; k < static_cast<int32_t>(width); ++k)
+            {
+                Vertex &o = grid[static_cast<size_t>(r) * width + k];
+                o.x = x0 + k * cell;
+                o.y = y0 + h(r, k);
+                o.z = z0 + r * cell;
+                // The normal from the neighbours (0x140940): (dx + d, -cell, dz - d), d along the diagonal.
+                const float d = 0.7071f * (h(r - 1, k + 1) - h(r + 1, k - 1));
+                float n[3] = {h(r, k + 1) - h(r, k - 1) + d, -cell, h(r + 1, k) - h(r - 1, k) - d};
+                float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+                for (float &c : n)
+                    c /= length > 0 ? length : 1.0f;
+                float v[3] = {eye[0] - o.x, eye[1] - o.y, eye[2] - o.z};
+                length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                for (float &c : v)
+                    c /= length > 0 ? length : 1.0f;
+                const float nv = n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
+                const float reflected[3] = {2 * nv * n[0] - v[0], 2 * nv * n[1] - v[1], 2 * nv * n[2] - v[2]};
+                const float spread = reflected[0] * reflected[0] + reflected[2] * reflected[2];
+                o.u = (0.5f + 0.5f * reflected[0] * spread) * tex.uScale;
+                o.v = (0.5f + 0.5f * reflected[2] * spread) * tex.vScale;
+                float diffuse[3] = {lights.ambient[0], lights.ambient[1], lights.ambient[2]};
+                for (int j = 0; j < 3; ++j)
+                {
+                    const float dot = n[0] * lights.direction[0][j] + n[1] * lights.direction[1][j] + n[2] * lights.direction[2][j];
+                    if (dot > 0)
+                        for (int c = 0; c < 3; ++c)
+                            diffuse[c] += dot * lights.colour[j][c];
+                }
+                const float l0r = reflected[0] * lights.direction[0][0] + reflected[1] * lights.direction[1][0] +
+                                  reflected[2] * lights.direction[2][0];
+                const float sharpness = specularColour[3];
+                float specular = (1 - sharpness) + sharpness * l0r;
+                specular = specular > 0 ? specular : 0;
+                o.rgba = 0;
+                for (int c = 0; c < 3; ++c)
+                {
+                    const float value = diffuse[c] * diffuseColour[c] + addColour[c] +
+                                        specular * lights.colour[0][c] * specularColour[c];
+                    o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
+                }
+                const float alpha = diffuseColour[3];
+                o.rgba |= static_cast<uint32_t>(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha) << 24;
+            }
+        std::vector<Vertex> triangles;
+        triangles.reserve(static_cast<size_t>(width - 1) * (height - 1) * 6);
+        for (uint32_t r = 0; r + 1 < height; ++r)
+            for (uint32_t k = 0; k + 1 < width; ++k)
+            {
+                const Vertex &a = grid[r * width + k], &b = grid[(r + 1) * width + k], &c = grid[r * width + k + 1],
+                             &d = grid[(r + 1) * width + k + 1];
+                triangles.insert(triangles.end(), {a, b, c, b, d, c});
+            }
+        if (static int traced = 0; trace() && traced++ < 2)
+            std::printf("[sbc:3d] water %08x: %ux%u, cell %g, TEXimage %08x, colour %08x\n", object, width, height, cell,
+                        g_waterImage, grid[0].rgba);
+        ++g_primitives;
+        keep(toScreen, tex, std::move(triangles), tex.texture != nullptr, nullptr, false);
+        return false;
+    }
+
     // Type 88's driver at 0x23a898, after 0x23aea0 left the bone slots' matrices in the scratchpad: s4 the primitive.
     bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
     {
