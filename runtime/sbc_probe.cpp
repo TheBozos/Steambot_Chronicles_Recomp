@@ -510,6 +510,13 @@ namespace sbc::probe
             case 0x002a1f40u: // native site: probe 0x2a1f40 (counted, then run)
             case 0x002a1f50u: // native site: probe 0x2a1f50 (counted, then run)
             case 0x002a1fc0u: // native site: probe 0x2a1fc0 (counted, then run)
+            case 0x0013f500u: // native site: probe 0x13f500 (a VU1 MSCAL outside IMD)
+            case 0x0013f5f0u: // native site: probe 0x13f5f0 (a VU1 MSCAL outside IMD)
+            case 0x0013f844u: // native site: probe 0x13f844 (a VU1 MSCAL outside IMD)
+            case 0x0013fbe4u: // native site: probe 0x13fbe4 (a VU1 MSCAL outside IMD)
+            case 0x0013fdf8u: // native site: probe 0x13fdf8 (a VU1 MSCAL outside IMD)
+            case 0x001401a8u: // native site: probe 0x1401a8 (a VU1 MSCAL outside IMD)
+            case 0x001afe70u: // native site: probe 0x1afe70 (a VU1 MSCAL outside IMD)
             if (render::frames() >= g_from)
                 ++g_counts[pc];
             return false;
