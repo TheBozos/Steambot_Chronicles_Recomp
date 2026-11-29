@@ -197,20 +197,37 @@ libsif sent a SIF command no IOP answered, so the models were zeros (`ImdGetObjF
 provides). `SBC_TRACE_PRINTF=1` prints the game's own (silent) debug messages, `SBC_TRACE_LOADS=1` the loader's
 requests, `SBC_TRACE_TEXREAD=1` the texture lookups.
 
-Since then: triangles with a vertex nearer than w 0.5 are dropped (the VU program clips them; `SBC_3D_NEAR`), a
+Since then: triangles reaching nearer than w 0.5 are clipped against that plane (the VU program clips them; `SBC_3D_NEAR`), a
 one-bone skinned mesh goes through the object's matrix alone (the driver's 0x23aea0 makes the bone's matrix the
 object's itself), and every vertex's alpha takes the material's (VU 56, the type-32 primitive's +0x10, 128 = 1.0) times
 the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e0e0). With several bones the skinning matrices already hold the character's rotation (its facing, its scale) but not its
 place: the object's matrix (the character's root) adds only its translation; with its rotation too the body turned twice
-and the rigid parts (the hair, placed by the head coordinate's world matrix) came apart from it while running. Known:
-large black shapes near some cliffs (`SBC_TRACE_DARK=<kick>`: the only dark texture there is a 32 x 64 tile drawn
-unlit, decoded as stored: dark geometry seen from close, which the game may keep the camera from); a translucent near-camera shape in some cutscene views. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
+and the rigid parts (the hair, placed by the head coordinate's world matrix) came apart from it while running. The large
+black shapes near some cliffs were untextured batches (below). Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
 `SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`, `SBC_TRACE_OBJECTS=<kick>` (each draw's object translation). At a running
 frame this showed the bones and the root sharing the facing (the fix above). The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
 
+The GS state of each draw comes from the game's own register shadows (`*(gp-0x7cb8)` + register x 8, which go out
+with its packets): the type-32 material driver calls the IMD's state setter (0x22f8d0, blend mode `gp-0x7d4c`, tables
+at 0x4293e0 / 0x429408 / 0x429420), which writes ALPHA_1, TEST_1 and ZBUF_1 there. ALPHA 0x44 is the usual blend, 0x48
+adds (glows), 0x42 subtracts (Cd - Cs As: the blob and cliff shadows; the renderer has no reverse subtract, so it is
+drawn as a darkening, Cd (1 - As x the colour's brightness)); ZBUF's ZMSK leaves the depth alone. Each batch's GIF PRIM
+decides texture and fog: batches without TME (untextured: the material's colour, VU 56, times the vertex's) are drawn
+as their own meshes; with FGE the VU program's fog F = clamp(VU78.z + VU78.w / w, VU78.x, VU78.y) (0..255, 255 no fog)
+takes the colour toward FOGCOL (also from the shadows; 0xffe600 on the beach, which turns the sky and the far sea to the
+day's cyan). Flags +8 0x20000000 / 0x40000000 are not lighting but the toon outline passes (0x2366b0 / 0x236aa0: the
+primitive again at XYOFFSET +- the width, in the colour at +0xc; not drawn yet), so rigid meshes are not lit
+(`SBC_3D_LIGHT_MASK=<flags>` lights some). Type 100 is a morph mesh (driver 0x23bbd0; native site 0x23bc28 after its
+set-up 0x23c0b0): at +0x70 the DMA tag, each vertex N position / normal pairs (N = +0x50) and its s, t, blended by the
+weights at +0x30..+0x4c (VU 92-93; the water ripple rings). Meshes are submitted in packet-bucket order (`gp-0x7e80`,
+stable; all in bucket 1 on the beach). Diagnostics: `SBC_3D_NO_FOG`, `SBC_3D_NO_GS_STATE`, `SBC_3D_NO_UNTEXTURED`,
+`SBC_3D_NO_MORPH`, `SBC_3D_CALL_ORDER`, `SBC_TRACE_BLEND=<kick>`, `SBC_TRACE_UNTEXTURED=<kick>`, `SBC_TRACE_PRELIT`.
+
 The first map (the beach after the shipwreck, `DATA\MAP00\M_01_01`) draws: the terrain, the rocks, the burning ship,
-the wreckage, Vanilla and Connie. Not done: a translucent near-camera shape in some views (the game's near fade or
-clipping), fog, the other primitive types (38 a light, 2 groups with no draw).
+the wreckage, Vanilla and Connie, the sky, the ripples. Not done: the sea itself, which the water module (0x13e000-0x143000,
+`WaterPlaneSetup`, its own VU1 packets from 0x13ed10, not IMD) draws (the rocks' prelit bases are black where the water
+covers them on the PS2); the toon outlines; the other primitive types (38 a light, 2 groups with no draw, 64 a float
+quad).
 
 ## Movies
 

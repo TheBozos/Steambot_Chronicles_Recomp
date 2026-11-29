@@ -25,6 +25,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -63,6 +65,7 @@ namespace sbc::draw3d
         }
 
         uint32_t g_textureImage = 0; // the TEXimage the last material primitive took
+        uint32_t g_currentPrim = 0;  // the primitive being drawn (traces)
 
         struct Mesh
         {
@@ -70,8 +73,11 @@ namespace sbc::draw3d
             float matrix[16];
             std::vector<Vertex> vertices;
             std::shared_ptr<const Texture> texture;
+            uint32_t bucket = 0; // the packet bucket its driver wrote into (gp-0x7e80): the kick sends them in order
         };
         std::vector<Mesh> g_meshes;
+        uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
+        uint32_t g_gp = 0;     // the game's gp, for its IMD globals
         uint64_t g_primitives = 0, g_triangles = 0, g_skinned = 0;
 
         using Matrix = float[4][4];
@@ -210,7 +216,7 @@ namespace sbc::draw3d
         template <class Take> void batches(uint32_t tag, Take &&take)
         {
             const uint32_t end = tag + 0x10 + (rd32(tag) & 0xFFFFu) * 16u;
-            uint32_t at = tag + 8, nloop = 0;
+            uint32_t at = tag + 8, nloop = 0, prim = 0;
             while (at < end)
             {
                 const uint32_t code = rd32(at), cmd = (code >> 24) & 0x7Fu, imm = code & 0xFFFFu, num = (code >> 16) & 0xFFu;
@@ -220,10 +226,13 @@ namespace sbc::draw3d
                     const uint32_t vn = (cmd >> 2) & 3u, vl = cmd & 3u, n = num ? num : 256u;
                     const uint32_t bits = vl == 3u ? 16u : (32u >> vl) * (vn + 1u);
                     const uint32_t words = (n * bits + 31u) / 32u;
-                    if (cmd == 0x6Cu && (imm & 0x3FFu) == 0) // the batch's GIF tags
+                    if (cmd == 0x6Cu && (imm & 0x3FFu) == 0) // the batch's GIF tags: NLOOP, PRIM
+                    {
                         nloop = rd32(at) & 0x7FFFu;
+                        prim = (rd32(at + 4) >> 15) & 0x7FFu;
+                    }
                     else if (cmd == 0x6Du && nloop && n >= nloop * 3u) // the vertices
-                        take(nloop, n / nloop, at);
+                        take(nloop, n / nloop, at, prim);
                     at += words * 4u;
                     continue;
                 }
@@ -241,7 +250,7 @@ namespace sbc::draw3d
         // A batch's strip as triangles, each vertex placed by `position(vertex address, scale, out)`.
         template <class Position>
         void strip(uint32_t count, uint32_t stride, uint32_t at, const MaterialTexture &t, const Lights &lights,
-                   const MaterialColour &material, std::vector<Vertex> &triangles, Position &&position)
+                   const MaterialColour &material, std::vector<Vertex> &triangles, Position &&position, uint32_t stAt = 16)
         {
             const uint32_t bytes = stride * 8u;
             const float scale = static_cast<float>(rd16(at + 8 + 6)) / 32768.0f;
@@ -252,12 +261,20 @@ namespace sbc::draw3d
                 Vertex &o = s[i];
                 float normal[3] = {rd16(v + 8) / 32768.0f, rd16(v + 10) / 32768.0f, rd16(v + 12) / 32768.0f};
                 position(v, scale, o, normal);
-                o.u = rd16(v + 16) / 4096.0f * t.uScale;
-                o.v = rd16(v + 18) / 4096.0f * t.vScale;
+                o.u = rd16(v + stAt) / 4096.0f * t.uScale;
+                o.v = rd16(v + stAt + 2) / 4096.0f * t.vScale;
                 static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
-                if (stride == 4 && !noPrelit) // type 73's prelit colour
-                    o.rgba = (rd16(v + 24) & 0xFFu) | ((rd16(v + 26) & 0xFFu) << 8) | ((rd16(v + 28) & 0xFFu) << 16) |
-                             ((rd16(v + 30) & 0xFFu) << 24);
+                if (stride == 4 && !noPrelit) // type 73's prelit colour: 0x80 is 1.0, up to 0xFF (2.0) and past it
+                {
+                    o.rgba = 0;
+                    for (uint32_t c = 0; c < 4; ++c)
+                    {
+                        const int32_t value = rd16(v + 24 + 2 * c);
+                        o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
+                    }
+                    if (static int traced = 0; std::getenv("SBC_TRACE_PRELIT") && traced++ < 40)
+                        std::printf("[sbc:prelit] %d %d %d %d\n", rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30));
+                }
                 else if (lights.on)
                     o.rgba = lit(lights, normal);
                 else
@@ -274,53 +291,236 @@ namespace sbc::draw3d
             }
         }
 
-        void keep(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> &&triangles)
+        // A GS register as the game's shadows hold it (*(gp-0x7cb8) + reg x 8, sent with its packets): what the
+        // material's driver set for the draw that follows (0x22f8d0: ALPHA_1, TEST_1, ZBUF_1; FOGCOL).
+        uint64_t gsRegister(const uint8_t *spr, uint32_t reg)
         {
+            if (!g_gp || !spr)
+                return 0;
+            const uint32_t at = rd32(g_gp - 0x7cb8u) + reg * 8u;
+            uint64_t v;
+            if ((at & 0xF0000000u) == 0x70000000u) // in the scratchpad
+                std::memcpy(&v, spr + (at & 0x3FF8u), 8);
+            else
+                std::memcpy(&v, g_ram + (at & 0x1FFFFF8u), 8);
+            return v;
+        }
+
+        void keep(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> &&triangles, bool textured,
+                  const uint8_t *spr, bool fogged)
+        {
+            // PRIM without TME: no texture; the colour is the material's (VU 56, 128 = 1.0), its alpha too (the blob
+            // shadows under the characters, the dark sheets).
+            if (!textured && spr)
+            {
+                // The vertex's own colour (its lighting, 0x80 = 1.0, or neutral) times the material's.
+                float diffuse[4];
+                std::memcpy(diffuse, spr + 0x240u + 56u * 16u, 16);
+                for (Vertex &v : triangles)
+                {
+                    uint32_t rgba = 0;
+                    for (int c = 0; c < 4; ++c)
+                    {
+                        const float d = diffuse[c] * static_cast<float>((v.rgba >> (8 * c)) & 0xFFu) / 128.0f;
+                        rgba |= static_cast<uint32_t>(d < 0 ? 0 : d > 255 ? 255 : d) << (8 * c);
+                    }
+                    v.rgba = rgba;
+                }
+            }
+            // PRIM's FGE: the VU program's F is clamp(VU78.z + VU78.w / w, VU78.x, VU78.y) (0..255, 255 no fog); the GS
+            // takes the colour toward FOGCOL by 1 - F / 255.
+            static const bool noFog = std::getenv("SBC_3D_NO_FOG") != nullptr; // a diagnostic
+            const bool fog = fogged && spr && !noFog;
+            if (fog)
+            {
+                float f[4];
+                std::memcpy(f, spr + 0x240u + 78u * 16u, 16);
+                for (Vertex &v : triangles)
+                {
+                    const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                    float F = w > 0 ? f[2] + f[3] / w : f[1];
+                    F = F < f[0] ? f[0] : F > f[1] ? f[1] : F;
+                    v.fog = F / 255.0f;
+                }
+            }
             // Triangles reaching behind the camera: the VU program clips them; drawn as they are, the divide by w turns
-            // them across the screen. Those with a vertex nearer than the near distance are dropped.
+            // them across the screen. They are clipped here against w = the near distance (w is linear in the object's
+            // space, so the cut vertices interpolate there); a triangle keeps 0, 1 or 2 pieces.
             static const float nearW = [] {
                 const char *e = std::getenv("SBC_3D_NEAR");
                 return e ? static_cast<float>(std::atof(e)) : 0.5f;
             }();
+            const auto wOf = [&](const Vertex &v) {
+                return v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+            };
+            const auto cut = [](const Vertex &a, const Vertex &b, float f) {
+                Vertex o = a;
+                o.x = a.x + (b.x - a.x) * f;
+                o.y = a.y + (b.y - a.y) * f;
+                o.z = a.z + (b.z - a.z) * f;
+                o.u = a.u + (b.u - a.u) * f;
+                o.v = a.v + (b.v - a.v) * f;
+                o.fog = a.fog + (b.fog - a.fog) * f;
+                o.q = a.q + (b.q - a.q) * f;
+                o.rgba = 0;
+                for (int c = 0; c < 4; ++c)
+                {
+                    const float ca = static_cast<float>((a.rgba >> (8 * c)) & 0xFFu);
+                    const float cb = static_cast<float>((b.rgba >> (8 * c)) & 0xFFu);
+                    o.rgba |= static_cast<uint32_t>(ca + (cb - ca) * f + 0.5f) << (8 * c);
+                }
+                return o;
+            };
+            std::vector<Vertex> pieces;
             size_t kept = 0;
             for (size_t i = 0; i + 2 < triangles.size(); i += 3)
             {
-                bool front = true;
-                for (size_t k = 0; k < 3 && front; ++k)
+                const Vertex tri[3] = {triangles[i], triangles[i + 1], triangles[i + 2]};
+                const float w[3] = {wOf(tri[0]), wOf(tri[1]), wOf(tri[2])};
+                const int front = (w[0] > nearW) + (w[1] > nearW) + (w[2] > nearW);
+                if (front == 3)
                 {
-                    const Vertex &v = triangles[i + k];
-                    const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
-                    front = w > nearW;
-                }
-                if (!front)
+                    if (kept != i)
+                        for (size_t k = 0; k < 3; ++k)
+                            triangles[kept + k] = tri[k];
+                    kept += 3;
                     continue;
-                if (kept != i)
-                    for (size_t k = 0; k < 3; ++k)
-                        triangles[kept + k] = triangles[i + k];
-                kept += 3;
+                }
+                if (front == 0)
+                    continue;
+                // The polygon in front of the plane, in the triangle's order (its winding kept).
+                Vertex poly[4];
+                int n = 0;
+                for (int k = 0; k < 3; ++k)
+                {
+                    const int l = (k + 1) % 3;
+                    const bool inK = w[k] > nearW, inL = w[l] > nearW;
+                    if (inK)
+                        poly[n++] = tri[k];
+                    if (inK != inL)
+                        poly[n++] = cut(tri[k], tri[l], (nearW - w[k]) / (w[l] - w[k]));
+                }
+                for (int k = 1; k + 1 < n; ++k)
+                {
+                    pieces.push_back(poly[0]);
+                    pieces.push_back(poly[k]);
+                    pieces.push_back(poly[k + 1]);
+                }
             }
             triangles.resize(kept);
+            triangles.insert(triangles.end(), pieces.begin(), pieces.end());
             if (triangles.empty())
                 return;
+            // SBC_TRACE_BIG=<kick>: the meshes with a triangle over 20,000 pixels on screen (what covers the view).
+            if (const char *e = std::getenv("SBC_TRACE_BIG"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            {
+                float biggest = 0;
+                for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+                {
+                    float sx[3], sy[3];
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        const Vertex &v = triangles[i + k];
+                        const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                        sx[k] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w;
+                        sy[k] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w;
+                    }
+                    const float area = std::fabs((sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0])) / 2;
+                    biggest = area > biggest ? area : biggest;
+                }
+                if (biggest > 20000)
+                    std::printf("[sbc:big] prim %08x flags %08x TEXimage %08x tcc %d vertex rgba %08x biggest %.0f px, %zu triangles\n",
+                                g_currentPrim, rd32(g_currentPrim + 8), g_textureImage, t.alpha ? 1 : 0, triangles[0].rgba,
+                                biggest, triangles.size() / 3);
+            }
+            // SBC_3D_FALSE_COLOUR=1: every mesh untextured in a colour made from its TEXimage (which texture draws what).
+            if (static const bool falseColour = std::getenv("SBC_3D_FALSE_COLOUR") != nullptr; falseColour)
+            {
+                const uint32_t h = (g_textureImage * 2654435761u) | 0x80000000u;
+                for (Vertex &v : triangles)
+                    v.rgba = (h & 0x7F7F7F) | 0x80000000u;
+                if (static uint32_t printed = 0; std::getenv("SBC_TRACE_BIG") && printed++ < 400)
+                    std::printf("[sbc:colour] TEXimage %08x -> %06x\n", g_textureImage, (h & 0x7F7F7F) * 2);
+            }
             Mesh mesh;
+            mesh.bucket = g_bucket;
             for (int i = 0; i < 4; ++i)
                 for (int j = 0; j < 4; ++j)
                     mesh.matrix[4 * i + j] = matrix[i][j];
-            mesh.texture = t.texture;
+            static const bool falseColourMode = std::getenv("SBC_3D_FALSE_COLOUR") != nullptr;
+            mesh.texture = falseColourMode || !textured ? nullptr : t.texture;
             Material &m = mesh.material;
-            m.textured = t.texture != nullptr;
-            // PRIM's ABE: (Cs - Cd) As + Cd; texels with no alpha are not drawn (the GS's alpha test: cut-outs).
+            m.textured = mesh.texture != nullptr;
+            // The GS state the material's driver left: ALPHA (0x44 (Cs - Cd) As + Cd; 0x48 Cs As + Cd, the glows; 0x42
+            // Cd - Cs As, the shadows), ZBUF's ZMSK (no depth written), FOGCOL. Texels with no alpha are not drawn (the
+            // GS's alpha test: cut-outs).
+            const uint64_t alphaRegister = gsRegister(spr, 0x42), zbuf = gsRegister(spr, 0x4e);
             m.blend = Material::Blend::Alpha;
             m.alphaTest = true;
             m.alphaFunc = Material::AlphaFunc::Greater;
             m.alphaRef = 0;
             m.depthTest = true;
             m.depthWrite = true;
+            static const bool noGsState = std::getenv("SBC_3D_NO_GS_STATE") != nullptr; // a diagnostic
+            if (!noGsState && spr)
+            {
+                m.depthWrite = ((zbuf >> 32) & 1u) == 0;
+                if ((alphaRegister & 0xFFu) == 0x48u)
+                    m.blend = Material::Blend::Additive;
+                else if ((alphaRegister & 0xFFu) == 0x42u)
+                {
+                    // Cd - Cs As: no reverse subtract in the renderer; drawn as a darkening, Cd (1 - As lum(Cs)).
+                    for (Vertex &v : triangles)
+                    {
+                        const float r = static_cast<float>(v.rgba & 0xFFu), g = static_cast<float>((v.rgba >> 8) & 0xFFu),
+                                    b = static_cast<float>((v.rgba >> 16) & 0xFFu), a = static_cast<float>(v.rgba >> 24);
+                        const float darken = a * ((r + g + b) / (3.0f * 128.0f));
+                        v.rgba = static_cast<uint32_t>(darken > 255.0f ? 255.0f : darken) << 24;
+                    }
+                }
+            }
+            if (fog)
+            {
+                m.fog = true;
+                m.fogColour = static_cast<uint32_t>(gsRegister(spr, 0x3d)) & 0xFFFFFFu;
+            }
+            if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && render::frames() == std::strtoull(e, nullptr, 0))
+                std::printf("[sbc:blend] %08x ALPHA %02x ZMSK %d fog %d textured %d TEXimage %08x colour %08x, %zu triangles\n",
+                            g_currentPrim, static_cast<unsigned>(alphaRegister & 0xFFu), static_cast<int>((zbuf >> 32) & 1u),
+                            fog ? 1 : 0, m.textured ? 1 : 0, g_textureImage, triangles.empty() ? 0u : triangles[0].rgba,
+                            triangles.size() / 3);
             m.tex0 = t.texture ? t.texture->key : 0;
             m.textureAlpha = t.alpha;
             g_triangles += triangles.size() / 3;
             mesh.vertices = std::move(triangles);
             g_meshes.push_back(std::move(mesh));
+        }
+
+        // Which flags (+8) light a rigid primitive: none. Flags 0x60000000 are the toon outline passes (0x2366b0,
+        // 0x236aa0: the primitive again at XYOFFSET +- the width, in the colour at +0xc), not lighting; the world's
+        // geometry is drawn with its texture (and prelit colour) as it is. SBC_3D_LIGHT_MASK=<flags> lights some.
+        uint32_t lightMask()
+        {
+            static const uint32_t mask = [] {
+                const char *e = std::getenv("SBC_3D_LIGHT_MASK");
+                return e ? static_cast<uint32_t>(std::strtoul(e, nullptr, 0)) : 0u;
+            }();
+            return mask;
+        }
+        // A primitive's batches sorted by their PRIM's TME (1) and FGE (2): each kind its own draw.
+        uint32_t kindOf(uint32_t gsPrim) { return ((gsPrim & 0x10u) ? 1u : 0u) | ((gsPrim & 0x20u) ? 2u : 0u); }
+        void keepAll(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> (&lists)[4], const uint8_t *spr)
+        {
+            for (uint32_t k = 0; k < 4; ++k)
+                if (!lists[k].empty())
+                    keep(matrix, t, std::move(lists[k]), (k & 1u) != 0, spr, (k & 2u) != 0);
+        }
+        // Untextured batches (PRIM without TME): the material's colour, drawn with the GS state like the rest (the blob
+        // shadows; the far sea's dark sheets, which the fog turns to the horizon's colour).
+        bool skipUntextured(uint32_t gsPrim)
+        {
+            static const bool none = std::getenv("SBC_3D_NO_UNTEXTURED") != nullptr; // a diagnostic
+            return none && !(gsPrim & 0x10u);
         }
 
         // Types 72 and 73, mode 4: rigid, through the object's matrix.
@@ -332,6 +532,9 @@ namespace sbc::draw3d
             ctx->pc = ctx->r[31].uw[0];
             if (off() || !prim)
                 return;
+            g_currentPrim = prim;
+            g_gp = ctx->r[28].uw[0];
+            g_bucket = rd32(g_gp - 0x7e80u);
             ++g_primitives;
             const uint8_t *spr = bozo::port::scratchpad(rt);
             Matrix object, screen, toScreen;
@@ -341,31 +544,70 @@ namespace sbc::draw3d
             if (const char *e = std::getenv("SBC_TRACE_DARK"); e && render::frames() == std::strtoull(e, nullptr, 0))
                 if (const MaterialTexture d = materialTexture(); d.texture)
                 {
-                    uint64_t sum = 0;
+                    uint64_t sum = 0, alpha = 0;
                     for (uint32_t c : d.texture->rgba)
+                    {
                         sum += (c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF);
-                    const uint64_t mean = sum / (3 * (d.texture->rgba.empty() ? 1 : d.texture->rgba.size()));
+                        alpha += c >> 24;
+                    }
+                    const uint64_t n = d.texture->rgba.empty() ? 1 : d.texture->rgba.size();
+                    const uint64_t mean = sum / (3 * n);
                     if (mean < 24)
-                        std::printf("[sbc:dark] %08x flags %08x TEXimage %08x %ux%u mean %llu\n", prim, rd32(prim + 8),
-                                    g_textureImage, d.texture->width, d.texture->height, static_cast<unsigned long long>(mean));
+                    {
+                        uint64_t tex0;
+                        std::memcpy(&tex0, g_ram + ((g_textureImage + 0x20u) & 0x1FFFFFFu), 8);
+                        std::printf("[sbc:dark] %08x flags %08x TEXimage %08x %ux%u mean %llu alpha %llu TCC %d PSM %02x "
+                                    "CPSM %02x\n",
+                                    prim, rd32(prim + 8), g_textureImage, d.texture->width, d.texture->height,
+                                    static_cast<unsigned long long>(mean), static_cast<unsigned long long>(alpha / n),
+                                    d.alpha ? 1 : 0, static_cast<int>((tex0 >> 20) & 0x3F),
+                                    static_cast<int>((tex0 >> 51) & 0xF));
+                    }
                 }
             if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
                 std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f\n", prim, rd32(prim + 8),
                             g_textureImage, object[3][0], object[3][1], object[3][2]);
             const MaterialTexture t = materialTexture();
-            // Lit only when the primitive asks for it (flags +8 & 0x60000000: the driver's lighting paths, 0x2366b0 /
-            // 0x236aa0); the world's own geometry is drawn with its texture as it is.
-            const Lights lights = (rd32(prim + 8) & 0x60000000u) ? lightsOf(spr, object) : Lights{};
+            // Not lit (lightMask: the world's geometry carries its own colour).
+            const Lights lights = (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
             const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
-            std::vector<Vertex> triangles;
-            batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at) {
-                strip(count, stride, at, t, lights, material, triangles, [](uint32_t v, float scale, Vertex &o, float *) {
+            std::vector<Vertex> lists[4];
+            batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
+                if (static const char *e = std::getenv("SBC_TRACE_UNTEXTURED");
+                    e && !(gsPrim & 0x10u) && render::frames() == std::strtoull(e, nullptr, 0))
+                {
+                    const float *d = reinterpret_cast<const float *>(spr + 0x240u + 56u * 16u);
+                    std::printf("[sbc:untex] %08x flags %08x gsPrim %03x %u vertices stride %u, VU56 %g %g %g %g, mode %u, "
+                                "TEXimage %08x, tag %08x %08x %08x %08x\n",
+                                prim, rd32(prim + 8), gsPrim, count, stride, d[0], d[1], d[2], d[3],
+                                rd32(ctx->r[28].uw[0] - 0x7d4cu), g_textureImage, rd32(at - 0x14), rd32(at - 0x10),
+                                rd32(at - 0x0c), rd32(at - 0x08));
+                    const float *f = reinterpret_cast<const float *>(spr + 0x240u + 76u * 16u);
+                    const uint32_t regs = rd32(ctx->r[28].uw[0] - 0x7cb8u);
+                    const auto reg = [&](uint32_t r) {
+                        uint64_t v;
+                        if ((regs & 0xF0000000u) == 0x70000000u)
+                            std::memcpy(&v, spr + ((regs + r * 8) & 0x3FF8u), 8);
+                        else
+                            std::memcpy(&v, g_ram + ((regs + r * 8) & 0x1FFFFF8u), 8);
+                        return v;
+                    };
+                    std::printf("[sbc:untex]   VU76 %g %g %g %g VU77 %g %g %g %g VU78 %g %g %g %g FOGCOL %llx ALPHA %llx "
+                                "TEST %llx ZBUF %llx FBA %llx\n",
+                                f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11],
+                                static_cast<unsigned long long>(reg(0x3d)), static_cast<unsigned long long>(reg(0x42)),
+                                static_cast<unsigned long long>(reg(0x47)), static_cast<unsigned long long>(reg(0x4e)),
+                                static_cast<unsigned long long>(reg(0x4a)));
+                }
+                if (skipUntextured(gsPrim))
+                    return;
+                strip(count, stride, at, t, lights, material, lists[kindOf(gsPrim)], [](uint32_t v, float scale, Vertex &o, float *) {
                     o.x = rd16(v) * scale;
                     o.y = rd16(v + 2) * scale;
                     o.z = rd16(v + 4) * scale;
                 });
             });
-            keep(toScreen, t, std::move(triangles));
+            keepAll(toScreen, t, lists, spr);
         }
     } // namespace
 
@@ -376,6 +618,67 @@ namespace sbc::draw3d
         return false; // the instruction runs as it is
     }
 
+    // Type 100's driver at 0x23bc28, after 0x23c0b0 staged its morph (s0 the primitive): each vertex is N position /
+    // normal pairs (the targets, N = prim +0x50, VU 77.y) and its s, t; the VU program blends the targets by the weights
+    // at VU 92-93 (prim +0x30..0x4c) and draws the result as type 72 does. The sea's waves on the shore.
+    bool morphSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
+    {
+        g_ram = rdram;
+        const uint32_t prim = ctx->r[16].uw[0];
+        static const bool noMorph = std::getenv("SBC_3D_NO_MORPH") != nullptr; // a diagnostic
+        if (off() || noMorph || !prim)
+            return false;
+        const uint8_t *spr = bozo::port::scratchpad(rt);
+        const uint32_t state = rd32(ctx->r[28].uw[0] - 0x7d5cu);
+        const uint32_t skip = (state & 0xF0000000u) == 0x70000000u
+                                  ? *reinterpret_cast<const uint32_t *>(spr + ((state + 0x528u) & 0x3FFCu))
+                                  : rd32(state + 0x528u);
+        if (skip) // the driver draws nothing then
+            return false;
+        g_currentPrim = prim;
+        g_gp = ctx->r[28].uw[0];
+        g_bucket = rd32(g_gp - 0x7e80u);
+        ++g_primitives;
+        Matrix object, screen, toScreen;
+        matrixAt(spr, 0x240u, object);
+        matrixAt(spr, 0x240u + 48u * 16u, screen);
+        multiply(object, screen, toScreen);
+        uint32_t targets = rd32(prim + 0x50);
+        targets = targets < 1 ? 1 : targets > 8 ? 8 : targets;
+        float weights[8];
+        std::memcpy(weights, spr + 0x240u + 92u * 16u, sizeof weights);
+        if (static int traced = 0; trace() && traced++ < 4)
+            std::printf("[sbc:3d] morph %08x: %u targets, weights %g %g %g %g\n", prim, targets, weights[0], weights[1],
+                        weights[2], weights[3]);
+        const MaterialTexture t = materialTexture();
+        const Lights lights = (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+        const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
+        std::vector<Vertex> lists[4];
+        batches(prim + 0x70, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
+            if (skipUntextured(gsPrim) || stride != 2u * targets + 1u)
+                return;
+            strip(
+                count, stride, at, t, lights, material, lists[kindOf(gsPrim)],
+                [&](uint32_t v, float scale, Vertex &o, float *normal) {
+                    float position[3] = {0, 0, 0};
+                    for (int c = 0; c < 3; ++c)
+                        normal[c] = 0;
+                    for (uint32_t k = 0; k < targets; ++k)
+                        for (int c = 0; c < 3; ++c)
+                        {
+                            position[c] += weights[k] * rd16(v + 16u * k + 2u * c);
+                            normal[c] += weights[k] * rd16(v + 16u * k + 8u + 2u * c) / 32768.0f;
+                        }
+                    o.x = position[0] * scale;
+                    o.y = position[1] * scale;
+                    o.z = position[2] * scale;
+                },
+                16u * targets);
+        });
+        keepAll(toScreen, t, lists, spr);
+        return false; // the driver goes on (its VU packets are not drawn)
+    }
+
     // Type 88's driver at 0x23a898, after 0x23aea0 left the bone slots' matrices in the scratchpad: s4 the primitive.
     bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
     {
@@ -384,6 +687,9 @@ namespace sbc::draw3d
         static const bool noSkin = std::getenv("SBC_3D_NO_SKIN") != nullptr; // a diagnostic
         if (off() || noSkin || !prim)
             return false;
+        g_currentPrim = prim;
+        g_gp = ctx->r[28].uw[0];
+        g_bucket = rd32(g_gp - 0x7e80u);
         ++g_primitives;
         ++g_skinned;
         const uint8_t *spr = bozo::port::scratchpad(rt);
@@ -416,9 +722,11 @@ namespace sbc::draw3d
         const MaterialTexture t = materialTexture();
         const Lights lights = lightsOf(spr, object);
         const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
-        std::vector<Vertex> triangles;
-        batches(prim + 0x30, [&](uint32_t count, uint32_t stride, uint32_t at) {
-            strip(count, stride, at, t, lights, material, triangles, [&](uint32_t v, float scale, Vertex &o, float *normal) {
+        std::vector<Vertex> lists[4];
+        batches(prim + 0x30, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
+            if (skipUntextured(gsPrim))
+                return;
+            strip(count, stride, at, t, lights, material, lists[kindOf(gsPrim)], [&](uint32_t v, float scale, Vertex &o, float *normal) {
                 const float p[3] = {rd16(v) * scale, rd16(v + 2) * scale, rd16(v + 4) * scale};
                 float w[4] = {0, 0, 0, 0}, n[3] = {0, 0, 0}, total = 0;
                 for (uint32_t k = 0; k < 8; ++k)
@@ -448,6 +756,7 @@ namespace sbc::draw3d
             });
         });
         (void)identity;
+        const std::vector<Vertex> &triangles = !lists[3].empty() ? lists[3] : lists[1];
         if (static int traced = 0; std::getenv("SBC_TRACE_SKIN") && render::frames() >= std::strtoull(std::getenv("SBC_TRACE_SKIN"), nullptr, 0) && traced < 6 && !triangles.empty())
         {
             ++traced;
@@ -462,7 +771,7 @@ namespace sbc::draw3d
             std::printf("[sbc:skin]   object x %.2f %.2f %.2f  y %.2f %.2f %.2f  z %.2f %.2f %.2f\n", object[0][0], object[0][1],
                         object[0][2], object[1][0], object[1][1], object[1][2], object[2][0], object[2][1], object[2][2]);
         }
-        keep(toScreen, t, std::move(triangles));
+        keepAll(toScreen, t, lists, spr);
         return false; // the driver goes on (its VU packets are not drawn)
     }
 
@@ -474,6 +783,21 @@ namespace sbc::draw3d
 
     void submit(Renderer &renderer)
     {
+        // The game's order: its packets go out bucket by bucket (the sky and the opaque world before the translucent
+        // layers that blend over them), each bucket in the order its drivers wrote it.
+        static const bool callOrder = std::getenv("SBC_3D_CALL_ORDER") != nullptr; // a diagnostic: the drivers' order
+        if (!callOrder)
+            std::stable_sort(g_meshes.begin(), g_meshes.end(), [](const Mesh &a, const Mesh &b) { return a.bucket < b.bucket; });
+        if (trace() && !g_meshes.empty())
+        {
+            std::map<uint32_t, uint32_t> buckets;
+            for (const Mesh &m : g_meshes)
+                ++buckets[m.bucket];
+            std::printf("[sbc:3d] buckets:");
+            for (const auto &[b, n] : buckets)
+                std::printf(" %u:%u", b, n);
+            std::printf("\n");
+        }
         for (const Mesh &m : g_meshes)
             renderer.draw(m.material, m.matrix, m.vertices.data(), static_cast<uint32_t>(m.vertices.size()), m.texture);
         if (trace() && !g_meshes.empty())

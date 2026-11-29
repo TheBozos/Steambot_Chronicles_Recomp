@@ -49,6 +49,8 @@ namespace sbc
         void install(bozo::port::Registry &registry);
         // The type-33 material driver's native site: the TEXimage it took.
         bool materialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // Type 100's driver after its morph set-up: the morphed mesh drawn natively.
+        bool morphSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // Type 88's driver after its bone matrices: the skinned mesh drawn natively.
         bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frame's meshes to the renderer (inside the frame publish opens).
