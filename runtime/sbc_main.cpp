@@ -122,7 +122,10 @@ int main(int argc, char **argv)
     bozo::ee::Dispatcher d(host);
     sbc::setLibraries(&host.libraries());
     // libmpeg: the SDK's own layout, not Twisted Metal: Black's fixed addresses (the engine's default reference layout).
-    host.libraries().mpegOptions.referenceLayout = false;
+    // The player (0x2711b0 reads with sceCdStRead and demuxes, 0x273390 decodes) is Sony's sample, as Shinobido's: each
+    // stream packet's callback runs inside the demux (its locks around the IPU input ring), pictures as decoded.
+    host.libraries().mpegOptions = {.referenceLayout = false, .paced = false, .sdkNodata = false, .picturesAhead = 32,
+                                    .sdkDemux = true};
     d.setFunctions(sbc_function_table, sbc_function_count, sbc_resume_table, sbc_resume_count);
     bozo::port::Registry registry;
     sbc::installAudio(host.libraries(), registry);
@@ -216,6 +219,16 @@ int main(int argc, char **argv)
                 std::fclose(f);
             }
         std::printf("[sbc] frames=%llu end=%s\n", (unsigned long long)frames, host.endReason().c_str());
+        // SBC_THREADS_END=1: every thread at the end, each of its contexts (pc, ra, sp): where a deadlock waits.
+        if (std::getenv("SBC_THREADS_END"))
+            for (const auto &[id, t] : d.kernel().threads())
+            {
+                std::printf("[sbc:threads] %d state=%u wait=%u object=%u entry=%x\n", id, unsigned(t->state), t->waitReason,
+                            t->waitObject, t->entry);
+                for (const auto &f : t->frames)
+                    std::printf("[sbc:threads]   pc=%x ra=%x sp=%x (%s)\n", f->ctx.pc, f->ctx.r[31].uw[0], f->ctx.r[29].uw[0],
+                                host.functionAt(f->ctx.pc).c_str());
+            }
         const auto &stats = host.stats();
         std::printf("[sbc] compatibility: %llu register accesses, %llu unknown; %llu native VU0 calls\n",
                     (unsigned long long)stats.ioAccesses, (unsigned long long)stats.ioUnknown,

@@ -77,11 +77,43 @@ cleanly. First full build: about 6 minutes (`scripts/build_runtime.sh -DSBC_WIND
    CDVDSTM and IREMSND run natively; SIO2MAN, PADMAN, MCMAN and MCSERV are answered by the engine's libraries. The
    module-buffer loads are overridden: the IOP block is identified by its size and FNV-1a hash.
 5. **`iReferSemaStatus`** (syscall -0x48), from the game's graphics interrupt handlers 0x2644c0 / 0x264700:
-   BozoEngine had neither form implemented. Added in the engine (branch `sbc/refer-sema-status` of the submodule,
-   `Kernel::findSema` + the SemaParam words), to go to BozoEngine as a PR.
-6. **Now: the render scheduler.** 85 frames run (1,152 register accesses, all known), then the main thread waits on
-   the frame semaphore. The VBlank handler 0x2644c0 reads GS CSR, counts fields, and only signals the semaphore
-   (`gp-0x7e74`, through `iReferSemaStatus`/`iSignalSema`) and wakes the render thread (`gp-0x7c6c`) once its pending
-   bits (`gp-0x7c98`) clear after `sceGsSyncPath`. This is Shinobido's wall 11: the game drives its own DMA lists
-   from interrupt handlers, and the next step is answering its draw path natively (the house style: draw functions
-   answered natively, not a GS/VIF model).
+   BozoEngine had neither form implemented. Added in the engine (TheBozos/BozoEngine#166, merged).
+6. **The render scheduler** (below, "Drawing"): the frame's DMA kick answered natively (native site 0x25f0dc), the GS
+   FINISH it waits for given at once, the host frame ended there. 64 frames, then native graphics mode stops at each
+   graphics register the game's own code touches: the native sites in `runtime/sbc_port.cpp` (CSR, the DMA channel 2
+   TTE clears before `sceDmaSend`, PMODE / DISPFB / DISPLAY / EXTWRITE in the three display mode functions).
+7. **IREMSND streams its music with cdvdman's stream** (`sceCdStInit` 56, `StRead` 57, `StSeek` 58, `StStart` 59,
+   `StStop` 61), which the engine's native IRX host lacked: added there (BozoEngine branch `sbc/cd-stream`: each read
+   a synchronous copy from the disc image at the stream's position).
+8. **The intro movies** (frame ~1019): Sony's sample player (0x271390 from the scene 0x143010; thread 0x2711b0 reads
+   with the EE's `sceCdStRead` and demuxes, 0x273390 decodes). Its reader stopped in libcdvd's N-command bind loop:
+   the EE stream functions are thin `sceCdStream` (N-command 9) wrappers, named by their sub-command (Start 1, Read 2,
+   Stop 3, Init 5, Pause 7, Resume 8; `recomp/sbc_symbols_reviewed.txt`). Then a deadlock (below, "Movies"); the
+   movies are skipped for now. 3000 frames run, the game idles on a 2D screen.
+
+## Drawing
+
+The game's frame is 128 packet buckets (0x5d5180, 0x80 apart; `DmaBeginPacket` 0x25ec40 selects one, the write
+pointer at `gp-0x7d10`). At the frame's end 0x264340 waits for the previous frame (0x264960 sleeps until the pending
+bits at `gp-0x7c98` are 0), swaps (0x2648c0), adds a GS FINISH to the master list, takes the frame semaphore
+(`gp-0x7e74`), sets pending bit 4 and calls `DmaFlushPacket` 0x25efb0: the buckets linked as DMA `call` tags into one
+VIF1 chain with TTE, started at 0x25f0dc (CHCR = 0x145). On the console the FINISH interrupt (INTC handler 0x264700)
+clears bit 4 and signals the semaphore; the vblank handler 0x2644c0 clears bit 0 once its field count is reached and
+wakes the main thread. `runtime/sbc_render.cpp` answers the CHCR store: the FINISH at once, the host frame ended.
+
+`SBC_TRACE_KICK=1` counts each frame's VIF codes. The screen the game reaches after the movies is all 2D: about 78
+DIRECT GIF packets (30,000 quadwords: image uploads and primitives), 8 MPG uploads and no MSCAL. The game's own
+libraries build them (found by their messages): g2d sprites and fonts (0x221000-0x225900, `g2dSpriteSetPkt` near
+0x2228xx), the texture system (0x260a00-0x262600: `TexReadMem`, `TexGetTEXimage`, `TexLoadImagePacket2`), TIM2
+decoding (`Tim2DecodeTex` near 0x26b3xx), the IMD/g3d model drivers (0x228000-0x22f000). The next step answers g2d and
+the texture system natively (Onimusha's way: the game's own draw calls, not its GIF packets), drawn in bucket order.
+
+## Movies
+
+The player is Sony's sample, as Shinobido's: the engine's libmpeg runs it with `sdkDemux` (`runtime/sbc_main.cpp`).
+It deadlocks: the engine delivers libmpeg's callbacks (each stream packet's, Nodata, StopDMA/RestartDMA) as queued
+handlers on whichever thread runs next, where the SDK calls them on the calling thread. The video callback
+(`viBufBeginPut` 0x272d00) then waits on the IPU input ring's lock, held by the main thread it was stacked on
+(`SBC_THREADS_END=1` shows it: thread 1 in `SignalSema` from 0x272c60, the callback above it at 0x272d30). The engine
+needs callbacks run on the demuxing / decoding thread. Until then 0x271390 is answered with an immediate return
+(`SBC_MOVIES=1` plays them; its caller uses no result).

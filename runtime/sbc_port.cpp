@@ -41,6 +41,62 @@ namespace sbc
             ctx->r[2].ud[0] = 0;
             ctx->pc = ctx->r[31].uw[0];
         }
+
+        // The movie player (0x271390: Sony's sample, threads 0x2711b0 reading and demuxing, 0x273390 decoding) played
+        // to its end, or skipped: its caller (the scene 0x143010) uses no result. Played with SBC_MOVIES=1: the
+        // engine's libmpeg delivers the sample's callbacks (the stream's, Nodata, StopDMA) on whichever thread runs
+        // next, where the SDK calls them on the calling thread; the video callback then waits on the IPU ring's lock
+        // held by the thread it interrupted (docs/RECOMP_NOTES.md, "Movies").
+        void skipMovie(uint8_t *, R5900Context *ctx, Runtime *)
+        {
+            static const bool trace = std::getenv("SBC_TRACE_MOVIES") != nullptr;
+            if (trace)
+                std::printf("[sbc:movie] skipped (from %x)\n", ctx->r[31].uw[0]);
+            ctx->r[2].ud[0] = 0;
+            ctx->pc = ctx->r[31].uw[0];
+        }
+
+        bool nativeInstruction(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc)
+        {
+            switch (pc)
+            {
+            case 0x0025f0dcu: // native site: sw a0,-0x7000(v1): VIF1 CHCR = 0x145, the frame's chain (sbc_render.cpp)
+                return render::kick(rdram, ctx, rt);
+            // The graphics registers the game's own code touches (sbc_render.cpp registerSite): no DMAC, VIF or GS.
+            case 0x0025f09cu: // native site: sw zero,-0x6fe0(v0): the kick's D1_QWC
+            case 0x0025f0a4u: // native site: sw v1,-0x6fd0(v0): the kick's D1_TADR
+            case 0x00264438u: // native site: sd v1,0x1000(v0): CSR = 2 (FINISH cleared) before the kick
+            case 0x002644ccu: // native site: ld v1,0x1000(v0): CSR in the vblank handler (FIELD)
+            case 0x0026471cu: // native site: ld v1,0x1000(v0): CSR in the GS handler (FINISH)
+            case 0x0026479cu: // native site: sd v1,0x1000(v0): CSR = 2 in the GS handler
+            case 0x0026f494u: // native site: ld a0,0x1000(v0): CSR (FIELD)
+            case 0x002633ccu: // native site: lw a0,(s0): D2_CHCR before the draw environment's sceDmaSend (0x263060)
+            case 0x002633e4u: // native site: sw v0,(s0): D2_CHCR (TTE off)
+            case 0x00264be0u: // native site: lw a0,(s1): D2_CHCR before the clear's sceDmaSend
+            case 0x00264bf8u: // native site: sw v0,(s1): D2_CHCR (TTE off)
+            // The display mode functions (0x263790, 0x263b34, 0x263ec4): PMODE, DISPFB1/2, DISPLAY1/2, EXTWRITE.
+            case 0x00263790u: // native site: sd a0,(v1): PMODE
+            case 0x002637a8u: // native site: sd a0,0x90(v1): DISPFB2
+            case 0x002637ccu: // native site: sd a1,0xa0(v1): DISPLAY2
+            case 0x002637d4u: // native site: sd a1,0x70(v1): DISPFB1
+            case 0x002637d8u: // native site: sd a0,0x80(v1): DISPLAY1
+            case 0x002637dcu: // native site: sd zero,0xd0(v1): EXTWRITE
+            case 0x00263b34u: // native site: sd: PMODE
+            case 0x00263b4cu: // native site: sd: DISPFB2
+            case 0x00263b70u: // native site: sd: DISPLAY2
+            case 0x00263b78u: // native site: sd: DISPFB1
+            case 0x00263b7cu: // native site: sd: DISPLAY1
+            case 0x00263b80u: // native site: sd: EXTWRITE
+            case 0x00263ec4u: // native site: sd: PMODE
+            case 0x00263edcu: // native site: sd: DISPFB2
+            case 0x00263f00u: // native site: sd: DISPLAY2
+            case 0x00263f08u: // native site: sd: DISPFB1
+            case 0x00263f0cu: // native site: sd: DISPLAY1
+            case 0x00263f10u: // native site: sd: EXTWRITE
+                return render::registerSite(rdram, ctx, rt, pc);
+            default: return false;
+            }
+        }
     } // namespace
 
     void setLibraries(bozo::libs::Libraries *libraries) { gLibraries = libraries; }
@@ -53,5 +109,8 @@ namespace sbc
         // hardware is modelled, so there is nothing to reset. Called once, by the game's graphics init 0x263fc0
         // between sceGsResetPath and sceGsResetGraph.
         r.registerFunction(0x2405f0, returnZero);
+        if (!std::getenv("SBC_MOVIES"))
+            r.registerFunction(0x271390, skipMovie);
+        r.nativeGraphics(&nativeInstruction);
     }
 } // namespace sbc

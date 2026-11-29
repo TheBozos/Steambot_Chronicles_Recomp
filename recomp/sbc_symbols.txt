@@ -1,4 +1,4 @@
-# Symbol map of SLUS_213.44: bozo_symbolmap.py match, 395 functions.
+# Symbol map of SLUS_213.44: bozo_symbolmap.py match, 401 functions.
 sceGsResetGraph 0x23d0c8
 sceGsResetPath 0x23d268
 sceGsSetDefDispEnv 0x23d380
@@ -358,6 +358,12 @@ sceCdPause 0x25a888
 sceCdGetError 0x25a938
 sceCdMmode 0x25a9d0
 sceCdReadClock 0x25aac8
+sceCdStInit 0x25ab88
+sceCdStStart 0x25abb8
+sceCdStStop 0x25ac50
+sceCdStRead 0x25ac88
+sceCdStPause 0x25ae10
+sceCdStResume 0x25ae60
 sceCdStream 0x25af00
 sceMcInit 0x25b068
 sceMcChangeThreadPriority 0x25b2e8

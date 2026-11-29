@@ -18,4 +18,13 @@ namespace sbc
     // The IOP modules (runtime/sbc_audio.cpp): IOP.DAT's sound modules statically compiled, the SIF transfers, the
     // mixer, and the module-buffer loads that start them.
     void installAudio(bozo::libs::Libraries &libraries, bozo::port::Registry &registry);
+
+    namespace render
+    {
+        // The frame's DMA kick (native site 0x25f0dc): the chain taken, the GS FINISH answered, the host frame ended.
+        bool kick(uint8_t *rdram, R5900Context *ctx, Runtime *rt);
+        // A graphics register load or store of the game's own code (a native site): the GS display registers kept,
+        // CSR answered (FIELD, FINISH done), the graphics DMA channels idle.
+        bool registerSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+    } // namespace render
 } // namespace sbc
