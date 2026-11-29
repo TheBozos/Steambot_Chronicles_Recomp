@@ -62,6 +62,10 @@ namespace sbc::probe
         }();
         if (!on)
             return false;
+        // SBC_TRACE_TEXREAD=1: TexReadMem(id, data, ...) 0x261cd0, each call's arguments (which textures load).
+        if (pc == 0x261cd0u && std::getenv("SBC_TRACE_TEXREAD"))
+            std::printf("[sbc:tex] TexReadMem(%04x, %08x, %08x, %08x) kick %llu\n", ctx->r[4].uw[0], ctx->r[5].uw[0],
+                        ctx->r[6].uw[0], ctx->r[7].uw[0], static_cast<unsigned long long>(render::frames()));
         // ImdCallPrimDrv(prim, mode): the primitive types and modes the frames use, a sample of each, the drivers.
         if (pc == 0x22e9a0u && render::frames() >= g_from && ctx->r[4].uw[0] && ctx->r[4].uw[0] != 0xFFFFFFFFu)
         {
@@ -72,6 +76,18 @@ namespace sbc::probe
             const uint64_t key = (static_cast<uint64_t>(id & 0x7FFFFFFFu) << 8) | (ctx->r[5].uw[0] & 0xFFu);
             if (!g_prims[key]++)
                 g_primSample[key] = ctx->r[4].uw[0];
+            // SBC_DUMP_PRIM=<n>: the scratchpad (the VU staging buffer, its matrices) as the n-th type-72 primitive of
+            // the counted frames is drawn, to build/spr_prim.bin, with that primitive's address.
+            static const long long dumpAt = std::getenv("SBC_DUMP_PRIM") ? std::atoll(std::getenv("SBC_DUMP_PRIM")) : -1;
+            static long long seen72 = 0;
+            if ((id & 0x7FFFFFFFu) == 72u && dumpAt >= 0 && seen72++ == dumpAt)
+                if (FILE *f = std::fopen("build/spr_prim.bin", "wb"))
+                {
+                    std::fwrite(bozo::port::scratchpad(rt), 1, 0x4000, f);
+                    std::fclose(f);
+                    std::printf("[sbc:imd] scratchpad at type-72 primitive %08x (kick %llu) to build/spr_prim.bin\n",
+                                ctx->r[4].uw[0], static_cast<unsigned long long>(render::frames()));
+                }
         }
         switch (pc)
         {

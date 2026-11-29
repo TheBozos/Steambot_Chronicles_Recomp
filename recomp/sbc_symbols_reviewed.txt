@@ -11,3 +11,4 @@ sceCdStStop 0x25ac50 # sceCdStream(0, 0, 0, 3): sub-command 3 (stop)
 sceCdStRead 0x25ac88 # the one sceCdStream caller with the read's loop (sectors, buffer, mode, *error; sub-command 2), right after sceCdStStop as in the SDK
 sceCdStPause 0x25ae10 # sceCdStream(0, 0, 0, 7): sub-command 7 (pause)
 sceCdStResume 0x25ae60 # sceCdStream(0, 0, 0, 8): sub-command 8 (resume)
+sceCdSync 0x259b18 # (mode): 0 waits (DelayThread 4000) until the N-command ends, else returns its state; right after sceCdNcmdDiskReady as in the SDK; the file loader 0x2a1840 calls it after each sceCdRead / sceCdReadIOPm

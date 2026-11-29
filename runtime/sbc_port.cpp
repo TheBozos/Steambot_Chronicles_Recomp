@@ -92,6 +92,8 @@ namespace sbc
             case 0x00263f0cu: // native site: sd: DISPLAY1
             case 0x00263f10u: // native site: sd: EXTWRITE
                 return render::registerSite(rdram, ctx, rt, pc);
+            case 0x002390fcu: // native site: lw v0,-0x7c60(gp) in the IMD type-33 material driver: its TEXimage (s1)
+                return draw3d::materialSite(rdram, ctx, rt, pc);
             default: return probe::site(rdram, ctx, rt, pc);
             }
         }
@@ -109,7 +111,14 @@ namespace sbc
         r.registerFunction(0x2405f0, returnZero);
         if (std::getenv("SBC_SKIP_MOVIES"))
             r.registerFunction(0x271390, skipMovie);
+        // SBC_TRACE_FILES=1: the file system's opens and searches with their results (the engine answers them).
+        if (std::getenv("SBC_TRACE_FILES"))
+        {
+            r.registerFunction(0x250968, traceFile<kSceOpen>);         // sceOpen
+            r.registerFunction(0x259608, traceFile<kSceCdSearchFile>); // sceCdSearchFile
+        }
         draw2d::install(r);
+        draw3d::install(r);
         movie::install(r);
         r.nativeGraphics(&nativeInstruction);
     }

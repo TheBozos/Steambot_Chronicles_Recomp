@@ -132,6 +132,10 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
   is the TEXimage's own transfer: its BITBLTBUF (format), TRXREG (size) and DMA REF tag (the TIM2 texels or colours
   in EE memory), decoded once by its bytes' hash; indexed formats through the CLUT in CSM1 order. `SBC_TRACE_2D=1`
   prints each texture and sprite; `SBC_DUMP_SPRITES=1` dumps each texture's records once.
+- Text: the font system's string drawer 0x223030 decodes each glyph (`_g2dFontDecode`) into the glyph TEXimage
+  0x5bc4b0 (24 x 24, T4) and builds its sprite with 0x223170, which `runtime/sbc_2d.cpp` answers: the glyph's quad
+  from the string entry (+4 x, +8 y, +0xc w, +0x10 h, +0x20.. RGBA) with the font's screen terms (`gp-0x7fdc/-0x7fd8`
+  offset, `gp-0x7fd4/-0x7fd0` scale), the texture decoded from the glyph's own transfer.
 - TEXimage: +0 the levels' image-transfer packets (BITBLTBUF +0x30 + 8 x level, offsets +0x68), +0x10 the CLUT's
   (+0x50), TEX0 bits +0x20 / CLUT bits +0x28, the result cached at +0x58, sizes +0x64 / +0x66, the levels - 1 at
   +0x74, flags +0x76 (0x1000 texels, 0x2000 CLUT, 1 resident). The packets point at the TIM2 texels in EE memory:
@@ -164,8 +168,24 @@ then two whose meaning the VU1 program gives (read next, as documentation: nothi
 flags (0x20000000 / 0x40000000 / 0x60000000 pick the driver's path), +0xc two halfwords. The driver (0x237df0) sends
 a few constants to VU1 (`gp-0x7c60` + 0x6d0) and the program's image (a REF to 0x3cd3f0) first.
 
-The native model path answers the geometry types' mode 4 from that data, with the transforms and materials, as
-TMB's meshes are drawn (no VU1 program runs).
+The VU1 program (`tools/sbc_vu_disasm.py`, TMB's disassembler, read as documentation only) gives the vertex: the
+position's integers times the batch's scale (the first vertex's second vector w / 32768), the normal (x 1/32768),
+s and t (x 1/4096, over the texture's 2^TW x 2^TH), q. The transform: the object's matrix (VU 0-3, written by the
+type-16 driver from the g3d coordinate's matrix at +0x40) then world to GS screen (VU 48-51), both in the VU staging
+buffer in the scratchpad (`gp-0x7c60` = 0x70000240); VU 32-35 the clip matrix, 64 the lights' directions, 72 their
+colours and the ambient, 76 the fog.
+
+`runtime/sbc_3d.cpp` answers type 72's draw: each batch's strip as triangles, Object x Screen as the renderer's
+matrix, the texture the last type-33 material took (its driver's `TexGetTEXimage`, a native site at 0x2390fc). The
+first scene's geometry draws (`SBC_TRACE_3D=1`: 75 meshes, 12,033 triangles); lighting, strip flags and fog are not
+done yet.
+
+The textures: the material's TEXimage is empty (no transfer packets) for most of the scene. `TexReadMem(id)`
+0x261cd0 makes the TEXimage and looks its data up by name (`TM2\<id, 5 digits>.TM2`, 0x260930) in the loaded
+archives; for those ids nothing was found (`SBC_TRACE_TEXREAD=1`). The files are in the map's archive
+(`DATA\MAP00\M_01_01`), but only 19 of its 250 textures are in EE memory and the scene's frames stop changing: the
+game's file-info loader (0x2a1840: `sceCdRead` / `sceCdReadIOPm`, then `sceCdSync`, now named) is the next thing to
+read.
 
 ## Movies
 

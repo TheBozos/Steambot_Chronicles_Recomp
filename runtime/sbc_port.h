@@ -2,6 +2,9 @@
 #pragma once
 #include "bozo/libs/libraries.h"
 #include "bozo/port.h"
+#include "bozo/render/renderer.h"
+#include "bozo/render/texture.h"
+#include <memory>
 #include <cstddef>
 #include <cstdint>
 
@@ -36,7 +39,19 @@ namespace sbc
         void install(bozo::port::Registry &registry);
         // The frame's quads to the renderer in bucket order, published (called by the kick, before the frame ends).
         void publish();
+        // A TEXimage's texture, decoded from the game's TIM2 data (null when it is not decodable).
+        std::shared_ptr<const bozo::render::Texture> textureOfImage(uint8_t *rdram, uint32_t image);
     } // namespace draw2d
+
+    namespace draw3d
+    {
+        // The IMD library's geometry drawn natively (runtime/sbc_3d.cpp): type 72's draw answered.
+        void install(bozo::port::Registry &registry);
+        // The type-33 material driver's native site: the TEXimage it took.
+        bool materialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // The frame's meshes to the renderer (inside the frame publish opens).
+        void submit(bozo::render::Renderer &renderer);
+    } // namespace draw3d
 
     namespace movie
     {

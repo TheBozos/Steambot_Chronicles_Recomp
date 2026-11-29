@@ -348,6 +348,60 @@ namespace sbc::draw2d
             g_quads.push_back(std::move(q));
         }
 
+        // A text glyph (0x223170, from the font system's string drawer 0x223030 after it decoded the glyph into the
+        // glyph TEXimage at 0x5bc4b0 with _g2dFontDecode): a0 the string entry (+4 x, +8 y, +0xc w, +0x10 h as ints in
+        // the font's units, +0x14 Z, +0x20..+0x2c R, G, B, A), a1 the sprite template (UV at +0x30 and +0x40, 12.4
+        // texels). The game's screen terms: offset gp-0x7fdc / gp-0x7fd8, scale gp-0x7fd4 / gp-0x7fd0.
+        void glyph(uint8_t *rdram, R5900Context *ctx, Runtime *)
+        {
+            g_ram = rdram;
+            const uint32_t entry = ctx->r[4].uw[0], tmpl = ctx->r[5].uw[0], gp = ctx->r[28].uw[0];
+            ctx->pc = ctx->r[31].uw[0];
+            const std::shared_ptr<const Texture> texture = textureOf(0x5bc4b0u);
+            const float sx = rdf(gp - 0x7fd4u), sy = rdf(gp - 0x7fd0u);
+            const int32_t ox = static_cast<int32_t>(rd32(gp - 0x7fdcu)), oy = static_cast<int32_t>(rd32(gp - 0x7fd8u));
+            const int32_t x = static_cast<int32_t>(rd32(entry + 4)), y = static_cast<int32_t>(rd32(entry + 8));
+            const int32_t w = static_cast<int32_t>(rd32(entry + 0xc)), h = static_cast<int32_t>(rd32(entry + 0x10));
+            const float x0 = static_cast<float>(ox + static_cast<int32_t>(static_cast<float>(x) * sx));
+            const float y0 = static_cast<float>(oy + static_cast<int32_t>(static_cast<float>(y) * sy));
+            const float x1 = x0 + static_cast<float>(static_cast<int32_t>(static_cast<float>(w) * sx));
+            const float y1 = y0 + static_cast<float>(static_cast<int32_t>(static_cast<float>(h) * sy));
+            const uint32_t uv0 = rd32(tmpl + 0x30), uv1 = rd32(tmpl + 0x40);
+            const float tw = texture ? static_cast<float>(texture->width) : 1.0f, th = texture ? static_cast<float>(texture->height) : 1.0f;
+            const float u0 = static_cast<float>(uv0 & 0x3FFFu) / 16.0f / tw, v0 = static_cast<float>((uv0 >> 16) & 0x3FFFu) / 16.0f / th;
+            const float u1 = static_cast<float>(uv1 & 0x3FFFu) / 16.0f / tw, v1 = static_cast<float>((uv1 >> 16) & 0x3FFFu) / 16.0f / th;
+            const uint32_t rgba = (rd32(entry + 0x20) & 0xFFu) | ((rd32(entry + 0x24) & 0xFFu) << 8) |
+                                  ((rd32(entry + 0x28) & 0xFFu) << 16) | ((rd32(entry + 0x2c) & 0xFFu) << 24);
+            Quad q;
+            q.bucket = rd32(gp - 0x7e80u);
+            q.order = g_order++;
+            q.texture = texture;
+            Material &m = q.material;
+            m.textured = texture != nullptr;
+            m.blend = Material::Blend::Alpha;
+            m.depthTest = false;
+            m.depthWrite = false;
+            m.nearest = false;
+            m.clampU = m.clampV = true;
+            m.textureAlpha = true;
+            m.tex0 = texture ? texture->key : 0;
+            const float cx[4] = {x0, x0, x1, x1}, cy[4] = {y0, y1, y0, y1};
+            const float cu[4] = {u0, u0, u1, u1}, cv[4] = {v0, v1, v0, v1};
+            Vertex corner[4];
+            for (int i = 0; i < 4; ++i)
+            {
+                corner[i].x = cx[i];
+                corner[i].y = cy[i];
+                corner[i].u = cu[i];
+                corner[i].v = cv[i];
+                corner[i].rgba = rgba;
+            }
+            const int order[6] = {0, 1, 2, 2, 1, 3};
+            for (int i = 0; i < 6; ++i)
+                q.v[i] = corner[order[i]];
+            g_quads.push_back(std::move(q));
+        }
+
         bozo::render::Screen rendererScreen()
         {
             bozo::render::Screen s;
@@ -359,6 +413,12 @@ namespace sbc::draw2d
         }
     } // namespace
 
+    std::shared_ptr<const bozo::render::Texture> textureOfImage(uint8_t *rdram, uint32_t image)
+    {
+        g_ram = rdram;
+        return textureOf(image);
+    }
+
     void install(bozo::port::Registry &r)
     {
         Renderer &renderer = Renderer::instance();
@@ -366,6 +426,7 @@ namespace sbc::draw2d
         renderer.setPresentsAlone(true);
         renderer.setClearColour(0);
         r.registerFunction(0x222780, spriteSetPkt); // g2dSpriteSetPkt
+        r.registerFunction(0x223170, glyph);        // the font system's glyph sprite
     }
 
     void publish()
@@ -373,6 +434,7 @@ namespace sbc::draw2d
         Renderer &renderer = Renderer::instance();
         const bozo::render::Screen screen = rendererScreen();
         renderer.beginFrame(screen); // the frame's quads are kept until here (a movie's frames come between)
+        draw3d::submit(renderer); // the frame's 3D first, the 2D over it
         std::stable_sort(g_quads.begin(), g_quads.end(),
                          [](const Quad &a, const Quad &b) { return a.bucket != b.bucket ? a.bucket < b.bucket : a.order < b.order; });
         for (const Quad &q : g_quads)

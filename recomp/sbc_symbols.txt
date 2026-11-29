@@ -1,4 +1,4 @@
-# Symbol map of SLUS_213.44: bozo_symbolmap.py match, 401 functions.
+# Symbol map of SLUS_213.44: bozo_symbolmap.py match, 402 functions.
 sceGsResetGraph 0x23d0c8
 sceGsResetPath 0x23d268
 sceGsSetDefDispEnv 0x23d380
@@ -350,6 +350,7 @@ scePadSetWarningLevel 0x258e40
 sceCdSearchFile 0x259608
 ncmd_prechk 0x259928
 sceCdNcmdDiskReady 0x259a80
+sceCdSync 0x259b18
 sceCdInit 0x259e30
 sceCdDiskReady 0x25a330
 sceCdRead 0x25a550
