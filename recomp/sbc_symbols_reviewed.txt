@@ -1,0 +1,7 @@
+# Names read by hand (they win over the matcher's). One "name 0xADDR # evidence" per line.
+_sceSifLoadModuleBuffer 0x253fa8 # loadfile.c order: right after sceSifLoadFileReset (0x253f70), calls _lf_bind; the worker both buffer loaders call
+sceSifLoadModuleBuffer 0x254578 # wrapper of 0x253fa8 passing a3 = its own stack slot (the module's result dropped); called by the game's IOP.DAT loader 0x25fd40
+sceSifLoadStartModuleBuffer 0x254598 # wrapper of 0x253fa8 passing the caller's a3 (int *result) through; just before _sceSifLoadModule (0x2545b8)
+sceCdGetError 0x25a938 # sceSifCallRpc on the S-command client (server 0x80000593) with function number 4, the pair of sceCdGetError in SCUS_971.11/SCUS_971.01/SLUS_200.18 (tools/sbc_rpc_names.py); just before sceCdMmode
+sceCdReadClock 0x25aac8 # server 0x80000593, function number 1: sceCdReadClock's pair in the references (tools/sbc_rpc_names.py); the game's init 0x1084b0 calls it, and its bind loop (0x259c28) stopped the boot
+sceCdStream 0x25af00 # server 0x80000595 (N-command), function number 9: sceCdStream's pair in the references (tools/sbc_rpc_names.py)

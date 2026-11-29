@@ -125,6 +125,7 @@ int main(int argc, char **argv)
     host.libraries().mpegOptions.referenceLayout = false;
     d.setFunctions(sbc_function_table, sbc_function_count, sbc_resume_table, sbc_resume_count);
     bozo::port::Registry registry;
+    sbc::installAudio(host.libraries(), registry);
     sbc::install(d.runtime(), registry);
     std::string error;
     if (!host.setUp(d, sbc_external_table, sbc_external_count, &registry, error))

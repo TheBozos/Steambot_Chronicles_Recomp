@@ -29,10 +29,12 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Milestone | |
 |---|:---:|
 | Disc layout, executable sections and code overlays mapped | ✅ |
-| Whole program recompiled by bozo-recomp | ⏳ |
-| Library symbol map for the executable | 🔧 |
-| Port build (`sbc-headless`, `steambot`) linked against BozoEngine | ⏳ |
-| Boot, memory-card check, logos | ⏳ |
+| Whole program recompiled by bozo-recomp (12,134 functions + 55 code overlays) | ✅ |
+| Library symbol map for the executable (201 of the engine's 277 names) | ✅ |
+| Port build (`sbc-headless`, `steambot`) linked against BozoEngine | ✅ |
+| IOP sound modules statically compiled (Sony modsound, CDVDSTM, Irem's IREMSND) | ✅ |
+| Boot: kernel, SIF, CD, IOP modules (85 frames, waits on the render scheduler) | 🔧 |
+| First frame drawn natively | ⏳ |
 | Title screen and menus | ⏳ |
 | Gameplay | ⏳ |
 | Save states, memory-card saves | ⏳ |

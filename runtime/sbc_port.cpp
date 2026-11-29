@@ -46,8 +46,12 @@ namespace sbc
     void setLibraries(bozo::libs::Libraries *libraries) { gLibraries = libraries; }
     bozo::libs::Libraries *libraries() { return gLibraries; }
 
-    void install(Runtime &, bozo::port::Registry &)
+    void install(Runtime &, bozo::port::Registry &r)
     {
-        // Nothing yet: the boot's stops are answered here one by one (docs/RECOMP_NOTES.md, "Boot").
+        // The boot's stops, answered one by one (docs/RECOMP_NOTES.md, "Boot").
+        // sceVpu0Reset (libvu0): resets VU0 and VIF0 through VIF0_FBRST (0x10003830) and VU0's registers. No VU0 or VIF0
+        // hardware is modelled, so there is nothing to reset. Called once, by the game's graphics init 0x263fc0
+        // between sceGsResetPath and sceGsResetGraph.
+        r.registerFunction(0x2405f0, returnZero);
     }
 } // namespace sbc

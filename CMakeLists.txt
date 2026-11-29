@@ -114,12 +114,34 @@ target_link_libraries(sbc_game PUBLIC bozo_runtime_headers)
 target_include_directories(sbc_game PUBLIC ${sbc_gen})
 target_compile_options(sbc_game PRIVATE -O1 -w -ffp-contract=off)
 
-set(sbc_runtime_sources ${sbc_port_sources})
+# The IOP modules, statically compiled from the player's disc (tools/sbc_bozo_audio.py, docs/native-irx.md in
+# BozoEngine): Sony's LIBSD, SDRDRV, MODHSYN, MODMIDI, MODSESQ2, MODSEIN, the CD streamer CDVDSTM and Irem's IREMSND.
+set(sbc_audio_gen ${CMAKE_BINARY_DIR}/sbc_audio_gen)
+set(sbc_audio_names LIBSD SDRDRV MODHSYN MODMIDI MODSESQ2 MODSEIN CDVDSTM IREMSND)
+set(sbc_audio_outputs ${sbc_audio_gen}/sbc_audio_modules.h)
+set(sbc_audio_code)
+foreach(module ${sbc_audio_names})
+  string(TOLOWER "${module}" lower)
+  list(APPEND sbc_audio_outputs ${sbc_audio_gen}/${lower}_iop.cpp)
+  list(APPEND sbc_audio_code ${sbc_audio_gen}/${lower}_iop.cpp)
+endforeach()
+add_custom_command(OUTPUT ${sbc_audio_outputs}
+  COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/sbc_bozo_audio.py ${SBC_GAME_DIR} ${sbc_audio_gen} ${BOZO_ENGINE_DIR}
+  DEPENDS ${SBC_GAME_DIR}/IOP/IOP.DAT ${CMAKE_SOURCE_DIR}/tools/sbc_bozo_audio.py ${CMAKE_SOURCE_DIR}/tools/sbc_fat.py
+          ${BOZO_ENGINE_DIR}/tools/native_irx/relocate.py ${BOZO_ENGINE_DIR}/tools/native_irx/recompile.py
+  COMMENT "Statically recompiling the IOP modules")
+add_custom_target(sbc_native_audio DEPENDS ${sbc_audio_outputs})
+add_library(sbc_audio_code OBJECT ${sbc_audio_code})
+target_link_libraries(sbc_audio_code PRIVATE bozo_runtime_headers)
+target_compile_options(sbc_audio_code PRIVATE -O1 -w)
+
+set(sbc_runtime_sources ${sbc_port_sources} $<TARGET_OBJECTS:sbc_audio_code>)
 list(FILTER sbc_runtime_sources EXCLUDE REGEX "sbc_main\\.cpp$")
 
 add_executable(sbc-headless runtime/sbc_main.cpp ${sbc_runtime_sources})
 target_link_libraries(sbc-headless PRIVATE sbc_game bozo_host)
-target_include_directories(sbc-headless PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
+target_include_directories(sbc-headless PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${sbc_audio_gen})
+add_dependencies(sbc-headless sbc_native_audio)
 target_compile_definitions(sbc-headless PRIVATE SBC_DEFAULT_ELF="${sbc_prep}/sbc.elf" SBC_DEFAULT_ISO="${SBC_ISO}"
                                                 SBC_SYMBOL_MAP="${sbc_symbols}")
 if(MINGW)
@@ -130,7 +152,8 @@ endif()
 if(SBC_WINDOW)
   add_executable(steambot runtime/sbc_main.cpp ${sbc_runtime_sources})
   target_link_libraries(steambot PRIVATE sbc_game bozo_host bozo_app)
-  target_include_directories(steambot PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
+  target_include_directories(steambot PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${sbc_audio_gen})
+  add_dependencies(steambot sbc_native_audio)
   target_compile_definitions(steambot PRIVATE SBC_WITH_WINDOW SBC_DEFAULT_ELF="${sbc_prep}/sbc.elf"
                                               SBC_DEFAULT_ISO="${SBC_ISO}" SBC_SYMBOL_MAP="${sbc_symbols}")
   if(WIN32)
