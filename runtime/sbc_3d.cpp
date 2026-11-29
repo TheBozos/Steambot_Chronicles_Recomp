@@ -338,6 +338,9 @@ namespace sbc::draw3d
             matrixAt(spr, 0x240u, object);
             matrixAt(spr, 0x240u + 48u * 16u, screen);
             multiply(object, screen, toScreen);
+            if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+                std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f\n", prim, rd32(prim + 8),
+                            g_textureImage, object[3][0], object[3][1], object[3][2]);
             const MaterialTexture t = materialTexture();
             // Lit only when the primitive asks for it (flags +8 & 0x60000000: the driver's lighting paths, 0x2366b0 /
             // 0x236aa0); the world's own geometry is drawn with its texture as it is.
@@ -393,6 +396,9 @@ namespace sbc::draw3d
         multiply(object, screen, toScreen);
         if (static const bool noObject = std::getenv("SBC_3D_SKIN_NO_OBJECT") != nullptr; noObject && boneCount > 1)
             std::memcpy(toScreen, screen, sizeof screen); // a diagnostic
+        if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            std::printf("[sbc:obj] skinned %08x bones %u texture %08x object t %.3f %.3f %.3f\n", prim, boneCount,
+                        g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
         const Lights lights = lightsOf(spr, object);
         const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);

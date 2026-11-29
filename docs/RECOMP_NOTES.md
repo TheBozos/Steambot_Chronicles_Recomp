@@ -204,7 +204,10 @@ the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e
 character (Vanilla's hair) stay near where she started while she runs (their object matrix is root-relative where the
 skinned body takes the root through VU 0-3: the g3d coordinates' update is next to read); large black shapes near
 some cliffs. Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
-`SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`. The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
+`SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`, `SBC_TRACE_OBJECTS=<kick>` (each draw's object translation). At a running
+frame the skinned body's object matrix is the player's root (-30.503, -0.749, -8.596) and the head parts' (the hair)
+the head coordinate's world (-30.348, -2.130, -8.665): about one frame of running apart, so the two come from the
+coordinates at different updates; the g3d coordinates' update order (0x225dd0, the list at +0xdc) is the next to read. The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
 
 The first map (the beach after the shipwreck, `DATA\MAP00\M_01_01`) draws: the terrain, the rocks, the burning ship,
 the wreckage, Vanilla and Connie. Not done: a translucent near-camera shape in some views (the game's near fade or
