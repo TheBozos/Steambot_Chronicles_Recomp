@@ -268,6 +268,19 @@ namespace sbc::render
         g_ram = rdram;
         const Words w{ctx->r[28].uw[0]};
         const uint32_t chain = ctx->r[16].uw[0] & 0x0FFFFFF0u;
+        // SBC_DUMP_RAM=<kick>: guest RAM (32 MB) and $gp to build/ram_<kick>.bin at that kick, for reading the game's
+        // data offline (tools/).
+        if (const char *e = std::getenv("SBC_DUMP_RAM"); e && g_frames == std::strtoull(e, nullptr, 0))
+        {
+            char name[64];
+            std::snprintf(name, sizeof name, "build/ram_%llu.bin", static_cast<unsigned long long>(g_frames));
+            if (FILE *f = std::fopen(name, "wb"))
+            {
+                std::fwrite(rdram, 1, 0x2000000u, f);
+                std::fclose(f);
+                std::printf("[sbc] RAM at kick %llu to %s (gp %08x)\n", static_cast<unsigned long long>(g_frames), name, w.gp);
+            }
+        }
         static const bool trace = std::getenv("SBC_TRACE_KICK") != nullptr;
         if (trace)
         {

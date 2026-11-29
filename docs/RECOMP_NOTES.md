@@ -137,6 +137,36 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
   +0x74, flags +0x76 (0x1000 texels, 0x2000 CLUT, 1 resident). The packets point at the TIM2 texels in EE memory:
   decoded natively from there (linear, no GS memory), keyed by the texture.
 
+## The 3D (IMD models, in progress)
+
+After the questionnaire (a new game: START on the title, START in the menu, CROSS through the questions) the first
+scene is 3D: about 200 VU1 program starts and 3,000 UNPACKs a frame. The game draws it through its IMD library: an IMD
+file (a 4-byte magic at `gp-0x7f98`, the objects' count at +0xc, their offsets from +0x20, each object tagged `JBOI`)
+holds objects and primitives, each with a type id (its first word & 0x7fffffff) whose 8 driver functions are
+registered with `ImdSetObjDrv` (table 0x5c89c0) and `ImdSetPrimDrv` 0x22e900 (table at `gp-0x7d60`, 33 types
+registered by the init functions 0x22fc70-0x23c450). `ImdCallPrimDrv(prim, mode)` 0x22e9a0 calls them; mode 4
+draws. In the first scene (`SBC_PROBE=<kick>` prints the types, their drivers and a sample of each):
+
+| type | driver (mode 4) | what | per frame |
+|---|---|---|---|
+| 1 | 0x23a600 | a group: its children's pointers from +0x10 | 117 |
+| 16 | 0x2399d0 | a transform | 37 |
+| 19 | 0x239620 | bounds (x, y, z, 1 floats) | 37 |
+| 32, 33, 37 | 0x238d30, 0x239070, 0x236040 | material, colour and texture (0x2914), light | 7-90 |
+| 72 | 0x237df0 | geometry: prebuilt VIF data (UNPACK V4-32, STROW) | 75 |
+| 73 | 0x23b1f0 | geometry (another layout) | 20 |
+
+Type 72's data (`tools/sbc_imd_dump.py` on a RAM snapshot, `SBC_DUMP_RAM=<kick>`): a DMA `ret` tag at +0x10 (the
+primitive is sent with a DMA call), then VIF data in batches: two GIF tags unpacked to VU1 address 0 (PACKED, NREG
+3: ST, RGBAQ, XYZF2; PRIM 0x64 a triangle strip; NLOOP the vertices, up to 63) and the vertices unpacked at address 2
+as V4-16, three vectors each: the position (x, y, z as integers in the object's space, w the strip's 0 / +1 / -1),
+then two whose meaning the VU1 program gives (read next, as documentation: nothing of it runs). The header: +8
+flags (0x20000000 / 0x40000000 / 0x60000000 pick the driver's path), +0xc two halfwords. The driver (0x237df0) sends
+a few constants to VU1 (`gp-0x7c60` + 0x6d0) and the program's image (a REF to 0x3cd3f0) first.
+
+The native model path answers the geometry types' mode 4 from that data, with the transforms and materials, as
+TMB's meshes are drawn (no VU1 program runs).
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
