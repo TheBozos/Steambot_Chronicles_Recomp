@@ -46,7 +46,7 @@ namespace sbc::render
             uint32_t pending() const { return gp - 0x7c98u; }   // bit 0 the field count, 1 the alarm, 2 the GS
             uint32_t semaphore() const { return gp - 0x7e74u; } // the frame semaphore's id
             uint32_t mainThread() const { return gp - 0x7c6cu; }
-            uint32_t finishState() const { return gp - 0x7ca8u; } // 1 signalled, 2 already signalled, 3 by the watchdog
+            uint32_t finishState() const { return gp - 0x7ca8u; } // 2 already signalled; 1 / 3 the vblank watchdog signalled (a missed FINISH)
             uint32_t graphics() const { return gp - 0x7c70u; }  // the graphics state (its +0x240: woken)
         };
 
@@ -311,7 +311,7 @@ namespace sbc::render
             else
             {
                 k.signalSema(semaphore, true);
-                wr8(w.finishState(), 1);
+                // no state written: the handler sets one only when the semaphore was already signalled (2)
             }
         }
         if (!pending)

@@ -86,6 +86,21 @@ namespace sbc
         libraries.sif.transfer = [](uint32_t address, const uint8_t *bytes, uint32_t count)
         { sound->writeBuffer(address, bytes, count); };
         libraries.sif.allocateBuffer = [](uint32_t bytes) { return sound->allocateBuffer(bytes); };
+        // sceSifGetOtherData: the game's file loader reads the disc into an IOP buffer (sceCdReadIOPm) and takes each
+        // file back from it.
+        libraries.sif.receive = [](uint32_t address, uint8_t *out, uint32_t bytes)
+        {
+            try
+            {
+                const std::span<uint8_t> view = sound->allocatedBuffer(address, bytes);
+                std::memcpy(out, view.data(), bytes);
+                return true;
+            }
+            catch (const std::exception &)
+            {
+                return false;
+            }
+        };
         libraries.sif.freeBuffer = [](uint32_t address) { return sound->freeBuffer(address); };
         libraries.sif.resetProvider = [] { sound->reset(); };
         r.registerFunction(0x254578, loadModuleBuffer<false>); // sceSifLoadModuleBuffer

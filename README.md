@@ -10,7 +10,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 ![Platform](https://img.shields.io/badge/platform-Windows%20(Linux%20later)-1b8cff)
 ![Compiler](https://img.shields.io/badge/compiler-GCC%20%7C%20Clang-1b8cff)
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine-17a35b)
-![Status](https://img.shields.io/badge/status-main%20menu-17a35b)
+![Status](https://img.shields.io/badge/status-in%20game-17a35b)
 ![Goal](https://img.shields.io/badge/first%20goal-main%20menu%20reached-17a35b)
 
 </div>
@@ -37,7 +37,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | 2D drawn natively: the game's sprite calls and its TIM2 textures, no GIF packets read | ✅ |
 | Title screen and main menu | ✅ |
 | Movies (native libmpeg, its callbacks on the caller's thread) | ✅ |
-| Text (the game's font system), the 3D | ⏳ |
+| Text (the game's font system), drawn natively | ✅ |
+| The 3D: the IMD models (rigid, prelit, skinned) drawn natively from the model data, lighting | 🔧 |
+| First map and its gameplay (the beach after the shipwreck) | 🔧 |
 | Gameplay | ⏳ |
 | Save states, memory-card saves | ⏳ |
 | Linux build | ⏳ |
@@ -51,6 +53,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-11-29-attract-movie.png" width="400" alt="The title's attract movie: Nefroburg Bakery at dusk, the harmonica minigame's notes, Bravo!">
   <br><sub>The title's attract movie, decoded by BozoEngine's native libmpeg.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-11-29-beach-cutscene.png" width="400" alt="The beach after the shipwreck: Vanilla and Connie in the opening cutscene, subtitle: Sea...gull... Beach?">
+  <img src="docs/screenshots/2026-11-29-beach-gameplay.png" width="400" alt="Gameplay on the beach: Vanilla standing among the wreckage, the burning ship and the rocks behind">
+  <br><sub>The first map in 3D: the game's own IMD models (rigid, prelit and skinned) drawn natively from its model data, no VU program run.</sub>
 </div>
 
 ## Building

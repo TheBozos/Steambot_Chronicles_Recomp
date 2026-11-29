@@ -94,6 +94,8 @@ namespace sbc
                 return render::registerSite(rdram, ctx, rt, pc);
             case 0x002390fcu: // native site: lw v0,-0x7c60(gp) in the IMD type-33 material driver: its TEXimage (s1)
                 return draw3d::materialSite(rdram, ctx, rt, pc);
+            case 0x0023a898u: // native site: lw a0,-0x7d5c(gp) in the IMD type-88 driver, after its bone matrices (0x23aea0)
+                return draw3d::skinnedSite(rdram, ctx, rt, pc);
             default: return probe::site(rdram, ctx, rt, pc);
             }
         }

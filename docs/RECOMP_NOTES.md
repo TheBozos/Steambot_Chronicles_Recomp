@@ -175,17 +175,31 @@ type-16 driver from the g3d coordinate's matrix at +0x40) then world to GS scree
 buffer in the scratchpad (`gp-0x7c60` = 0x70000240); VU 32-35 the clip matrix, 64 the lights' directions, 72 their
 colours and the ambient, 76 the fog.
 
-`runtime/sbc_3d.cpp` answers type 72's draw: each batch's strip as triangles, Object x Screen as the renderer's
-matrix, the texture the last type-33 material took (its driver's `TexGetTEXimage`, a native site at 0x2390fc). The
-first scene's geometry draws (`SBC_TRACE_3D=1`: 75 meshes, 12,033 triangles); lighting, strip flags and fog are not
-done yet.
+`runtime/sbc_3d.cpp` answers the geometry natively:
+- Types 72 (lit or not) and 73 (a prelit colour a vertex: the fourth vector, R, G, B, A with 0x80 as 1.0) are
+  overridden: each batch's vertex size comes from its GIF tag's NLOOP (3 or 4 vectors); the position's w is the strip
+  flag (0 starts a strip: that vertex ends no triangle; +1 / -1 the winding); Object x Screen is the renderer's
+  matrix; alpha blending with the GS's alpha test (texels with no alpha are not drawn), TEX0's TCC.
+- Type 88 is the skinned mesh: +0x10 eight bone slots (coordinate indices, -1 unused), +0x30 the DMA tag, five
+  vectors a vertex (the fourth and fifth the slots' weights, x 1/4096). Its driver's 0x23aea0 leaves each slot's
+  skinning matrix (the bone's world matrix x its bind matrix, from the coordinate's +0x40 and +0xd8 +0x90) in the
+  scratchpad at slot x 0x40; a native site after it (0x23a898) skins each vertex (the weighted sum of position x
+  bone) and draws it through Object x Screen.
+- Lighting (types 72 with flags +8 & 0x60000000, and 88): the object's normalised rows times the light directions
+  (VU 64-66), their colours (VU 72-74) and the ambient (VU 75): ambient + the sum of max(0, normal . direction) x
+  colour. `SBC_3D_NO_LIGHTS=1` turns it off, `SBC_3D_OFF=1` the whole 3D.
 
-The textures: the material's TEXimage is empty (no transfer packets) for most of the scene. `TexReadMem(id)`
-0x261cd0 makes the TEXimage and looks its data up by name (`TM2\<id, 5 digits>.TM2`, 0x260930) in the loaded
-archives; for those ids nothing was found (`SBC_TRACE_TEXREAD=1`). The files are in the map's archive
-(`DATA\MAP00\M_01_01`), but only 19 of its 250 textures are in EE memory and the scene's frames stop changing: the
-game's file-info loader (0x2a1840: `sceCdRead` / `sceCdReadIOPm`, then `sceCdSync`, now named) is the next thing to
-read.
+The textures first did not load: the game's file loader (0x2a1840) reads each archive into an IOP buffer at 0xd0000
+(`sceCdReadIOPm`) and takes every file back with `sceSifGetOtherData`, which BozoEngine did not answer: the guest's
+libsif sent a SIF command no IOP answered, so the models were zeros (`ImdGetObjFirst: _imdhead Error or Not IMD`),
+`TexReadMem`'s lookups (`TM2\<id>.TM2`) failed and the scene froze. BozoEngine answers it now
+(TheBozos/BozoEngine#170: the bytes from the IOP host's memory, `SifState::receive`, which `runtime/sbc_audio.cpp`
+provides). `SBC_TRACE_PRINTF=1` prints the game's own (silent) debug messages, `SBC_TRACE_LOADS=1` the loader's
+requests, `SBC_TRACE_TEXREAD=1` the texture lookups.
+
+The first map (the beach after the shipwreck, `DATA\MAP00\M_01_01`) draws: the terrain, the rocks, the burning ship,
+the wreckage, Vanilla and Connie. Not done: a translucent near-camera shape in some views (the game's near fade or
+clipping), fog, the other primitive types (38 a light, 2 groups with no draw).
 
 ## Movies
 

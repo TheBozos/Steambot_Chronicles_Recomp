@@ -62,6 +62,25 @@ namespace sbc::probe
         }();
         if (!on)
             return false;
+        // SBC_TRACE_PRINTF=1: the game's own debug print 0x267a30 (silent in this release): its format and arguments.
+        if (pc == 0x267a30u && std::getenv("SBC_TRACE_PRINTF"))
+        {
+            const uint32_t f = ctx->r[4].uw[0] & 0x1FFFFFFu;
+            char text[200] = {};
+            for (uint32_t i = 0; i + 1 < sizeof text && ram[f + i]; ++i)
+                text[i] = ram[f + i] == '\n' ? ' ' : static_cast<char>(ram[f + i]);
+            std::printf("[sbc:print] kick %llu: \"%s\" %x %x %x (from %x)\n", static_cast<unsigned long long>(render::frames()),
+                        text, ctx->r[5].uw[0], ctx->r[6].uw[0], ctx->r[7].uw[0], ctx->r[31].uw[0]);
+        }
+        // SBC_TRACE_LOADS=1: the file-info loader 0x2a1840(offset, buffer, bytes, to IOP), each request.
+        if (pc == 0x2a1840u && std::getenv("SBC_TRACE_LOADS"))
+        {
+            uint32_t base;
+            std::memcpy(&base, ram + 0x6160c4u, 4);
+            std::printf("[sbc:load] kick %llu: offset %08x -> %s %08x, %x bytes, sector base %x (from %x)\n",
+                        static_cast<unsigned long long>(render::frames()), ctx->r[4].uw[0], ctx->r[7].uw[0] ? "IOP" : "EE",
+                        ctx->r[5].uw[0], ctx->r[6].uw[0], base, ctx->r[31].uw[0]);
+        }
         // SBC_TRACE_TEXREAD=1: TexReadMem(id, data, ...) 0x261cd0, each call's arguments (which textures load).
         if (pc == 0x261cd0u && std::getenv("SBC_TRACE_TEXREAD"))
             std::printf("[sbc:tex] TexReadMem(%04x, %08x, %08x, %08x) kick %llu\n", ctx->r[4].uw[0], ctx->r[5].uw[0],
@@ -117,7 +136,6 @@ namespace sbc::probe
             case 0x00222c80u: // native site: probe 0x222c80 (counted, then run)
             case 0x00222d70u: // native site: probe 0x222d70 (counted, then run)
             case 0x00223030u: // native site: probe 0x223030 (counted, then run)
-            case 0x00223170u: // native site: probe 0x223170 (counted, then run)
             case 0x00223270u: // native site: probe 0x223270 (counted, then run)
             case 0x00223370u: // native site: probe 0x223370 (counted, then run)
             case 0x00223500u: // native site: probe 0x223500 (counted, then run)
@@ -404,8 +422,94 @@ namespace sbc::probe
             case 0x00262bf0u: // native site: probe 0x262bf0 (counted, then run)
             case 0x00262c70u: // native site: probe 0x262c70 (counted, then run)
             case 0x00262ce0u: // native site: probe 0x262ce0 (counted, then run)
+            case 0x00265000u: // native site: probe 0x265000 (counted, then run)
+            case 0x00265270u: // native site: probe 0x265270 (counted, then run)
+            case 0x00265280u: // native site: probe 0x265280 (counted, then run)
+            case 0x00265290u: // native site: probe 0x265290 (counted, then run)
+            case 0x00265410u: // native site: probe 0x265410 (counted, then run)
+            case 0x00265424u: // native site: probe 0x265420 (counted, then run)
+            case 0x00265434u: // native site: probe 0x265430 (counted, then run)
+            case 0x00265450u: // native site: probe 0x265450 (counted, then run)
+            case 0x00265460u: // native site: probe 0x265460 (counted, then run)
+            case 0x00265490u: // native site: probe 0x265490 (counted, then run)
+            case 0x002654c0u: // native site: probe 0x2654c0 (counted, then run)
+            case 0x002654d0u: // native site: probe 0x2654d0 (counted, then run)
+            case 0x00265554u: // native site: probe 0x265550 (counted, then run)
+            case 0x00265560u: // native site: probe 0x265560 (counted, then run)
+            case 0x002655d0u: // native site: probe 0x2655d0 (counted, then run)
+            case 0x00265650u: // native site: probe 0x265650 (counted, then run)
+            case 0x002656f0u: // native site: probe 0x2656f0 (counted, then run)
+            case 0x002658f0u: // native site: probe 0x2658f0 (counted, then run)
+            case 0x00265b10u: // native site: probe 0x265b10 (counted, then run)
+            case 0x00265cc0u: // native site: probe 0x265cc0 (counted, then run)
+            case 0x00265eb0u: // native site: probe 0x265eb0 (counted, then run)
+            case 0x00266060u: // native site: probe 0x266060 (counted, then run)
+            case 0x00266070u: // native site: probe 0x266070 (counted, then run)
+            case 0x00266080u: // native site: probe 0x266080 (counted, then run)
+            case 0x002660c0u: // native site: probe 0x2660c0 (counted, then run)
+            case 0x002660e0u: // native site: probe 0x2660e0 (counted, then run)
+            case 0x00266240u: // native site: probe 0x266240 (counted, then run)
+            case 0x00266560u: // native site: probe 0x266560 (counted, then run)
+            case 0x002665e4u: // native site: probe 0x2665e0 (counted, then run)
+            case 0x00266630u: // native site: probe 0x266630 (counted, then run)
+            case 0x00266640u: // native site: probe 0x266640 (counted, then run)
+            case 0x00266660u: // native site: probe 0x266660 (counted, then run)
+            case 0x00266740u: // native site: probe 0x266740 (counted, then run)
+            case 0x002667f0u: // native site: probe 0x2667f0 (counted, then run)
+            case 0x00266900u: // native site: probe 0x266900 (counted, then run)
+            case 0x00266a80u: // native site: probe 0x266a80 (counted, then run)
+            case 0x00266bc0u: // native site: probe 0x266bc0 (counted, then run)
+            case 0x00266bd0u: // native site: probe 0x266bd0 (counted, then run)
+            case 0x00266ef0u: // native site: probe 0x266ef0 (counted, then run)
+            case 0x00266f00u: // native site: probe 0x266f00 (counted, then run)
+            case 0x00267220u: // native site: probe 0x267220 (counted, then run)
+            case 0x00267260u: // native site: probe 0x267260 (counted, then run)
+            case 0x00267270u: // native site: probe 0x267270 (counted, then run)
+            case 0x002672c0u: // native site: probe 0x2672c0 (counted, then run)
+            case 0x00267310u: // native site: probe 0x267310 (counted, then run)
+            case 0x00267850u: // native site: probe 0x267850 (counted, then run)
+            case 0x00267a30u: // native site: probe 0x267a30 (counted, then run)
+            case 0x00267a60u: // native site: probe 0x267a60 (counted, then run)
+            case 0x00267fa0u: // native site: probe 0x267fa0 (counted, then run)
+            case 0x00267fc0u: // native site: probe 0x267fc0 (counted, then run)
             case 0x0026af00u: // native site: probe 0x26af00 (counted, then run)
             case 0x0026b4c0u: // native site: probe 0x26b4c0 (counted, then run)
+            case 0x002a0050u: // native site: probe 0x2a0050 (counted, then run)
+            case 0x002a0080u: // native site: probe 0x2a0080 (counted, then run)
+            case 0x002a01b4u: // native site: probe 0x2a01b0 (counted, then run)
+            case 0x002a01c0u: // native site: probe 0x2a01c0 (counted, then run)
+            case 0x002a0214u: // native site: probe 0x2a0210 (counted, then run)
+            case 0x002a0220u: // native site: probe 0x2a0220 (counted, then run)
+            case 0x002a0284u: // native site: probe 0x2a0280 (counted, then run)
+            case 0x002a0294u: // native site: probe 0x2a0290 (counted, then run)
+            case 0x002a02a4u: // native site: probe 0x2a02a0 (counted, then run)
+            case 0x002a02b0u: // native site: probe 0x2a02b0 (counted, then run)
+            case 0x002a03e0u: // native site: probe 0x2a03e0 (counted, then run)
+            case 0x002a0590u: // native site: probe 0x2a0590 (counted, then run)
+            case 0x002a0650u: // native site: probe 0x2a0650 (counted, then run)
+            case 0x002a0680u: // native site: probe 0x2a0680 (counted, then run)
+            case 0x002a06d0u: // native site: probe 0x2a06d0 (counted, then run)
+            case 0x002a0900u: // native site: probe 0x2a0900 (counted, then run)
+            case 0x002a0940u: // native site: probe 0x2a0940 (counted, then run)
+            case 0x002a0d30u: // native site: probe 0x2a0d30 (counted, then run)
+            case 0x002a13e0u: // native site: probe 0x2a13e0 (counted, then run)
+            case 0x002a1610u: // native site: probe 0x2a1610 (counted, then run)
+            case 0x002a1840u: // native site: probe 0x2a1840 (counted, then run)
+            case 0x002a19f4u: // native site: probe 0x2a19f0 (counted, then run)
+            case 0x002a1a14u: // native site: probe 0x2a1a10 (counted, then run)
+            case 0x002a1a30u: // native site: probe 0x2a1a30 (counted, then run)
+            case 0x002a1a70u: // native site: probe 0x2a1a70 (counted, then run)
+            case 0x002a1c40u: // native site: probe 0x2a1c40 (counted, then run)
+            case 0x002a1c70u: // native site: probe 0x2a1c70 (counted, then run)
+            case 0x002a1cb0u: // native site: probe 0x2a1cb0 (counted, then run)
+            case 0x002a1d60u: // native site: probe 0x2a1d60 (counted, then run)
+            case 0x002a1de0u: // native site: probe 0x2a1de0 (counted, then run)
+            case 0x002a1e90u: // native site: probe 0x2a1e90 (counted, then run)
+            case 0x002a1ea0u: // native site: probe 0x2a1ea0 (counted, then run)
+            case 0x002a1f30u: // native site: probe 0x2a1f30 (counted, then run)
+            case 0x002a1f40u: // native site: probe 0x2a1f40 (counted, then run)
+            case 0x002a1f50u: // native site: probe 0x2a1f50 (counted, then run)
+            case 0x002a1fc0u: // native site: probe 0x2a1fc0 (counted, then run)
             if (render::frames() >= g_from)
                 ++g_counts[pc];
             return false;
