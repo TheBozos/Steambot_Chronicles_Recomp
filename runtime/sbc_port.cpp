@@ -92,6 +92,8 @@ namespace sbc
             case 0x00263f0cu: // native site: sd: DISPLAY1
             case 0x00263f10u: // native site: sd: EXTWRITE
                 return render::registerSite(rdram, ctx, rt, pc);
+            case 0x00238d80u: // native site: lw v0,-0x7c60(gp) in the IMD type-32 material driver (s0 the primitive)
+                return draw3d::colourMaterialSite(rdram, ctx, rt, pc);
             case 0x002390fcu: // native site: lw v0,-0x7c60(gp) in the IMD type-33 material driver: its TEXimage (s1)
                 return draw3d::materialSite(rdram, ctx, rt, pc);
             case 0x0023a898u: // native site: lw a0,-0x7d5c(gp) in the IMD type-88 driver, after its bone matrices (0x23aea0)

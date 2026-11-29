@@ -78,6 +78,7 @@ namespace sbc::draw3d
         std::vector<Mesh> g_meshes;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
         uint32_t g_gp = 0;     // the game's gp, for its IMD globals
+        uint32_t g_material = 0; // the last type-32 material primitive (+0x10 diffuse, +0x20 emission: VU 56, 57)
         // This frame's rigid textured triangles in world space (x, y, z a vertex): the ground under the sea's foam.
         std::vector<float> g_worldTriangles;
         uint64_t g_primitives = 0, g_triangles = 0, g_skinned = 0;
@@ -94,19 +95,22 @@ namespace sbc::draw3d
                     out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
         }
 
-        // The VU program's lights, in the object's space: three directions (VU 64-66, the object's normalised rows
-        // times them) and their colours (VU 72-74), the ambient (VU 75). A vertex's colour: ambient + the sum of
-        // max(0, normal . direction) x colour, 0x80 being 1.0.
+        // The VU programs' lighting (the IMD microcode's kernels; 0x1f70 for type 88, mode 0 L_25c8 for type 72): the
+        // staged directions (VU 64-66, a light a column) dotted with the vertex's normal as it is stored (object or bind
+        // space; the staged lights are the frame's, in world space, the same for every mesh: the PS2 lights that way, so
+        // the port does too), colour = (ambient VU75 + the sum of max(0, n . L_j) x VU72-74) x the material's diffuse
+        // (VU 56, 128 = 1.0) + its emission (VU 57). Toon (type 72 with flags 0x800, mode 5: L_2098 / L_2c50): s = 0.5 +
+        // 0.5 n . L0, t = 0.5 into the material's ramp texture, colour (light 0 + ambient) x 128 x VU108 (VU124 x the
+        // global colour; 1 on the beach).
         struct Lights
         {
             float direction[3][3]; // [axis][light]
             float colour[3][3], ambient[3];
-            bool on = false;
+            float diffuse[3] = {128, 128, 128}, emission[3] = {0, 0, 0};
+            bool on = false, toon = false;
+            uint32_t toonColour = 0x80808080u;
         };
-        // The staged lights (VU 64-66 directions, 72-74 colours, 75 ambient) are the frame's, in world space (the same
-        // for every mesh): a mesh whose normals are in its object's space (rigid, morph, water, one-bone skinned) takes
-        // them through its object's rows; a skinned mesh's normals are in world space already.
-        Lights lightsOf(const uint8_t *spr, const Matrix object, bool objectSpace = true)
+        Lights lightsOf(const uint8_t *spr, const Matrix object, bool objectSpace = false)
         {
             Lights l;
             static const bool disabled = std::getenv("SBC_3D_NO_LIGHTS") != nullptr;
@@ -115,10 +119,9 @@ namespace sbc::draw3d
             Matrix light, colour;
             matrixAt(spr, 0x240u + 64u * 16u, light);
             matrixAt(spr, 0x240u + 72u * 16u, colour);
-            const bool raw = !objectSpace;
-            // The staged directions point from the light (the VU program's max(0, n . L) takes their opposite);
-            // SBC_3D_LIGHTS_UNNEGATE=1 uses them as they are (a diagnostic).
-            static const float sign = std::getenv("SBC_3D_LIGHTS_UNNEGATE") ? 1.0f : -1.0f;
+            static const bool turned = std::getenv("SBC_3D_LIGHTS_OBJECT") != nullptr; // a diagnostic: by the object's rows
+            static const float sign = std::getenv("SBC_3D_LIGHTS_NEGATE") ? -1.0f : 1.0f; // a diagnostic
+            const bool raw = !(objectSpace || turned);
             for (int i = 0; i < 3; ++i)
             {
                 const float length = std::sqrt(object[i][0] * object[i][0] + object[i][1] * object[i][1] + object[i][2] * object[i][2]);
@@ -132,8 +135,54 @@ namespace sbc::draw3d
                     l.colour[j][c] = colour[j][c];
             for (int c = 0; c < 3; ++c)
                 l.ambient[c] = colour[3][c];
+            // The material's diffuse and emission (VU 56, 57) as the kernels apply them: off by default. Read at the
+            // port's sites they are not always the mesh's own (Vanilla's hair strands came out in a different colour each,
+            // his hand red), so the lit colour is the lights alone, 0x80 = 1.0. SBC_3D_LIT_MATERIAL=1 applies them.
+            static const bool useMaterial = std::getenv("SBC_3D_LIT_MATERIAL") != nullptr; // a diagnostic
+            if (useMaterial)
+            {
+                // From the material primitive itself (the staging slot is reused before the skinned driver's site).
+                float d[4], e[4];
+                if (g_material && g_ram)
+                {
+                    std::memcpy(d, g_ram + ((g_material + 0x10u) & 0x1FFFFF0u), 16);
+                    std::memcpy(e, g_ram + ((g_material + 0x20u) & 0x1FFFFF0u), 16);
+                }
+                else
+                {
+                    std::memcpy(d, spr + 0x240u + 56u * 16u, 16);
+                    std::memcpy(e, spr + 0x240u + 57u * 16u, 16);
+                }
+                for (int c = 0; c < 3; ++c)
+                {
+                    l.diffuse[c] = d[c] >= 0 && d[c] < 1024 ? d[c] : 128.0f;
+                    l.emission[c] = e[c] >= 0 && e[c] < 1024 ? e[c] : 0.0f;
+                }
+            }
             l.on = true;
             return l;
+        }
+        // Toon shading for a type-72 primitive with flags 0x800.
+        void makeToon(Lights &l, const uint8_t *spr)
+        {
+            float vu124[4], global[4] = {1, 1, 1, 1};
+            std::memcpy(vu124, spr + 0x240u + 124u * 16u, 16);
+            const uint32_t state = g_gp ? rd32(g_gp - 0x7d5cu) : 0;
+            if (state)
+            {
+                if ((state & 0xF0000000u) == 0x70000000u)
+                    std::memcpy(global, spr + ((state + 0x30u) & 0x3FF0u), 16);
+                else
+                    std::memcpy(global, g_ram + ((state + 0x30u) & 0x1FFFFF0u), 16);
+            }
+            l.toon = true;
+            l.toonColour = 0x80000000u;
+            for (int c = 0; c < 3; ++c)
+            {
+                const float g = global[c] >= 0 && global[c] < 4 ? global[c] : 1.0f, m = vu124[c] >= 0 && vu124[c] < 4 ? vu124[c] : 1.0f;
+                const float v = (l.colour[0][c] + l.ambient[c]) * 128.0f * m * g;
+                l.toonColour |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
+            }
         }
         uint32_t lit(const Lights &l, const float n[3])
         {
@@ -148,7 +197,7 @@ namespace sbc::draw3d
             uint32_t out = 0x80000000u;
             for (int c = 0; c < 3; ++c)
             {
-                const float v = rgb[c] * 128.0f;
+                const float v = rgb[c] * l.diffuse[c] + l.emission[c];
                 out |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
             }
             return out;
@@ -210,6 +259,26 @@ namespace sbc::draw3d
             if (!g_textureImage)
                 return t;
             t.texture = draw2d::textureOfImage(g_ram, g_textureImage);
+            // SBC_DUMP_TEXTURE=<TEXimage>: the decoded texture to build/texture_<TEXimage>.ppm, once (a diagnostic).
+            if (static const char *e = std::getenv("SBC_DUMP_TEXTURE");
+                e && t.texture && std::strtoul(e, nullptr, 16) == g_textureImage)
+                if (static bool dumped = false; !dumped)
+                {
+                    dumped = true;
+                    char name[64];
+                    std::snprintf(name, sizeof name, "build/texture_%08x.ppm", g_textureImage);
+                    if (FILE *f = std::fopen(name, "wb"))
+                    {
+                        std::fprintf(f, "P6 %u %u 255\n", t.texture->width, t.texture->height);
+                        for (uint32_t c : t.texture->rgba)
+                        {
+                            const unsigned char px[3] = {static_cast<unsigned char>(c), static_cast<unsigned char>(c >> 8),
+                                                         static_cast<unsigned char>(c >> 16)};
+                            std::fwrite(px, 1, 3, f);
+                        }
+                        std::fclose(f);
+                    }
+                }
             if (!t.texture)
                 return t;
             uint64_t tex0;
@@ -296,6 +365,14 @@ namespace sbc::draw3d
                         const int32_t value = rd16(v + 8 + 2 * c);
                         o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
                     }
+                }
+                else if (lights.toon)
+                {
+                    const float d = normal[0] * lights.direction[0][0] + normal[1] * lights.direction[1][0] +
+                                    normal[2] * lights.direction[2][0];
+                    o.u = (0.5f + 0.5f * d) * t.uScale;
+                    o.v = 0.5f * t.vScale;
+                    o.rgba = lights.toonColour;
                 }
                 else if (lights.on)
                     o.rgba = lit(lights, normal);
@@ -723,7 +800,10 @@ namespace sbc::draw3d
             // Flags +8 & 0x400: the vertices carry a baked colour (type 72's second vector); without it a normal, lit by
             // the staged lights (the poles, the rocks' loose stones, the wreckage, Vanilla's hair).
             const bool baked = (rd32(prim + 8) & 0x400u) != 0 && rd32(prim) == 72u;
-            const Lights lights = !baked || (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+            Lights lights = !baked || (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+            static const bool noToon = std::getenv("SBC_3D_NO_TOON") != nullptr; // a diagnostic
+            if (!baked && !noToon && rd32(prim) == 72u && (rd32(prim + 8) & 0x800u) && lights.on)
+                makeToon(lights, spr);
             const Lights &untexturedLights = lights;
             const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
             std::vector<Vertex> lists[4];
@@ -767,6 +847,20 @@ namespace sbc::draw3d
                 for (const Vertex &v : lists[kind])
                     for (int j = 0; j < 3; ++j)
                         g_worldTriangles.push_back(v.x * object[0][j] + v.y * object[1][j] + v.z * object[2][j] + object[3][j]);
+            if (const char *e = std::getenv("SBC_TRACE_MODES"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            {
+                const float *vu = reinterpret_cast<const float *>(spr + 0x240u);
+                std::printf("[sbc:mode] L0 %.3f %.3f %.3f rowx %.2f %.2f %.2f\n", vu[64 * 4], vu[65 * 4], vu[66 * 4], object[0][0],
+                            object[0][1], object[0][2]);
+                std::printf("[sbc:mode] %08x flags %08x TEXimage %08x %ux%u VU56 %g %g %g %g VU57 %g %g %g VU124 %g %g %g %g "
+                            "VU125 %g %g %g VU126 %g %g %g VU110 %08x %08x\n",
+                            prim, rd32(prim + 8), g_textureImage, t.texture ? t.texture->width : 0, t.texture ? t.texture->height : 0,
+                            vu[56 * 4], vu[56 * 4 + 1], vu[56 * 4 + 2], vu[56 * 4 + 3], vu[57 * 4], vu[57 * 4 + 1], vu[57 * 4 + 2],
+                            vu[124 * 4], vu[124 * 4 + 1], vu[124 * 4 + 2], vu[124 * 4 + 3], vu[125 * 4], vu[125 * 4 + 1],
+                            vu[125 * 4 + 2], vu[126 * 4], vu[126 * 4 + 1], vu[126 * 4 + 2],
+                            *reinterpret_cast<const uint32_t *>(spr + 0x240u + 110u * 16u),
+                            *reinterpret_cast<const uint32_t *>(spr + 0x240u + 110u * 16u + 4));
+            }
             if (const char *e = std::getenv("SBC_TRACE_BLACK"); e && render::frames() == std::strtoull(e, nullptr, 0))
             {
                 size_t dark = 0, all = 0;
@@ -783,6 +877,14 @@ namespace sbc::draw3d
             keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x10, spr));
         }
     } // namespace
+
+    // The type-32 material driver's 0x238d70 (0x238d80, s0 the primitive): its diffuse and emission for the lights.
+    bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        g_material = ctx->r[16].uw[0];
+        return false;
+    }
 
     // The type-33 material driver at 0x2390fc, after its TexGetTEXimage: s1 is the material's TEXimage (0: none).
     bool materialSite(uint8_t *, R5900Context *ctx, Runtime *, uint32_t)
@@ -1128,13 +1230,14 @@ namespace sbc::draw3d
             std::printf("[sbc:obj] skinned %08x bones %u texture %08x object t %.3f %.3f %.3f\n", prim, boneCount,
                         g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
-        const Lights lights = lightsOf(spr, object, boneCount == 1);
+        const Lights lights = lightsOf(spr, object);
         if (const char *e = std::getenv("SBC_TRACE_LIGHTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
         {
             const float *v = reinterpret_cast<const float *>(spr + 0x240u + 64u * 16u);
-            std::printf("[sbc:lights] %08x bones %u L0 %.3f %.3f %.3f  root x %.2f %.2f %.2f z %.2f %.2f %.2f\n", prim,
-                        boneCount, v[0], v[4], v[8], object[0][0], object[0][1], object[0][2], object[2][0], object[2][1],
-                        object[2][2]);
+            std::printf("[sbc:lights] %08x bones %u material %08x diffuse %g %g %g emission %g %g %g TEXimage %08x L0 %.2f %.2f "
+                        "%.2f\n",
+                        prim, boneCount, g_material, lights.diffuse[0], lights.diffuse[1], lights.diffuse[2], lights.emission[0],
+                        lights.emission[1], lights.emission[2], g_textureImage, v[0], v[4], v[8]);
         }
         const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
         std::vector<Vertex> lists[4];
@@ -1161,7 +1264,9 @@ namespace sbc::draw3d
                 o.x = w[0];
                 o.y = w[1];
                 o.z = w[2];
-                if (total != 0)
+                // The VU program lights the stored (bind-space) normal, not the skinned one.
+                static const bool skinnedNormals = std::getenv("SBC_3D_SKINNED_NORMALS") != nullptr; // a diagnostic
+                if (total != 0 && skinnedNormals)
                 {
                     const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
                     if (length > 0)

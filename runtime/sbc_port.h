@@ -47,6 +47,8 @@ namespace sbc
     {
         // The IMD library's geometry drawn natively (runtime/sbc_3d.cpp): type 72's draw answered.
         void install(bozo::port::Registry &registry);
+        // The type-32 material driver's native site: its colours.
+        bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-33 material driver's native site: the TEXimage it took.
         bool materialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The water module's plane: its TEXimage (0x13eec0), then the plane drawn natively (0x13f1fc).
