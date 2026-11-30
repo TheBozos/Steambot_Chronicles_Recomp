@@ -4,6 +4,7 @@
 #include "bozo/app/settings_tabs.h"
 #include "imgui.h"
 
+#include <cstdio>
 #include <string>
 
 namespace sbc::cheats
@@ -62,6 +63,34 @@ namespace sbc::cheats
                 ImGui::PopID();
             }
             ImGui::TextDisabled("Saves where Vanilla stands and brings her back there later, on foot, in the same area.");
+
+            ImGui::SeparatorText("Map warp");
+            ImGui::Text("Now: area %d, map %d, entrance %d", s.area, s.subMap, s.entrance);
+            static int selected = 0, entrance = 0;
+            if (selected >= static_cast<int>(kDestinationCount))
+                selected = 0;
+            auto label = [](const Destination &d) {
+                char text[96];
+                std::snprintf(text, sizeof text, "%s (M_%02d_%02d)", d.name, d.area, d.subMap);
+                return std::string(text);
+            };
+            ImGui::SetNextItemWidth(320);
+            if (ImGui::BeginCombo("Destination", label(kDestinations[selected]).c_str()))
+            {
+                for (int i = 0; i < static_cast<int>(kDestinationCount); ++i)
+                    if (ImGui::Selectable(label(kDestinations[i]).c_str(), i == selected))
+                        selected = i;
+                ImGui::EndCombo();
+            }
+            ImGui::SetNextItemWidth(120);
+            ImGui::InputInt("Entrance", &entrance);
+            if (entrance < 0)
+                entrance = 0;
+            if (ImGui::Button("Warp"))
+                requestWarp(kDestinations[selected].area, kDestinations[selected].subMap, entrance);
+            ImGui::TextDisabled("The game's own map change: the area loads and Vanilla starts at that entrance (a place of the");
+            ImGui::TextDisabled("map: 0 is a quiet one; some entrances start a story scene). Warping ahead of the story can");
+            ImGui::TextDisabled("leave its events out of order: save first.");
             const std::string text = positionStatus();
             if (!text.empty())
                 ImGui::TextWrapped("%s", text.c_str());

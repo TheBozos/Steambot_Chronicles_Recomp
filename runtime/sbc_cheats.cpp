@@ -25,6 +25,10 @@ namespace sbc::cheats
     namespace
     {
         constexpr uint32_t kStomach = 0x587404, kMoneyAt = 0x587408;
+        // The stage (StageSet 0x12db80: area, sub-map, entrance) and the request the main loop takes (0x12dbd0's flag,
+        // read by 0x10d420, which switches the game to mode 7 and the stage load 0x1312d0).
+        constexpr uint32_t kStageArea = 0x57c170, kStageSub = 0x57c178, kStageEntry = 0x57c180, kStageRequest = 0x57c2e8;
+        std::atomic<int> g_warpArea{-1}, g_warpSub{0}, g_warpEntry{0};
         constexpr uint32_t kPlayerMachine = 0x58f660, kMachines = 0x58f690, kMachineCount = 4;
         constexpr uint32_t kHpMax = 0x50, kHp = 0x54, kFuelMax = 0x5c, kFuel = 0x60, kBoostMax = 0x64, kBoost = 0x68;
         constexpr uint32_t kCharacters = 0x58f640; // ids 0..6; 0 the player
@@ -93,6 +97,37 @@ namespace sbc::cheats
         }
     } // namespace
 
+    // Each area's first map (M_<area>_01; area 10 has no map file on the disc). The names: what each one shows at its
+    // entrance 0 (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the
+    // game's own. The other maps of areas 3, 9, 14, 16 and 19 (M_xx_02..04) are left out: not tried.
+    const Destination kDestinations[] = {
+        {1, 1, "Seagull Beach"},
+        {2, 1, "Country road with a windmill"},
+        {3, 1, "Town street (bus stop)"},
+        {4, 1, "Canyon road"},
+        {5, 1, "Open plain"},
+        {6, 1, "Walled yard"},
+        {7, 1, "Night road by a train"},
+        {8, 1, "Industrial yard"},
+        {9, 1, "City street at night"},
+        {11, 1, "Tunnel"},
+        {12, 1, "Pit stop"},
+        {13, 1, "Brick square"},
+        {14, 1, "Neuhafen"},
+        {15, 1, "Tree-lined road"},
+        {16, 1, "Paved plaza"},
+        {17, 1, "Forest"},
+        {18, 1, "Mine entrance"},
+        {19, 1, "Farmland"},
+        {20, 1, "Hills by a lake"},
+        {21, 1, "Area 21"},
+        {22, 1, "River bank"},
+        {23, 1, "Cave lake"},
+        {24, 1, "Hangar"},
+        {25, 1, "Workshop"},
+    };
+    const size_t kDestinationCount = sizeof kDestinations / sizeof kDestinations[0];
+
     bool enabled(Cheat cheat) { return g_on[static_cast<int>(cheat)].load(std::memory_order_relaxed); }
     void setEnabled(Cheat cheat, bool on) { g_on[static_cast<int>(cheat)].store(on, std::memory_order_relaxed); }
 
@@ -112,6 +147,12 @@ namespace sbc::cheats
         if (slot >= 0 && slot < kPositionSlots)
             g_loadRequest.store(slot, std::memory_order_relaxed);
     }
+    void requestWarp(int area, int subMap, int entrance)
+    {
+        g_warpSub.store(subMap, std::memory_order_relaxed);
+        g_warpEntry.store(entrance, std::memory_order_relaxed);
+        g_warpArea.store(area, std::memory_order_relaxed);
+    }
     bool hasSavedPosition(int slot)
     {
         std::lock_guard<std::mutex> lock(g_lock);
@@ -130,6 +171,67 @@ namespace sbc::cheats
             requestSavePosition(0);
         if (loadAt && frame == loadAt)
             requestLoadPosition(0);
+        // SBC_TRACE_ENTRANCES=1: a map's entrances (the 0x40-byte records at *(0x57c1a8) the stage matches its
+        // entrance against, 0x12fac0; +0xa negative ends them) each time the stage changes.
+        if (static const bool entrances = std::getenv("SBC_TRACE_ENTRANCES") != nullptr; entrances)
+        {
+            static uint32_t last = ~0u;
+            const uint32_t list = pointerAt(ram, 0x57c1a8);
+            int32_t area, sub, entry;
+            std::memcpy(&area, ram + kStageArea, 4);
+            std::memcpy(&sub, ram + kStageSub, 4);
+            std::memcpy(&entry, ram + kStageEntry, 4);
+            const uint32_t key = static_cast<uint32_t>(area * 100 + sub) ^ list << 8;
+            if (list && key != last)
+            {
+                last = key;
+                // The places (0x12f380 matches the entrance against +0xe; a negative +0xe ends them).
+                uint32_t count = 0;
+                for (uint32_t at = list; count < 4096 && at + 0x40 < 0x2000000u; at += 0x40, ++count)
+                {
+                    int16_t id;
+                    std::memcpy(&id, ram + at + 0xe, 2);
+                    if (id < 0)
+                        break;
+                }
+                std::printf("[sbc:cheats] area %d map %d entrance %d (frame %llu): %u places%c", area, sub, entry,
+                            static_cast<unsigned long long>(frame), count, 10);
+            }
+        }
+        // SBC_WARP=<frame>:<area>:<sub-map>:<entrance>: a warp requested at that frame (tests).
+        // Several, comma-separated.
+        if (static const char *e = std::getenv("SBC_WARP"); e)
+            for (const char *p = e; p && *p;)
+            {
+                unsigned long long at = 0;
+                int area = 0, sub = 0, entry = 0;
+                if (std::sscanf(p, "%llu:%d:%d:%d", &at, &area, &sub, &entry) == 4 && frame == at)
+                    requestWarp(area, sub, entry);
+                p = std::strchr(p, ',');
+                if (p)
+                    ++p;
+            }
+        if (const int area = g_warpArea.load(std::memory_order_relaxed); area >= 0)
+        {
+            const uint32_t sub = static_cast<uint32_t>(g_warpSub.load()), entry = static_cast<uint32_t>(g_warpEntry.load());
+            int32_t request;
+            std::memcpy(&request, ram + kStageRequest, 4);
+            if (request == 0 && (pointerAt(ram, kCharacters) || pointerAt(ram, kPlayerMachine))) // on foot or riding
+            {
+                const uint32_t a = static_cast<uint32_t>(area);
+                std::memcpy(ram + kStageArea, &a, 4);
+                std::memcpy(ram + kStageSub, &sub, 4);
+                std::memcpy(ram + kStageEntry, &entry, 4);
+                const int32_t one = 1;
+                std::memcpy(ram + kStageRequest, &one, 4);
+                g_warpArea.store(-1, std::memory_order_relaxed);
+                std::lock_guard<std::mutex> lock(g_lock);
+                char text[128];
+                std::snprintf(text, sizeof text, "warping to area %d, map %u, entrance %u (frame %llu)", area, sub, entry,
+                              static_cast<unsigned long long>(frame));
+                setPositionStatus(text);
+            }
+        }
 
         const uint32_t player = pointerAt(ram, kPlayerMachine);
         const bool machineReady = player && readFloat(ram, player + kHpMax) > 0;
@@ -203,6 +305,9 @@ namespace sbc::cheats
             g_status.stomach = readInt(ram, kStomach);
         }
         g_status.hasPosition = hasPosition;
+        std::memcpy(&g_status.area, ram + kStageArea, 4);
+        std::memcpy(&g_status.subMap, ram + kStageSub, 4);
+        std::memcpy(&g_status.entrance, ram + kStageEntry, 4);
         if (hasPosition)
         {
             g_status.x = readFloat(ram, vanilla + kPosition);

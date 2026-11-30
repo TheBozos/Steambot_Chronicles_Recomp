@@ -369,7 +369,19 @@ code that uses them:
   entries at *(0x58eba8) (count at 0x58ebb0). A character's position is +0x10 (x, y, z, 1), kept again at +0x270, +0x2b0,
   +0x2d0 (the place it was created at, SetChrPlayer 0x1576a0 -> 0x1d7540 -> 0x1e43b0), +0x440, +0x800, +0x840, +0x860, and
   +0x330 / +0x350 (the step before): a bookmark writes them all (writing +0x10 alone is undone the next frame). Bookmarks
-  move Vanilla on foot within the area; a warp between maps (the map groups at 0x5374c4, MachiSys) is not done.
+  move Vanilla on foot within the area.
+- The map warp: the stage is StageSet's (0x12db80) area, map and entrance at 0x57c170 / 0x57c178 / 0x57c180; 0x12dbd0 (1)
+  raises 0x57c2e8, which 0x10d420 sees in play: it takes the game to mode 7 (0x10b160) and the stage load (0x1312d0: the
+  area's maps from the table 0x3d45c0, 0x14 bytes each: a size, the BIN, FAT and DAT names). The warp writes the three
+  numbers and raises the flag, as the game's exits do through 0x15b1f0. An area has M_<area>_01 (and areas 3, 9, 14, 16
+  and 19 more maps); area 10's M_10_01.BIN is not on the disc (a warp there never loads). The map's overlay (MWo3, loaded
+  at its header's +8) hands its places to 0x12ce70 (*(0x57c1a8)): 0x40-byte records, the id at +0xe (the entrance;
+  0x12f380 looks it up), the position at +0x10, the rotation at +0x20. Entrance 0 is in every map and started play in
+  each of the 23 (warps from the beach); entrance 10 is the story's: the beach's opening, Nefroburg's "Let's go to my
+  house". `SBC_WARP=<frame>:<area>:<map>:<entrance>[,...]`, `SBC_TRACE_ENTRANCES=1`.
+  Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
+  ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken
+  again).
   `SBC_CHEAT_SAVE_AT` / `SBC_CHEAT_LOAD_AT=<frame>` save and restore bookmark 1 in a run without a window (tested on the
   beach: saved at 8000, restored at 8300).
 
