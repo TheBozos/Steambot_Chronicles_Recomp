@@ -322,6 +322,18 @@ strip winding and VU 109.y (1.0 from every driver, -1 for the outline pass), fac
 the GS's ADC bit. The port draws one winding (strip()) and drops the triangles whose screen area is not positive
 (`SBC_3D_NO_CULL` draws both). Without it a two-sided board's underside, coplanar with its top and baked dark, covered it.
 
+Alpha test: the draws' TEST_1 (the game's register shadow) is ATE on, ATST GEQUAL, AREF 0x40, AFAIL RGB_ONLY: a texel
+under 0x40 alpha still writes its colour, blended, but not the depth. The port takes ATST and AREF from TEST and draws
+a mesh's failing texels again with the opposite test and no depth write (FB_ONLY: also alpha; ZB_ONLY: not drawn), when
+the texture's or a vertex's alpha can fail. Vanilla's hair (TEXimage 0xab1140) has faint strand tips (alpha 16-63) over
+fully transparent black texels; with "alpha > 0 and depth" they hid the hair cards drawn after them and the hair came
+out as thin dark strands. `SBC_3D_ALPHA_ANY` brings back alpha > 0 with depth.
+
+Outlines (checked against PCSX2): the 0x20000000 pass is program mode 7 (L_2e40: RGB the outline colour, VU 108, alpha
+VU 56.w), the 0x40000000 one also uses mode 6 (L_2e88: all zero); the width is 2 GS pixels on the beach (byte +9 0x20 x
+1.0). Measured across the girl's arm: the port's line 2-2.7 GS pixels at luminance 54, PCSX2's 1.5-2.3 at 55-62. The
+PS2 picture is softer because it is 640 pixels wide, scaled by PCSX2; the port draws the same line at its window's size.
+
 Prelighting: type 72's prelight pass (0x238770, through the pass table at 0x42aeb0) bakes a primitive without flags 8,
 0x400 or 0x800 once, on the CPU, and sets 0x400: 0x238a90 writes each vertex's second vector as clamp(the colour matrix
 (IMD table +0x480, VU 72-75) x clamp01(the object's lights (+0x440, by 0x2397d0) x the normal)) x (+0x720, the material

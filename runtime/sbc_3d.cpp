@@ -542,6 +542,18 @@ namespace sbc::draw3d
                         }
                         std::fclose(f);
                     }
+                    // Its alpha (0x80 opaque) as a grey image beside it.
+                    std::snprintf(name, sizeof name, "build/texture_%08x_alpha.pgm", g_textureImage);
+                    if (FILE *f = std::fopen(name, "wb"))
+                    {
+                        std::fprintf(f, "P5 %u %u 255\n", t.texture->width, t.texture->height);
+                        for (uint32_t c : t.texture->rgba)
+                        {
+                            const unsigned char a = static_cast<unsigned char>(c >> 24);
+                            std::fwrite(&a, 1, 1, f);
+                        }
+                        std::fclose(f);
+                    }
                 }
             if (!t.texture)
                 return t;
@@ -889,6 +901,30 @@ namespace sbc::draw3d
             m.depthTest = true;
             m.depthWrite = true;
             static const bool noGsState = std::getenv("SBC_3D_NO_GS_STATE") != nullptr; // a diagnostic
+            // TEST_1 (ATE, ATST, AREF, AFAIL): the characters' and the world's draws test alpha >= 0x40 and, failing,
+            // still write the colour but not the depth (AFAIL RGB_ONLY): a hair card's faint tips blend over what is
+            // behind them without hiding the cards drawn after. Here the failing texels are a second draw of the mesh
+            // with the opposite test and no depth write. SBC_3D_ALPHA_ANY=1: alpha > 0 with depth (the earlier choice).
+            static const bool alphaAny = std::getenv("SBC_3D_ALPHA_ANY") != nullptr; // a diagnostic
+            bool failPass = false;
+            uint8_t failMask = 0xFu;
+            if (!noGsState && spr && !alphaAny)
+            {
+                const uint64_t test = gsRegister(spr, 0x47);
+                if (test & 1u)
+                {
+                    using F = Material::AlphaFunc;
+                    static const F funcs[8] = {F::Never, F::Always, F::Less, F::LessEqual, F::Equal, F::GreaterEqual, F::Greater,
+                                               F::NotEqual};
+                    m.alphaFunc = funcs[(test >> 1) & 7u];
+                    m.alphaRef = static_cast<uint8_t>((test >> 4) & 0xFFu);
+                    const uint32_t afail = static_cast<uint32_t>(test >> 12) & 3u;
+                    failPass = afail == 1u || afail == 3u; // FB_ONLY, RGB_ONLY (ZB_ONLY writes no colour: not drawn)
+                    failMask = afail == 3u ? 0x7u : 0xFu;
+                }
+                else
+                    m.alphaTest = false;
+            }
             if (!noGsState && spr)
             {
                 m.depthWrite = ((zbuf >> 32) & 1u) == 0;
@@ -927,6 +963,54 @@ namespace sbc::draw3d
                             static_cast<unsigned long long>(gsRegister(spr, 0x1b)));
             m.tex0 = t.texture ? t.texture->key : 0;
             m.textureAlpha = t.alpha;
+            // The failing texels' draw, only when some can fail: a texel or a vertex alpha under AREF.
+            if (failPass && m.alphaTest && m.alphaFunc != Material::AlphaFunc::Always)
+            {
+                static std::map<const Texture *, uint8_t> lowest; // a texture's lowest alpha
+                uint8_t low = 0x80u;
+                if (m.textured && t.texture && t.alpha)
+                {
+                    auto it = lowest.find(t.texture.get());
+                    if (it == lowest.end())
+                    {
+                        uint8_t a = 0xFFu;
+                        for (uint32_t c : t.texture->rgba)
+                            a = std::min<uint8_t>(a, static_cast<uint8_t>(c >> 24));
+                        if (lowest.size() > 4096)
+                            lowest.clear();
+                        it = lowest.emplace(t.texture.get(), a).first;
+                    }
+                    low = it->second;
+                }
+                for (const Vertex &v : triangles)
+                    low = std::min<uint8_t>(low, static_cast<uint8_t>(v.rgba >> 24));
+                if (low < m.alphaRef || m.alphaFunc == Material::AlphaFunc::Never)
+                {
+                    using F = Material::AlphaFunc;
+                    Mesh failing = mesh;
+                    Material &f = failing.material;
+                    switch (m.alphaFunc)
+                    {
+                    case F::Never: f.alphaFunc = F::Always; break;
+                    case F::Less: f.alphaFunc = F::GreaterEqual; break;
+                    case F::LessEqual: f.alphaFunc = F::Greater; break;
+                    case F::Equal: f.alphaFunc = F::NotEqual; break;
+                    case F::GreaterEqual: f.alphaFunc = F::Less; break;
+                    case F::Greater: f.alphaFunc = F::LessEqual; break;
+                    case F::NotEqual: f.alphaFunc = F::Equal; break;
+                    default: break;
+                    }
+                    f.depthWrite = false;
+                    f.colourMask = failMask;
+                    failing.vertices = triangles;
+                    g_triangles += triangles.size() / 3;
+                    mesh.vertices = std::move(triangles);
+                    g_meshes.push_back(std::move(mesh));
+                    g_meshes.push_back(std::move(failing)); // after the passing texels: the faint tips over them
+                    g_triangles += g_meshes.back().vertices.size() / 3;
+                    return;
+                }
+            }
             g_triangles += triangles.size() / 3;
             mesh.vertices = std::move(triangles);
             g_meshes.push_back(std::move(mesh));
