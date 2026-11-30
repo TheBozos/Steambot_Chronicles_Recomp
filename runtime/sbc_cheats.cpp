@@ -98,13 +98,13 @@ namespace sbc::cheats
     } // namespace
 
     // Every map on the disc (M_<area>_<map>; area 10 has no map file). The names: what each one shows at its entrance 0
-    // (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the game's own. Left out: M_03_02
-    // (its entrance runs a screen grab, sceGsExecStoreImage at 0x27fa80, which the port does not answer yet) and M_19_02
+    // (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the game's own. Left out: M_19_02
     // (it stays black).
     const Destination kDestinations[] = {
         {1, 1, "Seagull Beach"},
         {2, 1, "Country road with a windmill"},
         {3, 1, "Town street (bus stop)"},
+        {3, 2, "Indoor arena"},
         {3, 3, "Canal street"},
         {3, 4, "Room with a window"},
         {4, 1, "Canyon road"},

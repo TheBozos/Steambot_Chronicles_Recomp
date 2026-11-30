@@ -38,6 +38,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Title screen and main menu | ✅ |
 | Movies (native libmpeg, its callbacks on the caller's thread) | ✅ |
 | Text (the game's font system), drawn natively | ✅ |
+| The menus' copy of the screen (sceGsExecStoreImage), answered from the presented picture | ✅ |
 | The 3D: the IMD models (rigid, prelit, skinned) drawn natively from the model data, lighting | 🔧 |
 | First map and its gameplay (the beach after the shipwreck) | 🔧 |
 | Gameplay | ⏳ |
@@ -66,6 +67,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-11-30-warp-neuhafen-arena.png" width="400" alt="Vanilla's Trotmobile in Neuhafen's arena, the HP, fuel and boost gauges and both arms on the HUD">
   <img src="docs/screenshots/2026-11-30-warp-rooftop.png" width="400" alt="Vanilla on foot on a rooftop terrace beside a parked Trotmobile">
   <br><sub>The Cheats tab's map warp (F2): Neuhafen's arena and a rooftop, reached from the beach through the game's own map change.</sub>
+
+  <img src="docs/screenshots/2026-11-30-indoor-arena.png" width="400" alt="The indoor arena under its steel roof: the ring girl holds up a BATTLE 1 sign, rocks and a ramp on the sand">
+  <img src="docs/screenshots/2026-11-30-arena-pause-grab.png" width="400" alt="The arena's PAUSE menu, Return to Title Screen and Resume, over a still, darkened copy of the arena">
+  <br><sub>2026-11-30: the indoor arena (M_03_02), which used to stop the port. The game copies the screen for its menus with sceGsExecStoreImage; the port now answers that with the picture it presents, and the pause menu is drawn over that copy.</sub>
 </div>
 
 ## Building
