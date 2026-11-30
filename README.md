@@ -41,6 +41,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | The 3D: the IMD models (rigid, prelit, skinned) drawn natively from the model data, lighting | 🔧 |
 | First map and its gameplay (the beach after the shipwreck) | 🔧 |
 | Gameplay | ⏳ |
+| Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks | ✅ |
 | Save states, memory-card saves | ⏳ |
 | Linux build | ⏳ |
 

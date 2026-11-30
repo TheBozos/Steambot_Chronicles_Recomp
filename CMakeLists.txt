@@ -150,7 +150,7 @@ endif()
 
 # The game in a window (SDL3, OpenGL 3.3): the same port, the PC's pads and sound.
 if(SBC_WINDOW)
-  add_executable(steambot runtime/sbc_main.cpp ${sbc_runtime_sources})
+  add_executable(steambot runtime/sbc_main.cpp runtime/app/sbc_cheats_ui.cpp ${sbc_runtime_sources})
   target_link_libraries(steambot PRIVATE sbc_game bozo_host bozo_app)
   target_include_directories(steambot PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${sbc_audio_gen})
   add_dependencies(steambot sbc_native_audio)
