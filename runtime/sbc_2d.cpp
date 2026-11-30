@@ -419,6 +419,41 @@ namespace sbc::draw2d
         return textureOf(image);
     }
 
+    namespace
+    {
+        // The menus' copy of the screen (0x27fa80, from 0x27f640 and 0x2807e0 as a menu opens; M_03_02's entrance too):
+        // the 640 x 448 frame buffer read back in 64 x 224 tiles (0x27fc70: sceGsSetDefStoreImage, sceGsExecStoreImage)
+        // and halved (0x27fb60: 2 x 2 averages, alpha 0x80) into ten buffers of 32 x 224 pixels at *(0x5f5c90 + 4 n), the
+        // columns of a 320 x 224 picture the menu is drawn over. Natively: the picture the window presents next
+        // (Renderer::readPicture: the 3D, the 2D, before the settings window), averaged down to 320 x 224 and laid out the
+        // same way. Nothing presents (headless): the buffers stay as they are.
+        void screenGrab(uint8_t *rdram, R5900Context *ctx, Runtime *)
+        {
+            ctx->pc = ctx->r[31].uw[0];
+            g_ram = rdram;
+            const bozo::render::Screen s = rendererScreen();
+            std::vector<uint32_t> rgba;
+            if (!Renderer::instance().readPicture(0.0f, 0.0f, s.width, s.height, 320, 224, rgba) || rgba.size() != 320u * 224u)
+            {
+                if (static int told = 0; told++ < 4)
+                    std::printf("[sbc:2d] screen grab (0x27fa80): no picture (nothing presents); the menu's background buffers "
+                                "are left as they are\n");
+                return;
+            }
+            for (uint32_t n = 0; n < 10; ++n)
+            {
+                const uint32_t buffer = rd32(0x5f5c90u + 4u * n) & 0x1FFFFFFu;
+                if (buffer < 0x100000u || buffer + 32u * 224u * 4u > 0x2000000u)
+                    continue;
+                for (uint32_t y = 0; y < 224; ++y)
+                    std::memcpy(g_ram + buffer + y * 32u * 4u, &rgba[y * 320u + n * 32u], 32u * 4u);
+            }
+            if (static int told = 0; told++ < 4 || trace())
+                std::printf("[sbc:2d] screen grab (0x27fa80): the presented picture, 320 x 224, into the ten buffers at "
+                            "0x5f5c90\n");
+        }
+    } // namespace
+
     void install(bozo::port::Registry &r)
     {
         Renderer &renderer = Renderer::instance();
@@ -427,6 +462,7 @@ namespace sbc::draw2d
         renderer.setClearColour(0);
         r.registerFunction(0x222780, spriteSetPkt); // g2dSpriteSetPkt
         r.registerFunction(0x223170, glyph);        // the font system's glyph sprite
+        r.registerFunction(0x27fa80, screenGrab);   // the menus' half-size copy of the screen
     }
 
     void publish()
