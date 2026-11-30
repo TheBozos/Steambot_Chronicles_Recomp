@@ -58,6 +58,14 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-11-29-beach-cutscene.png" width="400" alt="The beach after the shipwreck: Vanilla and Connie in the opening cutscene, subtitle: Sea...gull... Beach?">
   <img src="docs/screenshots/2026-11-29-beach-gameplay.png" width="400" alt="Gameplay on the beach: Vanilla on the sand, the wrecked steamship, the sea and the rocks in the lavender haze">
   <br><sub>The first map in 3D: the game's own IMD models (rigid, prelit and skinned) drawn natively from its model data, no VU program run.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-11-30-beach-faces.png" width="400" alt="Vanilla and Connie on the beach, their faces and arms toon-shaded through the game's skin ramp, the Trotmobile in brown-grey on the left">
+  <img src="docs/screenshots/2026-11-30-beach-wreck.png" width="400" alt="Vanilla on the beach facing the wrecked steamship: the wreck's boards, a pipe and posts in the water drawn in their own colours">
+  <br><sub>2026-11-30: the beach as the PS2 shows it: the skin toon-shaded as the game's VU programs do it, untextured colours as the GS draws them (the Trotmobile), back faces culled (the wreck's boards and pipe), the hair's alpha test from the game's own TEST register.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-11-30-warp-neuhafen-arena.png" width="400" alt="Vanilla's Trotmobile in Neuhafen's arena, the HP, fuel and boost gauges and both arms on the HUD">
+  <img src="docs/screenshots/2026-11-30-warp-rooftop.png" width="400" alt="Vanilla on foot on a rooftop terrace beside a parked Trotmobile">
+  <br><sub>The Cheats tab's map warp (F2): Neuhafen's arena and a rooftop, reached from the beach through the game's own map change.</sub>
 </div>
 
 ## Building

@@ -97,28 +97,37 @@ namespace sbc::cheats
         }
     } // namespace
 
-    // Each area's first map (M_<area>_01; area 10 has no map file on the disc). The names: what each one shows at its
-    // entrance 0 (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the
-    // game's own. The other maps of areas 3, 9, 14, 16 and 19 (M_xx_02..04) are left out: not tried.
+    // Every map on the disc (M_<area>_<map>; area 10 has no map file). The names: what each one shows at its entrance 0
+    // (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the game's own. Left out: M_03_02
+    // (its entrance runs a screen grab, sceGsExecStoreImage at 0x27fa80, which the port does not answer yet) and M_19_02
+    // (it stays black).
     const Destination kDestinations[] = {
         {1, 1, "Seagull Beach"},
         {2, 1, "Country road with a windmill"},
         {3, 1, "Town street (bus stop)"},
+        {3, 3, "Canal street"},
+        {3, 4, "Room with a window"},
         {4, 1, "Canyon road"},
         {5, 1, "Open plain"},
         {6, 1, "Walled yard"},
         {7, 1, "Night road by a train"},
         {8, 1, "Industrial yard"},
         {9, 1, "City street at night"},
+        {9, 2, "Rooftop"},
+        {9, 3, "Room"},
         {11, 1, "Tunnel"},
         {12, 1, "Pit stop"},
         {13, 1, "Brick square"},
         {14, 1, "Neuhafen"},
+        {14, 2, "Neuhafen: arena"},
+        {14, 3, "Neuhafen: kitchen"},
         {15, 1, "Tree-lined road"},
         {16, 1, "Paved plaza"},
+        {16, 2, "Street"},
         {17, 1, "Forest"},
         {18, 1, "Mine entrance"},
         {19, 1, "Farmland"},
+        {19, 3, "Seafront with a lighthouse"},
         {20, 1, "Hills by a lake"},
         {21, 1, "Area 21"},
         {22, 1, "River bank"},
