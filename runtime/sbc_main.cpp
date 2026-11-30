@@ -7,6 +7,7 @@
 #include "bozo/ee/dispatcher.h"
 #include "bozo/host/free_host.h"
 #include "bozo/port.h"
+#include "sbc_cheats.h"
 #include "sbc_functions.h"
 #include "sbc_port.h"
 #include <algorithm>
@@ -173,6 +174,7 @@ int main(int argc, char **argv)
                 last = v;
             }
         }
+        sbc::cheats::apply(d.runtime().memory.ram(), f); // the frame boundary: the game thread
         pacer.frameEnd();
         if (f % 60 == 0)
             std::printf("[sbc] frame=%llu pc=%x cycles=%llu\n", (unsigned long long)f, ctx->pc, (unsigned long long)d.now());
@@ -184,6 +186,7 @@ int main(int argc, char **argv)
         return 2;
     }
 #ifdef SBC_WITH_WINDOW
+    sbc::cheats::registerMenu();
     bozo::app::DevicePad devices;
     bozo::app::AudioDevice audio;
     if (window && options.padScript.empty())

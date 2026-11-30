@@ -353,6 +353,26 @@ STROW, each draw's TEXimage, VU 56, first colours, GIF tags, the baked entries, 
 
 Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
 
+## Cheats
+
+`runtime/sbc_cheats.cpp` (the window's F2 Cheats tab, `runtime/app/sbc_cheats_ui.cpp`; without a window
+`SBC_CHEAT_HEALTH`, `_FUEL`, `_BOOST`, `_MONEY`, `_FULL`, `_KILLS` = 1), applied at each frame's end. The fields, from the
+code that uses them:
+
+- The Trotmobiles: four machine slots of 0xa360 bytes from 0x58f6a0, their pointers at 0x58f690, the player's at 0x58f660
+  (0x1e95c0 / 0x1e9570 index them; 0x1eec50 deals damage: *(0x58f690 + 4 n) + 0x54 -= damage, floored at 0). (maximum,
+  current) floats: HP +0x50 / +0x54, fuel +0x5c / +0x60, boost +0x64 / +0x68 (338, 640, 50 for the first Trotmobile; the
+  PS2 raw codes 2058F6F0 / F700 / F708 agree). One-hit kills keep every other slot's HP at 1: the next hit takes it to 0
+  and the game's own defeat follows.
+- The money: the int at 0x587408; the stomach at 0x587404 (3 sated).
+- The characters: 0x1d7920 (id) returns *(0x58f640 + 4 id) for an id under 7, 0 being Vanilla; the others are 0xa90-byte
+  entries at *(0x58eba8) (count at 0x58ebb0). A character's position is +0x10 (x, y, z, 1), kept again at +0x270, +0x2b0,
+  +0x2d0 (the place it was created at, SetChrPlayer 0x1576a0 -> 0x1d7540 -> 0x1e43b0), +0x440, +0x800, +0x840, +0x860, and
+  +0x330 / +0x350 (the step before): a bookmark writes them all (writing +0x10 alone is undone the next frame). Bookmarks
+  move Vanilla on foot within the area; a warp between maps (the map groups at 0x5374c4, MachiSys) is not done.
+  `SBC_CHEAT_SAVE_AT` / `SBC_CHEAT_LOAD_AT=<frame>` save and restore bookmark 1 in a run without a window (tested on the
+  beach: saved at 8000, restored at 8300).
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
