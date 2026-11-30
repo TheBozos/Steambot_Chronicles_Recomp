@@ -378,7 +378,13 @@ code that uses them:
   at its header's +8) hands its places to 0x12ce70 (*(0x57c1a8)): 0x40-byte records, the id at +0xe (the entrance;
   0x12f380 looks it up), the position at +0x10, the rotation at +0x20. Entrance 0 is in every map and started play in
   each of the 23 (warps from the beach); entrance 10 is the story's: the beach's opening, Nefroburg's "Let's go to my
-  house". `SBC_WARP=<frame>:<area>:<map>:<entrance>[,...]`, `SBC_TRACE_ENTRANCES=1`.
+  house". The other maps: M_03_03 / 03_04 / 09_02 / 09_03 / 14_02 / 14_03 / 16_02 / 19_03 load into play at entrance 0
+  (a canal street, rooms, a rooftop, Neuhafen's arena and a kitchen, a street, a seafront; 19_03's ground is drawn
+  flat grey). M_19_02 stays black. M_03_02 stops the port: its entrance grabs the screen (0x27fa80: the 640 x 448
+  frame in 64 x 224 tiles through sceGsSetDefStoreImage / sceGsExecStoreImage at 0x27fc70, halved by 0x27fb60 into
+  the ten buffers listed at 0x5f5c90, the picture a menu is drawn over; 0x27f640 / 0x2807e0 call it), and BozoEngine
+  has no colour readback to answer it with (the renderer reads depth back only, for TMB's lens flares). Both are left
+  out of the list. `SBC_WARP=<frame>:<area>:<map>:<entrance>[,...]`, `SBC_TRACE_ENTRANCES=1`.
   Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
   ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken
   again).
