@@ -78,12 +78,18 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 You need your own disc image. On Windows, from an MSYS2 UCRT64 shell with GCC, CMake and Ninja:
 
 ```bash
-git clone --recurse-submodules https://github.com/TheBozos/Steambot_Chronicles_Recomp.git
+git clone https://github.com/TheBozos/Steambot_Chronicles_Recomp.git
 cd Steambot_Chronicles_Recomp
 scripts/extract_iso.sh "/path/to/your/disc.iso"   # the disc's files into game/ (checks the executable's SHA-1)
-scripts/build_runtime.sh                           # builds sbc-headless and steambot
+scripts/build_runtime.sh                           # fetches the pinned BozoEngine, builds sbc-headless and steambot
 scripts/run.sh --frames 600                        # the headless runner
 ```
+
+The port builds on a [BozoEngine](https://github.com/TheBozos/BozoEngine) release, pinned by version and SHA-256 in
+`cmake/bozo_engine.json`: configuring downloads it once, checks the hash and unpacks it into `BozoEngine/` (not
+committed; `cmake -P cmake/bozo_engine_fetch.cmake` does it alone). Moving to a newer engine means a newer release in
+that file. To build on a local BozoEngine checkout instead (engine work not released yet), pass
+`-DBOZO_ENGINE_DIR=<checkout>` or set `BOZO_ENGINE_DIR` for the scripts.
 
 See [docs/RECOMP_NOTES.md](docs/RECOMP_NOTES.md) for how the port is made and what each stage found.
 

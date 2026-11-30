@@ -3,6 +3,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="/c/msys64/ucrt64/bin:$HOME/.local/share/mise/shims:$PATH"
 
+# BozoEngine's tree: BOZO_ENGINE_DIR (a BozoEngine checkout, for engine work not released yet), else the release
+# cmake/bozo_engine.json pins, in BozoEngine/ (fetched by cmake/bozo_engine_fetch.cmake; nothing is downloaded while its
+# stamp matches the pin).
+if [ -n "${BOZO_ENGINE_DIR:-}" ]; then
+    ENGINE="$BOZO_ENGINE_DIR"
+else
+    cmake -P "$ROOT/cmake/bozo_engine_fetch.cmake" || { echo "BozoEngine: the pinned release could not be fetched" >&2; exit 1; }
+    ENGINE="$ROOT/BozoEngine"
+fi
+
 GAME_DIR="$ROOT/game"
 ELF="$GAME_DIR/SLUS_213.44"
 GAME_BUILD="${GAME_BUILD:-$ROOT/build/bozo}"

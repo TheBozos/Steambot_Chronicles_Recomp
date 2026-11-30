@@ -8,8 +8,8 @@ source "$(dirname "$0")/common.sh"
 mkdir -p "$ROOT/build/bozo"
 refs=()
 for ref in "$@"; do refs+=(--ref "$ref"); done
-python -I "$ROOT/BozoEngine/tools/symbolmap/bozo_symbolmap.py" engine-names "$ROOT/BozoEngine" "$ROOT/build/bozo/want.txt"
-python -I "$ROOT/BozoEngine/tools/symbolmap/bozo_symbolmap.py" match "$ELF" "${refs[@]}" \
+python -I "$ENGINE/tools/symbolmap/bozo_symbolmap.py" engine-names "$ENGINE" "$ROOT/build/bozo/want.txt"
+python -I "$ENGINE/tools/symbolmap/bozo_symbolmap.py" match "$ELF" "${refs[@]}" \
     --reviewed "$ROOT/recomp/sbc_symbols_reviewed.txt" --want "$ROOT/build/bozo/want.txt" \
     --out "$ROOT/recomp/sbc_symbols.txt" --report "$ROOT/build/bozo/sbc_symbols_report.txt"
 head -2 "$ROOT/build/bozo/sbc_symbols_report.txt"
