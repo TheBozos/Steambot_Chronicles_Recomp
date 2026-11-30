@@ -12,7 +12,9 @@ JOBS="${JOBS:-$(nproc)}"
 EXE=""
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) EXE=".exe" ;; esac
 
-# GCC needs a temporary folder; a shell started without TMP/TEMP sends it to C:\Windows (refused).
+# GCC needs a temporary folder; a shell started without TMP/TEMP sends it to C:\Windows (refused). The team keeps
+# everything on D:, so a TMP/TEMP on C: (the default user Temp) is replaced too.
+case "${TMP:-}|${TEMP:-}" in [Cc]:*|*"|"[Cc]:*|/c/*|*"|"/c/*) unset TMP TEMP ;; esac
 if [ -z "${TMP:-}" ] || [ -z "${TEMP:-}" ]; then
     mkdir -p "$ROOT/build/tmp"
     export TMP="$ROOT/build/tmp" TEMP="$ROOT/build/tmp"
