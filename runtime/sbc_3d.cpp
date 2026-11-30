@@ -95,6 +95,127 @@ namespace sbc::draw3d
                     out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
         }
 
+        // VU1 data memory as the game's packets leave it, for what the drivers send through the DMA chain rather than
+        // the scratchpad staging: the material's VU 56-59 (0x238d70: UNPACK V4-32 of +0x20..+0x40 to 57-59, then
+        // +0x10 x the global colour to 56; the material animations at 0x234000.. send their 0x380.. copy to 56-59). The
+        // packets appended at *(gp-0x7d10) since the last look are read as the VIF would; an UNPACK V4-32 without FLG
+        // writes the shadow. The chain restarts when its buffer is sent (the pointer goes back): read from there on.
+        struct VuShadow
+        {
+            float q[1024][4];
+            bool set[1024];
+        };
+        VuShadow g_vu{};
+        const uint8_t *g_spr = nullptr;
+        uint32_t g_chainSeen = 0;
+        uint64_t g_chainResets = 0, g_chainUnpacks = 0;
+        // len bytes at a (the scratchpad at 0x70000000, or with a DMA tag's SPR bit), or null when they run out of it.
+        const uint8_t *bytesAt(uint32_t a, uint32_t len = 16, bool tagAddress = false)
+        {
+            if ((a & 0xF0000000u) == 0x70000000u || (tagAddress && (a & 0x80000000u)))
+                return g_spr && (a & 0x3FFFu) + len <= 0x4000u ? g_spr + (a & 0x3FFFu) : nullptr;
+            return (a & 0x1FFFFFFu) + static_cast<uint64_t>(len) <= 0x2000000u ? g_ram + (a & 0x1FFFFFFu) : nullptr;
+        }
+        void vifStream(const std::vector<uint8_t> &s)
+        {
+            uint32_t cl = 1, wl = 1;
+            size_t i = 0;
+            const auto word = [&](size_t at) {
+                uint32_t v;
+                std::memcpy(&v, s.data() + at, 4);
+                return v;
+            };
+            while (i + 4 <= s.size())
+            {
+                const uint32_t code = word(i);
+                i += 4;
+                const uint32_t cmd = (code >> 24) & 0x7Fu, num = (code >> 16) & 0xFFu, imm = code & 0xFFFFu;
+                if ((cmd & 0x60u) == 0x60u)
+                {
+                    const uint32_t vn = (cmd >> 2) & 3u, vl = cmd & 3u, n = num ? num : 256u;
+                    const uint32_t bits = (32u >> vl) * (vn + 1u) * n;
+                    const size_t bytes = ((bits + 31u) / 32u) * 4u;
+                    if (vn == 3 && vl == 0 && !(imm & 0x8000u) && i + bytes <= s.size())
+                        for (uint32_t k = 0; k < n; ++k)
+                        {
+                            const uint32_t at = ((imm & 0x3FFu) + (wl ? (k / wl) * cl + k % wl : k)) & 0x3FFu;
+                            std::memcpy(g_vu.q[at], s.data() + i + 16u * k, 16);
+                            g_vu.set[at] = true;
+                            ++g_chainUnpacks;
+                        }
+                    i += bytes;
+                    continue;
+                }
+                switch (cmd)
+                {
+                case 0x01: cl = imm & 0xFFu, wl = (imm >> 8) & 0xFFu; break;
+                case 0x20: i += 4; break;
+                case 0x30:
+                case 0x31: i += 16; break;
+                case 0x4A: i += (num ? num : 256u) * 8u; break;
+                case 0x50:
+                case 0x51: i = ((i + 15) & ~size_t(15)) + (imm ? imm : 65536u) * 16u; break;
+                default: break;
+                }
+            }
+        }
+        void followChain()
+        {
+            if (!g_gp || !g_ram)
+                return;
+            const uint32_t now = rd32(g_gp - 0x7d10u);
+            uint32_t p = g_chainSeen;
+            g_chainSeen = now;
+            if (!p || now < p || now - p > 0x100000u)
+            {
+                ++g_chainResets;
+                return;
+            }
+            std::vector<uint8_t> s;
+            while (p + 16 <= now && s.size() < (4u << 20))
+            {
+                const uint8_t *tag = bytesAt(p);
+                if (!tag)
+                    break;
+                uint64_t t;
+                std::memcpy(&t, tag, 8);
+                const uint32_t qwc = static_cast<uint32_t>(t & 0xFFFFu), id = static_cast<uint32_t>(t >> 28) & 7u;
+                const uint32_t addr = static_cast<uint32_t>(t >> 32);
+                // The tag's upper half goes to the VIF (TTE): its two codes, aligned as a qword with NOPs before them.
+                s.insert(s.end(), 8, 0);
+                s.insert(s.end(), tag + 8, tag + 16);
+                const bool inline_ = id == 1 || id == 2 || id == 5 || id == 6 || id == 7;
+                const uint8_t *data = qwc ? (inline_ ? bytesAt(p + 16, 16u * qwc) : bytesAt(addr, 16u * qwc, true)) : nullptr;
+                if (data && qwc)
+                    s.insert(s.end(), data, data + 16u * qwc);
+                p += 16u + (inline_ ? 16u * qwc : 0u);
+            }
+            vifStream(s);
+        }
+        // SBC_TRACE_CHAIN=<frame>: the materials and draws from that frame on (400 lines).
+        bool traceChain()
+        {
+            static const char *e = std::getenv("SBC_TRACE_CHAIN");
+            static int lines = 0;
+            return e && render::frames() >= std::strtoull(e, nullptr, 0) && lines++ < 4000;
+        }
+        bool traceLit()
+        {
+            static const bool on = std::getenv("SBC_TRACE_LIT") != nullptr;
+            return on;
+        }
+        bool traceStw()
+        {
+            static const bool on = std::getenv("SBC_TRACE_STW") != nullptr;
+            return on;
+        }
+        // The VU1 qword n as the chain left it, or null when no packet set it.
+        const float *vuQword(uint32_t n)
+        {
+            followChain();
+            return g_vu.set[n & 0x3FFu] ? g_vu.q[n & 0x3FFu] : nullptr;
+        }
+
         // The VU programs' lighting (the IMD microcode's kernels; 0x1f70 for type 88, mode 0 L_25c8 for type 72): the
         // staged directions (VU 64-66, a light a column) dotted with the vertex's normal as it is stored (object or bind
         // space; the staged lights are the frame's, in world space, the same for every mesh: the PS2 lights that way, so
@@ -135,10 +256,18 @@ namespace sbc::draw3d
                     l.colour[j][c] = colour[j][c];
             for (int c = 0; c < 3; ++c)
                 l.ambient[c] = colour[3][c];
-            // The material's diffuse and emission (VU 56, 57) as the kernels apply them: off by default. Read at the
-            // port's sites they are not always the mesh's own (Vanilla's hair strands came out in a different colour each,
-            // his hand red), so the lit colour is the lights alone, 0x80 = 1.0. SBC_3D_LIT_MATERIAL=1 applies them.
+            // The material's diffuse and emission (VU 56, 57) as the kernels apply them, as the chain sent them
+            // (vuQword). SBC_3D_NO_LIT_MATERIAL=1 leaves them at 1.0 and 0; SBC_3D_LIT_MATERIAL=1 takes them from the
+            // last material primitive or the staging instead (a diagnostic: not the mesh's own).
+            static const bool noMaterial = std::getenv("SBC_3D_NO_LIT_MATERIAL") != nullptr; // a diagnostic
             static const bool useMaterial = std::getenv("SBC_3D_LIT_MATERIAL") != nullptr; // a diagnostic
+            const float *sentDiffuse = vuQword(56), *sentEmission = vuQword(57);
+            if (!noMaterial && !useMaterial && sentDiffuse && sentEmission)
+                for (int c = 0; c < 3; ++c)
+                {
+                    l.diffuse[c] = sentDiffuse[c] >= 0 && sentDiffuse[c] < 1024 ? sentDiffuse[c] : 128.0f;
+                    l.emission[c] = sentEmission[c] >= 0 && sentEmission[c] < 1024 ? sentEmission[c] : 0.0f;
+                }
             if (useMaterial)
             {
                 // From the material primitive itself (the staging slot is reused before the skinned driver's site).
@@ -162,11 +291,30 @@ namespace sbc::draw3d
             l.on = true;
             return l;
         }
+        // The rigid programs (MPG 0x3cd3f0: types 72, 73 and the morph's) never load the lights themselves: their
+        // kernels use vf5-vf7 as the object's setup program (address 0, run with its matrix) left them, the staged
+        // lights (VU 64-67) turned into the object's space by its normalized rows (0x01f0-0x02b8, also kept at VU 68-70).
+        // The skinned program (0x3c9400) loads VU 64-66 as they are (L_0e98). SBC_3D_RIGID_LIGHTS_RAW=1: raw for both.
+        bool rigidLightsTurned()
+        {
+            static const bool raw = std::getenv("SBC_3D_RIGID_LIGHTS_RAW") != nullptr; // a diagnostic
+            return !raw;
+        }
         // Toon shading for a type-72 primitive with flags 0x800.
-        void makeToon(Lights &l, const uint8_t *spr)
+        // VU108 is the geometry driver's (0x230a48): the qword at *(gp-0x7c60) + 0x7c0 (+0x10 with flags 0x1000, +0x20
+        // with 0x2000000; 0x22fc30 copies the IMD state's +0x40 / +0x50 to the second and third) x the global colour.
+        void makeToon(Lights &l, const uint8_t *spr, uint32_t flags)
         {
             float vu124[4], global[4] = {1, 1, 1, 1};
             std::memcpy(vu124, spr + 0x240u + 124u * 16u, 16);
+            static const bool staged = std::getenv("SBC_3D_TOON_STAGED") != nullptr; // a diagnostic: the staging's VU124
+            if (const uint32_t table = g_gp ? rd32(g_gp - 0x7c60u) : 0; table && !staged)
+                if (const uint8_t *q = bytesAt(table + 0x7c0u + ((flags & 0x1000u) ? 0x10u : 0u) + ((flags & 0x2000000u) ? 0x20u : 0u)))
+                    std::memcpy(vu124, q, 16);
+            if (traceChain())
+                std::printf("[sbc:chain] toon flags %08x colour %g %g %g %g light0 %g %g %g ambient %g %g %g\n", flags, vu124[0],
+                            vu124[1], vu124[2], vu124[3], l.colour[0][0], l.colour[0][1], l.colour[0][2], l.ambient[0],
+                            l.ambient[1], l.ambient[2]);
             const uint32_t state = g_gp ? rd32(g_gp - 0x7d5cu) : 0;
             if (state)
             {
@@ -184,7 +332,7 @@ namespace sbc::draw3d
                 l.toonColour |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
             }
         }
-        uint32_t lit(const Lights &l, const float n[3])
+        uint32_t lit(const Lights &l, const float n[3], float stw = 1.0f)
         {
             float rgb[3] = {l.ambient[0], l.ambient[1], l.ambient[2]};
             for (int j = 0; j < 3; ++j)
@@ -193,11 +341,15 @@ namespace sbc::draw3d
                 if (d > 0)
                     for (int c = 0; c < 3; ++c)
                         rgb[c] += d * l.colour[j][c];
+                if (static int traced = 0; traceLit() && traced < 3000 && traceChain() && ++traced)
+                    std::printf("[sbc:lit] %08x n %.2f %.2f %.2f L%d %.2f %.2f %.2f C %.2f %.2f %.2f d %.2f\n", g_currentPrim,
+                                n[0], n[1], n[2], j, l.direction[0][j], l.direction[1][j], l.direction[2][j],
+                                l.colour[j][0], l.colour[j][1], l.colour[j][2], d);
             }
             uint32_t out = 0x80000000u;
             for (int c = 0; c < 3; ++c)
             {
-                const float v = rgb[c] * l.diffuse[c] + l.emission[c];
+                const float v = rgb[c] * l.diffuse[c] * stw + l.emission[c];
                 out |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
             }
             return out;
@@ -218,6 +370,14 @@ namespace sbc::draw3d
                 return m;
             float diffuse[4], global[4];
             std::memcpy(diffuse, spr + 0x240u + 56u * 16u, 16);
+            // As the chain sent it (0x238d70 already multiplied it by the global colour).
+            static const bool staged = std::getenv("SBC_3D_MATERIAL_STAGED") != nullptr; // a diagnostic
+            if (const float *sent = vuQword(56); sent && !staged)
+            {
+                for (int c = 0; c < 4; ++c)
+                    m.rgba[c] = sent[c] >= 0 && sent[c] < 512 ? sent[c] / 128.0f : 1.0f;
+                return m;
+            }
             const uint32_t state = rd32(gp - 0x7d5cu);
             if ((state & 0xF0000000u) == 0x70000000u) // the IMD state may live in the scratchpad
                 std::memcpy(global, spr + ((state + 0x30u) & 0x3FF0u), 16);
@@ -285,6 +445,22 @@ namespace sbc::draw3d
             std::memcpy(&tex0, g_ram + ((g_textureImage + 0x20u) & 0x1FFFFFFu), 8);
             const uint32_t tw = static_cast<uint32_t>(tex0 >> 26) & 15u, th = static_cast<uint32_t>(tex0 >> 30) & 15u;
             t.alpha = ((tex0 >> 34) & 1u) != 0;
+            if (static const bool tfx = std::getenv("SBC_TRACE_TFX") != nullptr; tfx)
+            {
+                static std::map<uint32_t, bool> seen;
+                if (!seen[g_textureImage])
+                {
+                    seen[g_textureImage] = true;
+                    uint64_t sum = 0;
+                    for (uint32_t c : t.texture->rgba)
+                        sum += (c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF);
+                    std::printf("[sbc:tfx] prim %08x type %u TEXimage %08x TEX0 %016llx TFX %u TCC %u %ux%u mean %llu\n",
+                                g_currentPrim, rd32(g_currentPrim), g_textureImage, static_cast<unsigned long long>(tex0),
+                                static_cast<unsigned>((tex0 >> 35) & 3u), static_cast<unsigned>((tex0 >> 34) & 1u),
+                                t.texture->width, t.texture->height,
+                                static_cast<unsigned long long>(sum / (3 * std::max<size_t>(1, t.texture->rgba.size()))));
+                }
+            }
             t.uScale = static_cast<float>(1u << tw) / static_cast<float>(t.texture->width);
             t.vScale = static_cast<float>(1u << th) / static_cast<float>(t.texture->height);
             return t;
@@ -342,6 +518,11 @@ namespace sbc::draw3d
                 position(v, scale, o, normal);
                 o.u = rd16(v + stAt) / 4096.0f * t.uScale;
                 o.v = rd16(v + stAt + 2) / 4096.0f * t.vScale;
+                // The s, t vector's w (ITOF12): the kernels scale the lit colour by it (L_1f70: VU56 x w; the toon's too).
+                static const bool noStw = std::getenv("SBC_3D_NO_STW") != nullptr; // a diagnostic
+                const float stw = noStw ? 1.0f : rd16(v + stAt + 6) / 4096.0f;
+                if (static int traced = 0; traceStw() && lights.on && traced++ < 4000)
+                    std::printf("[sbc:stw] %08x %g\n", g_currentPrim, stw);
                 static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
                 static const bool noVertexColour = std::getenv("SBC_3D_NO_VERTEX_COLOUR") != nullptr; // a diagnostic
                 if (stride == 4 && !noPrelit) // type 73's prelit colour: 0x80 is 1.0, up to 0xFF (2.0) and past it
@@ -372,16 +553,19 @@ namespace sbc::draw3d
                                     normal[2] * lights.direction[2][0];
                     o.u = (0.5f + 0.5f * d) * t.uScale;
                     o.v = 0.5f * t.vScale;
-                    o.rgba = lights.toonColour;
+                    o.rgba = 0x80000000u;
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const float value = static_cast<float>((lights.toonColour >> (8 * c)) & 0xFFu) * stw;
+                        o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
+                    }
                 }
                 else if (lights.on)
-                    o.rgba = lit(lights, normal);
+                    o.rgba = lit(lights, normal, stw);
                 else
                     o.rgba = 0x80808080u;
-                // The material gives the alpha (its colour times the lights gave rainbow hair: VU 56 at this point is not
-                // always the mesh's own; SBC_3D_LIT_MATERIAL=1 applies it, a diagnostic).
-                static const bool litMaterial = std::getenv("SBC_3D_LIT_MATERIAL") != nullptr;
-                o.rgba = withMaterial(o.rgba, material, litMaterial && lights.on && stride != 4);
+                // The material gives the alpha (VU 56.w); its colour is in lit() already.
+                o.rgba = withMaterial(o.rgba, material, false);
             }
             for (uint32_t i = 2; i < count; ++i)
             {
@@ -421,6 +605,9 @@ namespace sbc::draw3d
                 // The vertex's own colour (0x80 = 1.0) times the material's.
                 float diffuse[4];
                 std::memcpy(diffuse, spr + 0x240u + 56u * 16u, 16);
+                static const bool staged = std::getenv("SBC_3D_MATERIAL_STAGED") != nullptr; // a diagnostic
+                if (const float *sent = vuQword(56); sent && !staged)
+                    std::memcpy(diffuse, sent, 16);
                 if (std::getenv("SBC_3D_UNTEXTURED_NO_MATERIAL")) // a diagnostic
                     for (float &d : diffuse)
                         d = 128.0f;
@@ -765,6 +952,7 @@ namespace sbc::draw3d
             g_bucket = rd32(g_gp - 0x7e80u);
             ++g_primitives;
             const uint8_t *spr = bozo::port::scratchpad(rt);
+            g_spr = spr;
             Matrix object, screen, toScreen;
             matrixAt(spr, 0x240u, object);
             matrixAt(spr, 0x240u + 48u * 16u, screen);
@@ -800,11 +988,16 @@ namespace sbc::draw3d
             // Flags +8 & 0x400: the vertices carry a baked colour (type 72's second vector); without it a normal, lit by
             // the staged lights (the poles, the rocks' loose stones, the wreckage, Vanilla's hair).
             const bool baked = (rd32(prim + 8) & 0x400u) != 0 && rd32(prim) == 72u;
-            Lights lights = !baked || (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+            Lights lights = !baked || (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object, rigidLightsTurned()) : Lights{};
             static const bool noToon = std::getenv("SBC_3D_NO_TOON") != nullptr; // a diagnostic
             if (!baked && !noToon && rd32(prim) == 72u && (rd32(prim + 8) & 0x800u) && lights.on)
-                makeToon(lights, spr);
+                makeToon(lights, spr, rd32(prim + 8));
             const Lights &untexturedLights = lights;
+            if (traceChain())
+                std::printf("[sbc:chain] rigid %08x type %u flags %08x diffuse %g %g %g emission %g %g %g chain %08x resets %llu\n",
+                            prim, rd32(prim), rd32(prim + 8), lights.diffuse[0], lights.diffuse[1], lights.diffuse[2],
+                            lights.emission[0], lights.emission[1], lights.emission[2], rd32(g_gp - 0x7d10u),
+                            static_cast<unsigned long long>(g_chainResets));
             const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
             std::vector<Vertex> lists[4];
             batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
@@ -879,10 +1072,20 @@ namespace sbc::draw3d
     } // namespace
 
     // The type-32 material driver's 0x238d70 (0x238d80, s0 the primitive): its diffuse and emission for the lights.
-    bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
     {
         g_ram = rdram;
         g_material = ctx->r[16].uw[0];
+        g_gp = ctx->r[28].uw[0];
+        g_spr = bozo::port::scratchpad(rt);
+        followChain(); // what came before this material
+        if (traceChain())
+        {
+            const float *d = reinterpret_cast<const float *>(rdram + ((g_material + 0x10u) & 0x1FFFFF0u));
+            std::printf("[sbc:chain] material %08x flags %08x +10 %g %g %g %g chain %08x resets %llu unpacks %llu\n", g_material,
+                        rd32(g_material + 8), d[0], d[1], d[2], d[3], rd32(g_gp - 0x7d10u),
+                        static_cast<unsigned long long>(g_chainResets), static_cast<unsigned long long>(g_chainUnpacks));
+        }
         return false;
     }
 
@@ -926,7 +1129,7 @@ namespace sbc::draw3d
             std::printf("[sbc:3d] morph %08x: %u targets, weights %g %g %g %g\n", prim, targets, weights[0], weights[1],
                         weights[2], weights[3]);
         const MaterialTexture t = materialTexture();
-        const Lights lights = (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object) : Lights{};
+        const Lights lights = (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object, rigidLightsTurned()) : Lights{};
         const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
         std::vector<Vertex> lists[4];
         batches(prim + 0x70, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
@@ -1203,6 +1406,7 @@ namespace sbc::draw3d
         ++g_primitives;
         ++g_skinned;
         const uint8_t *spr = bozo::port::scratchpad(rt);
+        g_spr = spr;
         Matrix bones[8], screen, identity = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
         bool used[8];
         uint32_t boneCount = 0;
@@ -1231,6 +1435,18 @@ namespace sbc::draw3d
                         g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
         const Lights lights = lightsOf(spr, object);
+        if (traceChain())
+            std::printf("[sbc:chain] skinned %08x diffuse %g %g %g emission %g %g %g chain %08x resets %llu\n", prim,
+                        lights.diffuse[0], lights.diffuse[1], lights.diffuse[2], lights.emission[0], lights.emission[1],
+                        lights.emission[2], rd32(g_gp - 0x7d10u), static_cast<unsigned long long>(g_chainResets));
+        if (traceChain())
+            for (uint32_t n : {64u, 65u, 66u, 67u, 72u, 75u})
+            {
+                const float *sent = vuQword(n), *staged = reinterpret_cast<const float *>(spr + 0x240u + n * 16u);
+                std::printf("[sbc:chain]   VU%u staged %.3f %.3f %.3f %.3f sent %s %.3f %.3f %.3f %.3f\n", n, staged[0], staged[1],
+                            staged[2], staged[3], sent ? "yes" : "no", sent ? sent[0] : 0.0f, sent ? sent[1] : 0.0f,
+                            sent ? sent[2] : 0.0f, sent ? sent[3] : 0.0f);
+            }
         if (const char *e = std::getenv("SBC_TRACE_LIGHTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
         {
             const float *v = reinterpret_cast<const float *>(spr + 0x240u + 64u * 16u);
@@ -1424,7 +1640,8 @@ namespace sbc::draw3d
         for (const Mesh &m : g_meshes)
             renderer.draw(m.material, m.matrix, m.vertices.data(), static_cast<uint32_t>(m.vertices.size()), m.texture);
         if (trace() && !g_meshes.empty())
-            std::printf("[sbc:3d] %zu meshes (%llu skinned), %llu triangles\n", g_meshes.size(),
+            std::printf("[sbc:3d] kick %llu: %zu meshes (%llu skinned), %llu triangles\n",
+                        static_cast<unsigned long long>(render::frames()), g_meshes.size(),
                         static_cast<unsigned long long>(g_skinned), static_cast<unsigned long long>(g_triangles));
         g_meshes.clear();
         g_worldTriangles.clear();
