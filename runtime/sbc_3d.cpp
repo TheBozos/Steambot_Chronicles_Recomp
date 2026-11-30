@@ -483,7 +483,7 @@ namespace sbc::draw3d
                 std::memcpy(global, spr + ((state + 0x30u) & 0x3FF0u), 16);
             else
                 std::memcpy(global, g_ram + ((state + 0x30u) & 0x1FFFFFFu), 16);
-            if (static int traced = 0; std::getenv("SBC_TRACE_MATERIAL") && traced++ < 12)
+            if (static int traced = 0; SBC_ENV("SBC_TRACE_MATERIAL") && traced++ < 12)
                 std::printf("[sbc:3d] material diffuse %g %g %g %g global %g %g %g %g (%08x %08x)\n", diffuse[0], diffuse[1],
                             diffuse[2], diffuse[3], global[0], global[1], global[2], global[3], rd32(state + 0x30u), rd32(state + 0x3cu));
             for (int c = 0; c < 4; ++c)
@@ -655,7 +655,7 @@ namespace sbc::draw3d
                         const int32_t value = rd16(v + 24 + 2 * c);
                         o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
                     }
-                    if (static int traced = 0; std::getenv("SBC_TRACE_PRELIT") && traced++ < 40)
+                    if (static int traced = 0; SBC_ENV("SBC_TRACE_PRELIT") && traced++ < 40)
                         std::printf("[sbc:prelit] %d %d %d %d\n", rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30));
                 }
                 else if (stride == 3 && !lights.on && !noVertexColour)
@@ -732,7 +732,7 @@ namespace sbc::draw3d
                 static const bool staged = std::getenv("SBC_3D_MATERIAL_STAGED") != nullptr; // a diagnostic
                 if (const float *sent = vuQword(56); sent && !staged)
                     std::memcpy(diffuse, sent, 16);
-                if (std::getenv("SBC_3D_UNTEXTURED_NO_MATERIAL")) // a diagnostic
+                if (SBC_ENV("SBC_3D_UNTEXTURED_NO_MATERIAL")) // a diagnostic
                     for (float &d : diffuse)
                         d = 128.0f;
                 for (Vertex &v : triangles)
@@ -834,7 +834,7 @@ namespace sbc::draw3d
             if (triangles.empty())
                 return;
             // SBC_TRACE_BIG=<kick>: the meshes with a triangle over 20,000 pixels on screen (what covers the view).
-            if (const char *e = std::getenv("SBC_TRACE_BIG"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (const char *e = SBC_ENV("SBC_TRACE_BIG"); e && render::frames() == std::strtoull(e, nullptr, 0))
             {
                 float biggest = 0;
                 for (size_t i = 0; i + 2 < triangles.size(); i += 3)
@@ -861,7 +861,7 @@ namespace sbc::draw3d
                 const uint32_t h = (g_textureImage * 2654435761u) | 0x80000000u;
                 for (Vertex &v : triangles)
                     v.rgba = (h & 0x7F7F7F) | 0x80000000u;
-                if (static uint32_t printed = 0; std::getenv("SBC_TRACE_BIG") && printed++ < 400)
+                if (static uint32_t printed = 0; SBC_ENV("SBC_TRACE_BIG") && printed++ < 400)
                     std::printf("[sbc:colour] TEXimage %08x -> %06x\n", g_textureImage, (h & 0x7F7F7F) * 2);
             }
             Mesh mesh;
@@ -1196,7 +1196,7 @@ namespace sbc::draw3d
             matrixAt(spr, 0x240u, object);
             matrixAt(spr, 0x240u + 48u * 16u, screen);
             multiply(object, screen, toScreen);
-            if (const char *e = std::getenv("SBC_TRACE_DARK"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (const char *e = SBC_ENV("SBC_TRACE_DARK"); e && render::frames() == std::strtoull(e, nullptr, 0))
                 if (const MaterialTexture d = materialTexture(); d.texture)
                 {
                     uint64_t sum = 0, alpha = 0;
@@ -1219,7 +1219,7 @@ namespace sbc::draw3d
                                     static_cast<int>((tex0 >> 51) & 0xF));
                     }
                 }
-            if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
                 std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f\n", prim, rd32(prim + 8),
                             g_textureImage, object[3][0], object[3][1], object[3][2]);
             const MaterialTexture t = materialTexture();
@@ -1308,7 +1308,7 @@ namespace sbc::draw3d
                 for (const Vertex &v : lists[kind])
                     for (int j = 0; j < 3; ++j)
                         g_worldTriangles.push_back(v.x * object[0][j] + v.y * object[1][j] + v.z * object[2][j] + object[3][j]);
-            if (const char *e = std::getenv("SBC_TRACE_MODES"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (const char *e = SBC_ENV("SBC_TRACE_MODES"); e && render::frames() == std::strtoull(e, nullptr, 0))
             {
                 const float *vu = reinterpret_cast<const float *>(spr + 0x240u);
                 std::printf("[sbc:mode] L0 %.3f %.3f %.3f rowx %.2f %.2f %.2f\n", vu[64 * 4], vu[65 * 4], vu[66 * 4], object[0][0],
@@ -1322,7 +1322,7 @@ namespace sbc::draw3d
                             *reinterpret_cast<const uint32_t *>(spr + 0x240u + 110u * 16u),
                             *reinterpret_cast<const uint32_t *>(spr + 0x240u + 110u * 16u + 4));
             }
-            if (const char *e = std::getenv("SBC_TRACE_BLACK"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (const char *e = SBC_ENV("SBC_TRACE_BLACK"); e && render::frames() == std::strtoull(e, nullptr, 0))
             {
                 size_t dark = 0, all = 0;
                 for (const auto &list : lists)
@@ -1817,7 +1817,7 @@ namespace sbc::draw3d
         multiply(boneCount > 1 ? place : object, screen, toScreen);
         if (static const bool noObject = std::getenv("SBC_3D_SKIN_NO_OBJECT") != nullptr; noObject && boneCount > 1)
             std::memcpy(toScreen, screen, sizeof screen); // a diagnostic
-        if (const char *e = std::getenv("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+        if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
             std::printf("[sbc:obj] skinned %08x bones %u texture %08x object t %.3f %.3f %.3f\n", prim, boneCount,
                         g_textureImage, object[3][0], object[3][1], object[3][2]);
         const MaterialTexture t = materialTexture();
@@ -1849,7 +1849,7 @@ namespace sbc::draw3d
                             staged[2], staged[3], sent ? "yes" : "no", sent ? sent[0] : 0.0f, sent ? sent[1] : 0.0f,
                             sent ? sent[2] : 0.0f, sent ? sent[3] : 0.0f);
             }
-        if (const char *e = std::getenv("SBC_TRACE_LIGHTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+        if (const char *e = SBC_ENV("SBC_TRACE_LIGHTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
         {
             const float *v = reinterpret_cast<const float *>(spr + 0x240u + 64u * 16u);
             std::printf("[sbc:lights] %08x bones %u material %08x diffuse %g %g %g emission %g %g %g TEXimage %08x L0 %.2f %.2f "
@@ -1890,7 +1890,7 @@ namespace sbc::draw3d
         });
         (void)identity;
         const std::vector<Vertex> &triangles = !lists[3].empty() ? lists[3] : lists[1];
-        if (static int traced = 0; std::getenv("SBC_TRACE_SKIN") && render::frames() >= std::strtoull(std::getenv("SBC_TRACE_SKIN"), nullptr, 0) && traced < 6 && !triangles.empty())
+        if (static int traced = 0; SBC_ENV("SBC_TRACE_SKIN") && render::frames() >= std::strtoull(SBC_ENV("SBC_TRACE_SKIN"), nullptr, 0) && traced < 6 && !triangles.empty())
         {
             ++traced;
             std::printf("[sbc:skin] prim %08x bones", prim);

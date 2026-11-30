@@ -380,7 +380,18 @@ code that uses them:
   each of the 23 (warps from the beach); entrance 10 is the story's: the beach's opening, Nefroburg's "Let's go to my
   house". The other maps: M_03_03 / 03_04 / 09_02 / 09_03 / 14_02 / 14_03 / 16_02 / 19_03 load into play at entrance 0
   (a canal street, rooms, a rooftop, Neuhafen's arena and a kitchen, a street, a seafront; 19_03's ground is drawn
-  flat grey). M_19_02 stays black (left out of the list). M_03_02, an indoor arena, grabs the screen as its battle
+  flat grey). M_19_02 stays black: warped to from the story's opening it does not fit in the EE's memory, the game's
+  own allocations over the same files (left out of the list). Its DAT is 10.8 MB; StageLoad keeps nearly all of it in
+  RAM: the overlay's leftover (ShadowRamOvLay, 0x67e680-0x8cf700) fills and 7.4 MB spill into the main heap (M_19_03:
+  1.3 MB), so every later level sits 6.3 MB higher. MapInitSystem then carves its pools (MemblkInit 0x25f4a0 from
+  MemutilAllocAlign 0x268450) past the heap's end, 0x1fe90f0 (set at boot from the 32 MB constant and the program's
+  end 0x8cf700: the same on the PS2), about 0.7 MB short: seven pools come out empty, among them the task pool at
+  0x58be30, so the map script's task (0x1169e0 / 0x116a70 -> 0x1b3c10 -> MemblkAlloc 0x25f590) is never made; that
+  script places the player and fades in (0x14e3f0), hence black. The game says so itself (its silent debug print
+  0x267a30, `SBC_TRACE_PRINTF=1`): "MemblkInit: Memory Alloc Error !". The memory below the map's level at the story's
+  opening (levels 0-5, 0x8cf800-0xe97520) holds the session's data; reached through the story M_19_02 presumably
+  finds less there (not checked against PCSX2). Entrances 1, 2, 6, 9 and a warp from M_19_01 end the same way.
+  M_03_02, an indoor arena, grabs the screen as its battle
   intro ends (about 200 frames after the warp, START pressed or not): 0x27fa80 reads the 640 x 448 frame in 64 x 224
   tiles through sceGsSetDefStoreImage / sceGsExecStoreImage at 0x27fc70 and halves each tile with 0x27fb60 (2 x 2
   averages, alpha 0x80) into the ten buffers listed at 0x5f5c90: buffer n is column n (32 pixels) of a 320 x 224

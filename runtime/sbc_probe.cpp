@@ -55,15 +55,8 @@ namespace sbc::probe
         if (pc == 0x222780u)
             if (static const bool dump = std::getenv("SBC_DUMP_SPRITES") != nullptr; dump)
                 dumpSprite(ram, ctx);
-        static const bool on = [] {
-            if (const char *e = std::getenv("SBC_PROBE"))
-                g_from = std::strtoull(e, nullptr, 0);
-            return std::getenv("SBC_PROBE") != nullptr;
-        }();
-        if (!on)
-            return false;
         // SBC_TRACE_PRINTF=1: the game's own debug print 0x267a30 (silent in this release): its format and arguments.
-        if (pc == 0x267a30u && std::getenv("SBC_TRACE_PRINTF"))
+        if (pc == 0x267a30u && SBC_ENV("SBC_TRACE_PRINTF"))
         {
             const uint32_t f = ctx->r[4].uw[0] & 0x1FFFFFFu;
             char text[200] = {};
@@ -73,7 +66,7 @@ namespace sbc::probe
                         text, ctx->r[5].uw[0], ctx->r[6].uw[0], ctx->r[7].uw[0], ctx->r[31].uw[0]);
         }
         // SBC_TRACE_LOADS=1: the file-info loader 0x2a1840(offset, buffer, bytes, to IOP), each request.
-        if (pc == 0x2a1840u && std::getenv("SBC_TRACE_LOADS"))
+        if (pc == 0x2a1840u && SBC_ENV("SBC_TRACE_LOADS"))
         {
             uint32_t base;
             std::memcpy(&base, ram + 0x6160c4u, 4);
@@ -82,9 +75,16 @@ namespace sbc::probe
                         ctx->r[5].uw[0], ctx->r[6].uw[0], base, ctx->r[31].uw[0]);
         }
         // SBC_TRACE_TEXREAD=1: TexReadMem(id, data, ...) 0x261cd0, each call's arguments (which textures load).
-        if (pc == 0x261cd0u && std::getenv("SBC_TRACE_TEXREAD"))
+        if (pc == 0x261cd0u && SBC_ENV("SBC_TRACE_TEXREAD"))
             std::printf("[sbc:tex] TexReadMem(%04x, %08x, %08x, %08x) kick %llu\n", ctx->r[4].uw[0], ctx->r[5].uw[0],
                         ctx->r[6].uw[0], ctx->r[7].uw[0], static_cast<unsigned long long>(render::frames()));
+        static const bool on = [] {
+            if (const char *e = std::getenv("SBC_PROBE"))
+                g_from = std::strtoull(e, nullptr, 0);
+            return std::getenv("SBC_PROBE") != nullptr;
+        }();
+        if (!on)
+            return false;
         // ImdCallPrimDrv(prim, mode): the primitive types and modes the frames use, a sample of each, the drivers.
         if (pc == 0x22e9a0u && render::frames() >= g_from && ctx->r[4].uw[0] && ctx->r[4].uw[0] != 0xFFFFFFFFu)
         {

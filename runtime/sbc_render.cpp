@@ -270,7 +270,7 @@ namespace sbc::render
         const uint32_t chain = ctx->r[16].uw[0] & 0x0FFFFFF0u;
         // SBC_DUMP_RAM=<kick>: guest RAM (32 MB) and $gp to build/ram_<kick>.bin at that kick, for reading the game's
         // data offline (tools/).
-        if (const char *e = std::getenv("SBC_DUMP_RAM"); e && g_frames == std::strtoull(e, nullptr, 0))
+        if (const char *e = SBC_ENV("SBC_DUMP_RAM"); e && g_frames == std::strtoull(e, nullptr, 0))
         {
             char name[64];
             std::snprintf(name, sizeof name, "build/ram_%llu.bin", static_cast<unsigned long long>(g_frames));
@@ -287,7 +287,7 @@ namespace sbc::render
             bool complete = false;
             const std::vector<uint8_t> s = stream(chain, complete);
             const VifTally v = tally(s);
-            if (const char *g = std::getenv("SBC_TRACE_GIF"); g && g_frames == std::strtoull(g, nullptr, 0))
+            if (const char *g = SBC_ENV("SBC_TRACE_GIF"); g && g_frames == std::strtoull(g, nullptr, 0))
                 traceGif(s);
             std::printf("[sbc:kick] frame %llu chain %08x: %zu bytes%s; DIRECT %u (%llu qw), UNPACK %u (%llu words), MSCAL %u, "
                         "MSCNT %u, MPG %u (%llu pairs), FLUSH %u/%u/%u, STROW %u, MSKPATH3 %u%s\n",
