@@ -92,6 +92,12 @@ namespace sbc
             case 0x00263f0cu: // native site: sd: DISPLAY1
             case 0x00263f10u: // native site: sd: EXTWRITE
                 return render::registerSite(rdram, ctx, rt, pc);
+            case 0x00238a90u: // native site: addiu sp,sp,-0x110, the type-72 prelight's lit bake (a trace)
+                return draw3d::bakeSite(rdram, ctx, rt, pc);
+            case 0x00238c80u: // native site: ld ra,0xa0(sp), the lit bake's end (a trace)
+                return draw3d::bakeEndSite(rdram, ctx, rt, pc);
+            case 0x0025ec40u: // native site: addiu sp,sp,-0x10, DmaBeginPacket's first instruction (a bucket switch)
+                return draw3d::bucketSite(rdram, ctx, rt, pc);
             case 0x00238d80u: // native site: lw v0,-0x7c60(gp) in the IMD type-32 material driver (s0 the primitive)
                 return draw3d::colourMaterialSite(rdram, ctx, rt, pc);
             case 0x002390fcu: // native site: lw v0,-0x7c60(gp) in the IMD type-33 material driver: its TEXimage (s1)

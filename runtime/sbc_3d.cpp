@@ -27,6 +27,7 @@
 #include <cstring>
 #include <algorithm>
 #include <map>
+#include <string>
 #include <memory>
 #include <vector>
 
@@ -100,14 +101,44 @@ namespace sbc::draw3d
         // +0x10 x the global colour to 56; the material animations at 0x234000.. send their 0x380.. copy to 56-59). The
         // packets appended at *(gp-0x7d10) since the last look are read as the VIF would; an UNPACK V4-32 without FLG
         // writes the shadow. The chain restarts when its buffer is sent (the pointer goes back): read from there on.
+        // The packets go into 128 buckets (DmaBeginPacket 0x25ec40 switches *(gp-0x7e80); every bucket writes at the same
+        // pointer, so the buffer interleaves them) and the frame's chain sends bucket 0, then CALLs 1-127 in order
+        // (DmaFlushPacket 0x25efb0): the VU sees the uploads in that order, not as they were written. Each bucket keeps its
+        // own shadow (bucketSite parses the chain at every switch); a draw takes a qword from its own bucket, else the
+        // buckets before it, else what the last frame left. SBC_3D_CHAIN_LINEAR=1: one shadow, the writing order.
         struct VuShadow
         {
             float q[1024][4];
-            bool set[1024];
+            uint32_t stamp[1024]; // the frame (g_vuFrame) that wrote it, 0 never
         };
-        VuShadow g_vu{};
+        std::vector<VuShadow> g_vuBuckets(128);
+        VuShadow g_vuCarry{}; // the previous frames' last values (stamp 1: set)
+        uint32_t g_vuFrame = 1, g_parseBucket = 0;
+        uint64_t g_vuFrameOf = ~0ull;
+        bool chainLinear()
+        {
+            static const bool linear = std::getenv("SBC_3D_CHAIN_LINEAR") != nullptr;
+            return linear;
+        }
+        // A new frame: the last one's buckets folded in their DMA order into the carry.
+        void newVuFrame()
+        {
+            const uint64_t frame = render::frames();
+            if (frame == g_vuFrameOf)
+                return;
+            g_vuFrameOf = frame;
+            for (const VuShadow &b : g_vuBuckets)
+                for (uint32_t n = 0; n < 1024; ++n)
+                    if (b.stamp[n] == g_vuFrame)
+                    {
+                        std::memcpy(g_vuCarry.q[n], b.q[n], 16);
+                        g_vuCarry.stamp[n] = 1;
+                    }
+            ++g_vuFrame;
+        }
         const uint8_t *g_spr = nullptr;
-        uint32_t g_chainSeen = 0;
+        uint32_t g_chainSeen[128] = {}; // a bucket's write pointer when last read (each bucket has its own buffer)
+        uint64_t g_chainSeenFrame[128] = {}; // the frame (render::frames() + 1) of that read
         uint64_t g_chainResets = 0, g_chainUnpacks = 0;
         // len bytes at a (the scratchpad at 0x70000000, or with a DMA tag's SPR bit), or null when they run out of it.
         const uint8_t *bytesAt(uint32_t a, uint32_t len = 16, bool tagAddress = false)
@@ -140,12 +171,13 @@ namespace sbc::draw3d
                         for (uint32_t k = 0; k < n; ++k)
                         {
                             const uint32_t at = ((imm & 0x3FFu) + (wl ? (k / wl) * cl + k % wl : k)) & 0x3FFu;
-                            std::memcpy(g_vu.q[at], s.data() + i + 16u * k, 16);
-                            g_vu.set[at] = true;
+                            VuShadow &vu = g_vuBuckets[g_parseBucket];
+                            std::memcpy(vu.q[at], s.data() + i + 16u * k, 16);
+                            vu.stamp[at] = g_vuFrame;
                             ++g_chainUnpacks;
                             if (at >= 56u && at <= 59u && traceChain())
-                                std::printf("[sbc:chain]       UNPACK %08x VU%u %g %g %g %g\n", code, at, g_vu.q[at][0],
-                                            g_vu.q[at][1], g_vu.q[at][2], g_vu.q[at][3]);
+                                std::printf("[sbc:chain]       UNPACK %08x bucket %u VU%u %g %g %g %g\n", code, g_parseBucket,
+                                            at, vu.q[at][0], vu.q[at][1], vu.q[at][2], vu.q[at][3]);
                         }
                     i += bytes;
                     continue;
@@ -153,9 +185,18 @@ namespace sbc::draw3d
                 switch (cmd)
                 {
                 case 0x01: cl = imm & 0xFFu, wl = (imm >> 8) & 0xFFu; break;
+                case 0x05:
+                    if (traceChain())
+                        std::printf("[sbc:chain]       STMOD %u bucket %u\n", imm & 3u, g_parseBucket);
+                    break;
                 case 0x20: i += 4; break;
                 case 0x30:
-                case 0x31: i += 16; break;
+                case 0x31:
+                    if (traceChain() && i + 16 <= s.size())
+                        std::printf("[sbc:chain]       %s %08x %08x %08x %08x bucket %u\n", cmd == 0x30u ? "STROW" : "STCOL", word(i),
+                                    word(i + 4), word(i + 8), word(i + 12), g_parseBucket);
+                    i += 16;
+                    break;
                 case 0x4A: i += (num ? num : 256u) * 8u; break;
                 case 0x50:
                 case 0x51: i = ((i + 15) & ~size_t(15)) + (imm ? imm : 65536u) * 16u; break;
@@ -167,13 +208,28 @@ namespace sbc::draw3d
         {
             if (!g_gp || !g_ram)
                 return;
+            newVuFrame();
+            const uint32_t bucket = rd32(g_gp - 0x7e80u);
+            g_parseBucket = chainLinear() || bucket >= 128u ? 0u : bucket;
+            // DmaBeginPacket points *(gp-0x7d10) at the bucket's own buffer (its +0x1c) and *(gp-0x7d20) at that
+            // buffer's start (+0x18): each bucket is read from where it was left, or from its start in a new frame.
             const uint32_t now = rd32(g_gp - 0x7d10u);
-            uint32_t p = g_chainSeen;
-            g_chainSeen = now;
-            if (!p || now < p || now - p > 0x100000u)
+            uint32_t &seen = g_chainSeen[g_parseBucket];
+            uint32_t p = seen;
+            seen = now;
+            if (uint64_t &frame = g_chainSeenFrame[g_parseBucket]; frame != render::frames() + 1)
+            {
+                frame = render::frames() + 1;
+                if (!chainLinear())
+                    p = 0; // a new frame: the bucket's buffer from its start
+            }
+            const auto usable = [&](uint32_t from) { return from && now >= from && now - from <= 0x100000u; };
+            if (!usable(p) || (!chainLinear() && p < rd32(g_gp - 0x7d20u)))
             {
                 ++g_chainResets;
-                return;
+                p = chainLinear() ? 0u : rd32(g_gp - 0x7d20u);
+                if (!usable(p))
+                    return;
             }
             std::vector<uint8_t> s;
             while (p + 16 <= now && s.size() < (4u << 20))
@@ -196,7 +252,7 @@ namespace sbc::draw3d
             }
             vifStream(s);
         }
-        // SBC_TRACE_CHAIN=<frame>: the materials and draws from that frame on (400 lines).
+        // SBC_TRACE_CHAIN=<kick>: the materials, uploads and draws of that one kick.
         bool traceChain()
         {
             static const char *e = std::getenv("SBC_TRACE_CHAIN");
@@ -225,7 +281,12 @@ namespace sbc::draw3d
         const float *vuQword(uint32_t n)
         {
             followChain();
-            return g_vu.set[n & 0x3FFu] ? g_vu.q[n & 0x3FFu] : nullptr;
+            n &= 0x3FFu;
+            const uint32_t bucket = rd32(g_gp - 0x7e80u);
+            for (int b = chainLinear() || bucket >= 128u ? 0 : static_cast<int>(bucket); b >= 0; --b)
+                if (g_vuBuckets[b].stamp[n] == g_vuFrame)
+                    return g_vuBuckets[b].q[n];
+            return g_vuCarry.stamp[n] ? g_vuCarry.q[n] : nullptr;
         }
 
         // The VU programs' lighting (the IMD microcode's kernels; 0x1f70 for type 88, mode 0 L_25c8 for type 72): the
@@ -518,6 +579,9 @@ namespace sbc::draw3d
             while (at < end)
             {
                 const uint32_t code = rd32(at), cmd = (code >> 24) & 0x7Fu, imm = code & 0xFFFFu, num = (code >> 16) & 0xFFu;
+                if (static const bool codes = std::getenv("SBC_TRACE_VIF_CODES") != nullptr; codes && traceChain())
+                    std::printf("[sbc:chain]       VIF %08x at %08x: %08x %08x %08x %08x\n", code, at, rd32(at + 4), rd32(at + 8),
+                                rd32(at + 12), rd32(at + 16));
                 at += 4;
                 if (cmd >= 0x60u)
                 {
@@ -855,6 +919,12 @@ namespace sbc::draw3d
                             static_cast<unsigned>(alphaRegister & 0xFFu), static_cast<int>((zbuf >> 32) & 1u),
                             fog ? 1 : 0, m.textured ? 1 : 0, g_textureImage, triangles.empty() ? 0u : triangles[0].rgba,
                             triangles.size() / 3);
+            if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && render::frames() == std::strtoull(e, nullptr, 0))
+                std::printf("[sbc:blend]   %08x TEX0_1 %016llx TEX1_1 %016llx CLAMP_1 %016llx PRMODE %llx\n", g_currentPrim,
+                            static_cast<unsigned long long>(gsRegister(spr, 0x06)),
+                            static_cast<unsigned long long>(gsRegister(spr, 0x14)),
+                            static_cast<unsigned long long>(gsRegister(spr, 0x08)),
+                            static_cast<unsigned long long>(gsRegister(spr, 0x1b)));
             m.tex0 = t.texture ? t.texture->key : 0;
             m.textureAlpha = t.alpha;
             g_triangles += triangles.size() / 3;
@@ -980,6 +1050,37 @@ namespace sbc::draw3d
                     keep(shifted, t, std::move(copy), false, nullptr, false);
                 }
             }
+            // The IMD programs cull back faces (rigid L_2250, skinned L_1bf8): a triangle whose normal, times its strip
+            // winding and VU 109.y (1.0 from every driver; -1 for the outline pass), points away from the camera (VU 117)
+            // gets the GS's ADC bit and is not drawn. Here the triangles keep one winding (strip()), so the back faces
+            // are the ones whose screen area is not positive. A two-sided board's dark underside, coplanar with its top,
+            // would otherwise cover it. SBC_3D_NO_CULL=1 draws both sides (a diagnostic, the earlier choice).
+            static const bool noCull = std::getenv("SBC_3D_NO_CULL") != nullptr;
+            for (uint32_t k = 0; k < 4 && !noCull; ++k)
+            {
+                std::vector<Vertex> &list = lists[k];
+                size_t kept = 0;
+                for (size_t i = 0; i + 2 < list.size(); i += 3)
+                {
+                    float sx[3], sy[3];
+                    bool behind = false;
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const Vertex &v = list[i + c];
+                        const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                        behind = behind || w <= 0;
+                        sx[c] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w;
+                        sy[c] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w;
+                    }
+                    const float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
+                    if (!behind && area <= 0)
+                        continue;
+                    for (int c = 0; c < 3; ++c)
+                        list[kept + c] = list[i + c];
+                    kept += 3;
+                }
+                list.resize(kept);
+            }
             for (uint32_t k = 0; k < 4; ++k)
                 if (!lists[k].empty())
                     keep(matrix, t, std::move(lists[k]), (k & 1u) != 0, spr, (k & 2u) != 0, lit);
@@ -1046,6 +1147,14 @@ namespace sbc::draw3d
                 if (std::strstr(skip, hex))
                     return;
             }
+            // SBC_3D_SKIP_PRIMS=<primitive>,..: those rigid primitives are not drawn (a diagnostic).
+            if (static const char *skip = std::getenv("SBC_3D_SKIP_PRIMS"); skip)
+            {
+                char hex[16];
+                std::snprintf(hex, sizeof hex, "%x", prim);
+                if (std::strstr(skip, hex))
+                    return;
+            }
             // Not lit (lightMask: the world's geometry carries its own colour).
             // Flags +8 & 0x400: the vertices carry a baked colour (type 72's second vector); without it a normal, lit by
             // the staged lights (the poles, the rocks' loose stones, the wreckage, Vanilla's hair).
@@ -1058,8 +1167,11 @@ namespace sbc::draw3d
                 unlitMode(lights, prim);
             const Lights &untexturedLights = lights;
             if (traceChain())
-                std::printf("[sbc:chain] rigid %08x type %u modes %08x diffuse %g %g %g emission %g %g %g chain %08x resets %llu\n",
-                            prim, rd32(prim), modeBits(prim), lights.diffuse[0], lights.diffuse[1], lights.diffuse[2],
+                std::printf("[sbc:chain] entries toon %x baked %x / %x (state +0x64 %x)\n", rd32(g_gp - 0x7ee8u),
+                            rd32(g_gp - 0x7ef0u), rd32(g_gp - 0x7eecu), modeBits(prim) & ~rd32(prim + 8));
+            if (traceChain())
+                std::printf("[sbc:chain] rigid %08x bucket %u type %u modes %08x diffuse %g %g %g emission %g %g %g chain %08x resets %llu\n",
+                            prim, g_bucket, rd32(prim), modeBits(prim), lights.diffuse[0], lights.diffuse[1], lights.diffuse[2],
                             lights.emission[0], lights.emission[1], lights.emission[2], rd32(g_gp - 0x7d10u),
                             static_cast<unsigned long long>(g_chainResets));
             if (traceChain())
@@ -1176,11 +1288,108 @@ namespace sbc::draw3d
         if (traceChain())
         {
             const float *d = reinterpret_cast<const float *>(rdram + ((g_material + 0x10u) & 0x1FFFFF0u));
-            std::printf("[sbc:chain] material %08x flags %08x +10 %g %g %g %g chain %08x resets %llu unpacks %llu\n", g_material,
-                        rd32(g_material + 8), d[0], d[1], d[2], d[3], rd32(g_gp - 0x7d10u),
+            std::printf("[sbc:chain] material %08x bucket %u flags %08x +10 %g %g %g %g chain %08x resets %llu unpacks %llu\n", g_material,
+                        rd32(g_gp - 0x7e80u), rd32(g_material + 8), d[0], d[1], d[2], d[3], rd32(g_gp - 0x7d10u),
                         static_cast<unsigned long long>(g_chainResets), static_cast<unsigned long long>(g_chainUnpacks));
         }
         return false;
+    }
+
+    // The type-72 prelight pass's lit bake (0x238a90; 0x238770 picks it for a primitive without flags 8, then sets 0x400):
+    // a vertex's colour = clamp(colour matrix (IMD table +0x480) x clamp(light matrix (+0x440, the object's) x normal)) x
+    // (+0x720 x the s, t vector's w) + +0x730. SBC_TRACE_BAKE=1 prints what it bakes with (a diagnostic).
+    uint32_t g_bakeData = 0;
+    int16_t g_bakeIn[12] = {};
+    float g_bakeTable[0x80][4] = {}; // the IMD table's 0x400..0x7ff at the bake's entry
+    bool bakeSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
+    {
+        // SBC_TRACE_BAKE=1: the first 200 bakes; =<address>: the bakes of the vertices within 0x2000 bytes after it.
+        static const char *e = std::getenv("SBC_TRACE_BAKE");
+        static const uint32_t from = e && std::strcmp(e, "1") != 0 ? static_cast<uint32_t>(std::strtoul(e, nullptr, 16)) : 0u;
+        static int traced = 0;
+        g_bakeData = 0;
+        if (!e || traced >= 200 || (from && ctx->r[5].uw[0] - from >= 0x2000u))
+            return false;
+        ++traced;
+        g_ram = rdram;
+        const uint32_t gp = ctx->r[28].uw[0], table = rd32(gp - 0x7c60u);
+        const auto q = [&](uint32_t a) {
+            float v[4];
+            if ((a & 0xF0000000u) == 0x70000000u)
+                std::memcpy(v, bozo::port::scratchpad(rt) + (a & 0x3FF0u), 16);
+            else
+                std::memcpy(v, rdram + (a & 0x1FFFFF0u), 16);
+            char s[96];
+            std::snprintf(s, sizeof s, "(%.3g %.3g %.3g %.3g)", v[0], v[1], v[2], v[3]);
+            return std::string(s);
+        };
+        std::printf("[sbc:bake] kick %llu count %u data %08x table %08x\n", static_cast<unsigned long long>(render::frames()),
+                    ctx->r[4].uw[0], ctx->r[5].uw[0], table);
+        std::printf("[sbc:bake]   world lights +400 %s %s %s %s\n", q(table + 0x400).c_str(), q(table + 0x410).c_str(),
+                    q(table + 0x420).c_str(), q(table + 0x430).c_str());
+        std::printf("[sbc:bake]   object lights +440 %s %s %s %s\n", q(table + 0x440).c_str(), q(table + 0x450).c_str(),
+                    q(table + 0x460).c_str(), q(table + 0x470).c_str());
+        std::printf("[sbc:bake]   colours +480 %s %s %s %s\n", q(table + 0x480).c_str(), q(table + 0x490).c_str(),
+                    q(table + 0x4a0).c_str(), q(table + 0x4b0).c_str());
+        std::printf("[sbc:bake]   material +720 %s +730 %s object rows %s %s %s\n", q(table + 0x720).c_str(),
+                    q(table + 0x730).c_str(), q(table).c_str(), q(table + 0x10).c_str(), q(table + 0x20).c_str());
+        g_bakeData = ctx->r[5].uw[0];
+        const uint32_t v = g_bakeData;
+        for (int k = 0; k < 12; ++k)
+            g_bakeIn[k] = rd16(v + 2 * k);
+        for (uint32_t k = 0; k < 0x40; ++k)
+        {
+            const uint32_t a = table + 0x400u + 16u * k;
+            if ((a & 0xF0000000u) == 0x70000000u)
+                std::memcpy(g_bakeTable[k], bozo::port::scratchpad(rt) + (a & 0x3FF0u), 16);
+            else
+                std::memcpy(g_bakeTable[k], rdram + (a & 0x1FFFFF0u), 16);
+        }
+        std::printf("[sbc:bake]   first vertex q0 %d %d %d %d q1 %d %d %d %d q2 %d %d %d %d\n", rd16(v), rd16(v + 2), rd16(v + 4),
+                    rd16(v + 6), rd16(v + 8), rd16(v + 10), rd16(v + 12), rd16(v + 14), rd16(v + 16), rd16(v + 18),
+                    rd16(v + 20), rd16(v + 22));
+        return false;
+    }
+    // The lit bake's end (0x238c80): what it wrote into the first vertex (SBC_TRACE_BAKE).
+    bool bakeEndSite(uint8_t *rdram, R5900Context *, Runtime *, uint32_t)
+    {
+        static int traced = 0;
+        if (traced >= 200 || !g_bakeData)
+            return false;
+        ++traced;
+        g_ram = rdram;
+        const uint32_t v = g_bakeData;
+        // The same bake natively: d = clamp01(L x n + row 3), c = clamp01(C x d), colour = clamp(c x m x w + e, 0, 255).
+        const float n[4] = {g_bakeIn[4] / 32768.0f, g_bakeIn[5] / 32768.0f, g_bakeIn[6] / 32768.0f, g_bakeIn[7] / 32768.0f};
+        const float w = g_bakeIn[11] / 4096.0f;
+        const auto row = [](uint32_t off) { return g_bakeTable[(off - 0x400u) / 16u]; };
+        float d[4], c[4], out[4];
+        for (int j = 0; j < 4; ++j)
+        {
+            d[j] = row(0x440)[j] * n[0] + row(0x450)[j] * n[1] + row(0x460)[j] * n[2] + row(0x470)[j];
+            d[j] = d[j] < 0 ? 0 : d[j] > 1 ? 1 : d[j];
+        }
+        for (int j = 0; j < 4; ++j)
+        {
+            c[j] = row(0x480)[j] * d[0] + row(0x490)[j] * d[1] + row(0x4a0)[j] * d[2] + row(0x4b0)[j] * d[3];
+            c[j] = c[j] < 0 ? 0 : c[j] > 1 ? 1 : c[j];
+            out[j] = c[j] * row(0x720)[j] * w + (j < 3 ? row(0x730)[j] : 0.0f);
+        }
+        std::printf("[sbc:bake]   baked q1 %d %d %d %d expected %.1f %.1f %.1f (n %.2f %.2f %.2f w %.2f d %.2f %.2f %.2f %.2f)\n",
+                    rd16(v + 8), rd16(v + 10), rd16(v + 12), rd16(v + 14), out[0], out[1], out[2], n[0], n[1], n[2], w, d[0],
+                    d[1], d[2], d[3]);
+        return false;
+    }
+
+    // DmaBeginPacket (0x25ec40), before it switches the bucket: what the bucket being left wrote goes to its shadow.
+    bool bucketSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
+    {
+        g_ram = rdram;
+        g_gp = ctx->r[28].uw[0];
+        g_spr = bozo::port::scratchpad(rt);
+        if (!chainLinear())
+            followChain();
+        return false; // the instruction runs as it is
     }
 
     // The type-33 material driver at 0x2390fc, after its TexGetTEXimage: s1 is the material's TEXimage (0: none).

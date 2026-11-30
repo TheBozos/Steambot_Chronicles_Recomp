@@ -47,6 +47,11 @@ namespace sbc
     {
         // The IMD library's geometry drawn natively (runtime/sbc_3d.cpp): type 72's draw answered.
         void install(bozo::port::Registry &registry);
+        // The type-72 prelight pass's lit bake (0x238a90): a trace of what it bakes with.
+        bool bakeSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        bool bakeEndSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // DmaBeginPacket's native site (a bucket switch): the chain so far read into the bucket's VU shadow.
+        bool bucketSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-32 material driver's native site: its colours.
         bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-33 material driver's native site: the TEXimage it took.
