@@ -32,7 +32,16 @@ namespace sbc::cheats
         int32_t money = 0, stomach = 0;
         float x = 0, y = 0, z = 0;
         bool hasPosition = false;
+        int area = 0, subMap = 0, entrance = 0; // the stage (StageSet's numbers)
     };
+    // The maps a warp can take (the disc's M_<area>_<map>.BIN; area 10 has no map file): area, map, a name.
+    struct Destination
+    {
+        int area, subMap;
+        const char *name;
+    };
+    extern const Destination kDestinations[];
+    extern const size_t kDestinationCount;
     Status status();
 
     // Position bookmarks: the player's place in the current area, saved and restored (the same area only).
@@ -41,6 +50,10 @@ namespace sbc::cheats
     bool hasSavedPosition(int slot);
     std::string positionStatus();
     constexpr int kPositionSlots = 4;
+
+    // A warp to another map: the game's own stage change (area 1-25, its sub-map, an entrance of that map), made at the
+    // next frame in play.
+    void requestWarp(int area, int subMap, int entrance);
 
     // Once a frame, on the game thread (the frame boundary): the enabled cheats' writes to the game's state.
     void apply(uint8_t *ram, uint64_t frame);
