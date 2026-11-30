@@ -315,12 +315,28 @@ tables: types 72 / 73 from 0x42ade0 (outline) and gp-0x7ee8 / -0x7eec / -0x7ef0 
 and VU118-121). Diagnostics: `SBC_3D_NO_VERTEX_COLOUR`, `SBC_3D_NO_TOON`, `SBC_TRACE_MODES=<kick>`,
 `SBC_TRACE_BLACK=<kick>`, `SBC_TRACE_LIGHTS=<kick>`, `SBC_DUMP_TEXTURE=<TEXimage>` (kicks are not game frames: game
 frame 7782 of the walk is kick 7653). Compared with PCSX2 on the beach (dry sand, wet band, rocks, water, sky: 97/98,
-37/42, 141/130, 73/62, 208/203): close; the faces and the Trotmobile now match. Still off: a crate (007c48d0, TEXimage
-ab2e40) and a pipe (007cf5b0 / 7d0 / 9c0, ab2040) at the water's edge are near black (grey and brown on the PS2). The
-chain sends their lights and material as staged (VU 56 128 through the material animation, ambient 0.137); light 0 is on
-their far side and some vertices' w are 0.2-0.6, so the kernels as read give 5-45 of 128. More diagnostics:
-`SBC_TRACE_CHAIN=<kick>` (one kick: materials, VU 56-59 UNPACKs, each draw's TEXimage, VU 56, first colours, GIF tags,
-staged against sent lights), `SBC_TRACE_LIT=<prim>,..`, `SBC_3D_SKIP_IMAGES=<TEXimage>,..` (what draws what),
+37/42, 141/130, 73/62, 208/203): close; the faces, the Trotmobile, the wreck's boards and the pipe now match.
+
+Back faces: the IMD programs cull them (rigid L_2250, skinned L_1bf8, always run): a triangle whose normal, times its
+strip winding and VU 109.y (1.0 from every driver, -1 for the outline pass), faces away from the camera (VU 117) gets
+the GS's ADC bit. The port draws one winding (strip()) and drops the triangles whose screen area is not positive
+(`SBC_3D_NO_CULL` draws both). Without it a two-sided board's underside, coplanar with its top and baked dark, covered it.
+
+Prelighting: type 72's prelight pass (0x238770, through the pass table at 0x42aeb0) bakes a primitive without flags 8,
+0x400 or 0x800 once, on the CPU, and sets 0x400: 0x238a90 writes each vertex's second vector as clamp(the colour matrix
+(IMD table +0x480, VU 72-75) x clamp01(the object's lights (+0x440, by 0x2397d0) x the normal)) x (+0x720, the material
+x the global colour) x the s, t vector's w + +0x730; 0x238900 (flags 8) the unlit diffuse x w + emission. The IMD table
+*(gp-0x7c60) is the scratchpad's 0x70000240, the VU staging. The recompiled bake gives what the formula gives
+(`SBC_TRACE_BAKE=1|<address>`: its inputs, output and the expectation).
+
+The chain: every bucket (128, 0x5d5100 + 0x80 n) writes its own buffer (DmaBeginPacket 0x25ec40 points *(gp-0x7d10) at
+the bucket's +0x1c and *(gp-0x7d20) at its start), and DmaFlushPacket sends bucket 0, then CALLs 1-127. The port reads
+each bucket from where it left it (a native site at 0x25ec40 reads the bucket being left) into its own VU shadow; a
+draw takes a qword from its bucket, else the buckets before it, else the last frame's (`SBC_3D_CHAIN_LINEAR` reads one
+stream). More diagnostics: `SBC_TRACE_CHAIN=<kick>` (one kick: materials with their bucket, VU 56-59 UNPACKs, STMOD /
+STROW, each draw's TEXimage, VU 56, first colours, GIF tags, the baked entries, staged against sent lights; with
+`SBC_TRACE_VIF_CODES` each VIF code), `SBC_TRACE_BLEND=<kick>` (also TEX0_1, TEX1_1, CLAMP_1, PRMODE),
+`SBC_TRACE_LIT=<prim>,..`, `SBC_3D_SKIP_IMAGES=<TEXimage>,..` and `SBC_3D_SKIP_PRIMS=<primitive>,..` (what draws what),
 `SBC_DUMP_TEXTURE=ramps|all`.
 
 Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
