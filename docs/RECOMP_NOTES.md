@@ -282,10 +282,22 @@ direction by -1 before normalizing it, so the staged vectors already point towar
 max(0, n . L) as they are (no negation is the PS2's). The rigid program (MPG 0x3cd3f0, types 72 / 73 and the morph)
 never loads them in its kernels: its vf5-vf7 are what the object's setup program (address 0, run with the object's
 matrix) left, the lights turned into the object's space by its normalized rows (0x01f0-0x02b8; also stored at VU
-68-70), so rigid meshes are lit in object space. The skinned program (0x3c9400) loads VU 64-66 as they are (L_0e98)
-and lights the stored normal. `SBC_3D_RIGID_LIGHTS_RAW`, `SBC_3D_SKINNED_NORMALS`, `SBC_3D_LIGHTS_NEGATE` bring back
-the other choices; none of them gets the PS2's faces (negating brightens Vanilla's face but darkens the wrench and his
-face's other side, and the library negates already).
+68-70), so rigid meshes are lit in object space. Type 88's driver picks the skinned program's set by the bone count
+(0x23a990): under 2 bones set 1 (entries 0x900.., L_09d0), lit like a rigid mesh (the setup's turned lights, the object's
+matrix being the bone's, the stored normal); from 2 bones set 3 (0x4d0.., L_0570), which loads VU 64-66 as they are
+(L_0e98) and lights the normal the skinning kernels (L_1330: L_2d00.. for 2-6 bones, L_1418 for 7-8, VU 77.x the count)
+passed through the weighted bones' matrices, not normalized again. `SBC_3D_BIND_NORMALS` (world lights on the stored
+normal), `SBC_3D_RIGID_LIGHTS_RAW`, `SBC_3D_LIGHTS_NEGATE` bring back other choices.
+
+The program entry: every IMD driver indexes its entry table by (the IMD state's +0x64 halfword | the primitive's flags)
+& 0x3f (0x2361a0 / 0x2361e0 for type 88, 0x42ade0 for 72 / 73). Bit 3 is mode 1 (L_20c8 / L_2720), which does not light:
+VU 56 x w + VU 57 (`SBC_3D_MODE1_LIT` lights it). Type 88 with flags 0x800 is toon-shaded like type 72 (0x23abf8: CLAMP
+5, VU108, the entry from 0x42afb0, vi2 5 / 0x85: L_1a40 then L_25f8): the faces and arms, through the skin ramp
+0xaaed40; drawn as Lambert with the mesh's s, t they were dark and patchy. The Trotmobile's body is untextured (PRIM
+0x6c: no TME; the ab2fc0 batches over it are a mostly transparent decal): an untextured colour is the GS's display byte
+as it is (0x80 is 128 of 255), not the modulation's 1.0 (`Material::directColour`; `SBC_3D_UNTEXTURED_DOUBLED` brings
+back the doubling, which made it peach); a lit or baked mesh's untextured colour is not multiplied by VU 56 again (the
+baked kernel L_29f0 takes only VU 56's alpha).
 
 The material: the drivers send VU 56-59 through the DMA chain at *(gp-0x7d10), not the scratchpad staging (which keeps
 an old copy): 0x238d70 (the type-32 and type-37 drivers' common part) UNPACKs +0x20..+0x40 to VU 57-59 and +0x10 x the
@@ -303,10 +315,13 @@ tables: types 72 / 73 from 0x42ade0 (outline) and gp-0x7ee8 / -0x7eec / -0x7ef0 
 and VU118-121). Diagnostics: `SBC_3D_NO_VERTEX_COLOUR`, `SBC_3D_NO_TOON`, `SBC_TRACE_MODES=<kick>`,
 `SBC_TRACE_BLACK=<kick>`, `SBC_TRACE_LIGHTS=<kick>`, `SBC_DUMP_TEXTURE=<TEXimage>` (kicks are not game frames: game
 frame 7782 of the walk is kick 7653). Compared with PCSX2 on the beach (dry sand, wet band, rocks, water, sky: 97/98,
-37/42, 141/130, 73/62, 208/203): close. Still off, with the material, lights and w as the game sends them: Vanilla's and
-the girl's faces are darker than on the PS2, the Trotmobile's toon panels are peach (brown-grey on the PS2), a small
-untextured box at the water's edge is black (grey on the PS2). Next to look at: the skinned program's own normal path
-(its skinning kernels from 0x10d8 on) and the toon ramp's texture rows.
+37/42, 141/130, 73/62, 208/203): close; the faces and the Trotmobile now match. Still off: a crate (007c48d0, TEXimage
+ab2e40) and a pipe (007cf5b0 / 7d0 / 9c0, ab2040) at the water's edge are near black (grey and brown on the PS2). The
+chain sends their lights and material as staged (VU 56 128 through the material animation, ambient 0.137); light 0 is on
+their far side and some vertices' w are 0.2-0.6, so the kernels as read give 5-45 of 128. More diagnostics:
+`SBC_TRACE_CHAIN=<kick>` (one kick: materials, VU 56-59 UNPACKs, each draw's TEXimage, VU 56, first colours, GIF tags,
+staged against sent lights), `SBC_TRACE_LIT=<prim>,..`, `SBC_3D_SKIP_IMAGES=<TEXimage>,..` (what draws what),
+`SBC_DUMP_TEXTURE=ramps|all`.
 
 Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
 
