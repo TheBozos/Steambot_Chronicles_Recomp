@@ -99,7 +99,8 @@ namespace sbc::cheats
 
     // Every map on the disc (M_<area>_<map>; area 10 has no map file). The names: what each one shows at its entrance 0
     // (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the game's own. Left out: M_19_02
-    // (it stays black).
+    // (warped to from the story's opening it does not fit in memory: the game's pools come out empty and its map script
+    // never starts, docs/RECOMP_NOTES.md).
     const Destination kDestinations[] = {
         {1, 1, "Seagull Beach"},
         {2, 1, "Country road with a windmill"},
@@ -205,6 +206,16 @@ namespace sbc::cheats
                 }
                 std::printf("[sbc:cheats] area %d map %d entrance %d (frame %llu): %u places%c", area, sub, entry,
                             static_cast<unsigned long long>(frame), count, 10);
+                // Their ids and positions (the entrances a warp can name).
+                for (uint32_t i = 0; i < count && i < 64; ++i)
+                {
+                    const uint32_t at = list + i * 0x40u;
+                    int16_t id;
+                    float p[3];
+                    std::memcpy(&id, ram + at + 0xe, 2);
+                    std::memcpy(p, ram + at + 0x10, sizeof p);
+                    std::printf("[sbc:cheats]   place %u: id %d at (%.0f, %.0f, %.0f)%c", i, id, p[0], p[1], p[2], 10);
+                }
             }
         }
         // SBC_WARP=<frame>:<area>:<sub-map>:<entrance>: a warp requested at that frame (tests).

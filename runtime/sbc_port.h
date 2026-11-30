@@ -7,6 +7,11 @@
 #include <memory>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+
+// A diagnostic switch, read once where it is used (getenv takes the C runtime's environment lock and scans the
+// environment: called per draw it cost most of a frame). Each use is its own lambda, so its own static.
+#define SBC_ENV(name) ([]() -> const char * { static const char *const value = std::getenv(name); return value; }())
 
 namespace sbc
 {
