@@ -180,6 +180,15 @@ colours and the ambient, 76 the fog.
   overridden: each batch's vertex size comes from its GIF tag's NLOOP (3 or 4 vectors); the position's w is the strip
   flag (0 starts a strip: that vertex ends no triangle; +1 / -1 the winding); Object x Screen is the renderer's
   matrix; alpha blending with the GS's alpha test (texels with no alpha are not drawn), TEX0's TCC.
+- Types 64 and 65 (drivers 0x230750, 0x235420) are 72 and 73 with float vertices, for the same VU program: one UNPACK
+  V4-32 to VU 0 per batch carries the two GIF tags and the vertices (3 or 4 qwords each: position with the strip flag
+  in w, normal, s t q, and 65's prelit colour, 128 = 1.0), which the program uses as they are (VU 110.y is 0: no
+  L_1000 conversion, no batch scale). A strip starts at the w that is the integer 1 (a denormal, 0 to the VU); the
+  windings are +-1.0. The port read only V4-16 batches, so M_19_03's quay (type 65) was never drawn.
+- The prelit colour (types 73, 65) is lit in mode 0 (L_15c8: entries 0x370 and 0x2d0, from 0x2361e0's tables for
+  a0 9 and 8): colour x (ambient + the sum of max(0, normal . direction) x colour), the material's diffuse and
+  emission left out, clamped to 255. Mode 1 (bit 3: entries 0x390 / 0x2f0) leaves it as it is.
+  `SBC_3D_PRELIT_UNLIT=1` turns that lighting off.
 - Type 88 is the skinned mesh: +0x10 eight bone slots (coordinate indices, -1 unused), +0x30 the DMA tag, five
   vectors a vertex (the fourth and fifth the slots' weights, x 1/4096). Its driver's 0x23aea0 leaves each slot's
   skinning matrix (the bone's world matrix x its bind matrix, from the coordinate's +0x40 and +0xd8 +0x90) in the
@@ -411,10 +420,11 @@ code that uses them:
   skipped), so from inside a closed box nothing is drawn; the port's cull compared screen areas and kept every triangle
   with a corner behind the camera, so the box's inside faces covered the view. It now takes the determinant of the
   corners' (x, y, w), the screen area times the three w, whose sign holds behind the camera: det(A) x dot(N, p0 - eye),
-  the VU's test with the camera as the eye. Still different from the PS2 there: the platform's top is pinkish where the
-  PS2's is neutral (137,123,125 against 148,151,153), and past the platform's edge the PS2 shows a paved surface hiding
-  the sea and the ships' hulls where the port shows open water (not one of the culled meshes: the stone wall 0x7ff9e0
-  at x 93, faces away and the same test culls it on the PS2).
+  the VU's test with the camera as the eye. Past the platform's edge the PS2 shows a paved quay hiding the sea and the
+  ships' hulls: type-65 meshes (0x71c580, 0x71df60) with float vertices, which the port now reads (above), and whose
+  prelit colour mode 0 lights (it came out 1.37 x too bright unlit; now within 2 levels: 106,107,105 against
+  104,105,103). Still different there: the platform's top (type 72) is pinkish where the PS2's is neutral
+  (140,132,133 against 148,151,153). `SBC_3D_NO_CULL_PRIMS=<prim>,..` draws those primitives' both sides.
   `SBC_3D_PICK=<kick>:<x>:<y>` lists the meshes over a pixel with their w,
   `SBC_TRACE_OBJECTS=<kick>` prints the camera and each object's matrix, `SBC_TRACE_VERTS=<prim>` a primitive's raw
   vertices, `SBC_TRACE_TEXTURE_FAILS=1` the textures not decoded.
