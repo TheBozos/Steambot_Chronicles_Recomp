@@ -2330,8 +2330,15 @@ namespace sbc::draw3d
                 const int curve = std::min(256, static_cast<int>(256.0f * std::log(1.0f + d / b) / std::log(1.0f + 256.0f / b)));
                 const float base = (flags & 1u) ? static_cast<float>(curve >> 1) : 128.0f - static_cast<float>(curve >> 1);
                 const float ad = std::floor(base * alpha * global);
+                // Each entry is a fill of its own on the GS: an integer colour (the RGBAQ bytes), blended by
+                // (Cs x Ad) >> 7 + Cd, so every entry adds a whole number of levels, rounded down.
+                // SBC_HAZE_FLOAT=1 adds them unrounded (a diagnostic).
+                static const bool unrounded = std::getenv("SBC_HAZE_FLOAT") != nullptr;
                 for (int k = 0; k < 3; ++k)
-                    added[bucket][k] += (rgb[k] + m) * ad / 128.0f;
+                {
+                    const float colour = std::round(std::clamp(rgb[k] + m, 0.0f, 1.0f) * 255.0f);
+                    added[bucket][k] += unrounded ? (rgb[k] + m) * ad / 128.0f : std::floor(colour * ad / 128.0f) / 255.0f;
+                }
             }
             any = true;
             if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)

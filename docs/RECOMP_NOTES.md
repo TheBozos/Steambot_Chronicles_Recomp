@@ -269,8 +269,11 @@ brightened the shore by 3-9 levels; a later one sampled the plane's own texel (i
 where the PS2 draws the line. `SBC_3D_FOAM_SHOW=ad` draws white by the count.
 Compared over the sea's cycle (both sides brighten and darken every 300 game frames; frames 600 apart are in the same
 phase, so a single port frame against a single PS2 frame mostly measures the waves): the water between the horizon
-and the shore is 1.5-4 levels brighter in the port (the haze's rounding: the GS floors each entry's fill, the port
-adds them in float), the shoreline within 1-4. With the corner texel the port's line follows the PS2's over the cycle
+and the shore was 1.5-4 levels brighter in the port: the GS fills each haze entry on its own with an integer colour,
+(Cs x Ad) >> 7 + Cd, so every entry adds whole levels rounded down, where the port added them in float. Its haze now
+sums the entries' floored integers per depth step (`SBC_HAZE_FLOAT=1` the old way); over the cycle the open water's
+mean is within 1 level of PCSX2's (row by row within +-2, changing sign with the framing), the far scene and the sand
+within 1, the sky 1-2.5 darker (the depth-of-field sprites above). The shoreline is within 1-4. With the corner texel the port's line follows the PS2's over the cycle
 (same shape and phase; at its peak about 5 pixels higher and, over 10-pixel bands, 81-83 against PCSX2's 73-75, whose
 upscale blurs it).
 
