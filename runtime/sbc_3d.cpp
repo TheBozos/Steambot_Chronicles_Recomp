@@ -594,8 +594,35 @@ namespace sbc::draw3d
             return t;
         }
 
+        // The batch being read holds V4-32 floats (types 64 and 65: one UNPACK V4-32 to VU 0 carries the two GIF tags
+        // and the vertices, which the VU program uses as they are, VU 110.y being 0) rather than V4-16 integers (types
+        // 72, 73: the GIF tags, then an UNPACK V4-16 to VU 2 that L_1000 turns to floats with the batch's scale).
+        bool g_wideBatch = false;
+        float f32At(uint32_t a)
+        {
+            const uint32_t u = rd32(a);
+            float f;
+            std::memcpy(&f, &u, 4);
+            return f;
+        }
+        // Component c of vector n of the vertex at v: a V4-16 integer times `unit` (what one of its steps is worth), or
+        // the float as it is.
+        float field(uint32_t v, uint32_t n, uint32_t c, float unit)
+        {
+            return g_wideBatch ? f32At(v + n * 16u + c * 4u) : static_cast<float>(rd16(v + n * 8u + c * 2u)) * unit;
+        }
+        // The vertex's strip flag (its position's w): 0 starts a strip, else the triangle's winding by its sign. A float
+        // batch's start is the integer 1 (a denormal, 0 to the VU), its windings +-1.0.
+        int stripFlag(uint32_t v)
+        {
+            if (!g_wideBatch)
+                return rd16(v + 6);
+            const float f = f32At(v + 12);
+            return std::fabs(f) < 1e-30f ? 0 : f < 0 ? -1 : 1;
+        }
+
         // Each batch of the VIF data whose DMA tag is at `tag`: its vertex count, stride (vectors) and first vector's
-        // address, handed to `take`.
+        // address, handed to `take` (g_wideBatch set while a float batch is taken).
         template <class Take> void batches(uint32_t tag, Take &&take)
         {
             const uint32_t end = tag + 0x10 + (rd32(tag) & 0xFFFFu) * 16u;
@@ -612,7 +639,17 @@ namespace sbc::draw3d
                     const uint32_t vn = (cmd >> 2) & 3u, vl = cmd & 3u, n = num ? num : 256u;
                     const uint32_t bits = vl == 3u ? 16u : (32u >> vl) * (vn + 1u);
                     const uint32_t words = (n * bits + 31u) / 32u;
-                    if (cmd == 0x6Cu && (imm & 0x3FFu) == 0) // the batch's GIF tags: NLOOP, PRIM
+                    if (cmd == 0x6Cu && (imm & 0x3FFu) == 0 && n > 2u && (rd32(at) & 0x7FFFu) &&
+                        (n - 2u) % (rd32(at) & 0x7FFFu) == 0)
+                    {
+                        // Types 64 / 65: the GIF tags and the batch's float vertices in one (VU 0, 1, then 2 on).
+                        const uint32_t count = rd32(at) & 0x7FFFu;
+                        g_wideBatch = true;
+                        take(count, (n - 2u) / count, at + 32u, (rd32(at + 4) >> 15) & 0x7FFu);
+                        g_wideBatch = false;
+                        nloop = 0;
+                    }
+                    else if (cmd == 0x6Cu && (imm & 0x3FFu) == 0) // the batch's GIF tags: NLOOP, PRIM
                     {
                         nloop = rd32(at) & 0x7FFFu;
                         prim = (rd32(at + 4) >> 15) & 0x7FFu;
@@ -641,8 +678,9 @@ namespace sbc::draw3d
         void strip(uint32_t count, uint32_t stride, uint32_t at, const MaterialTexture &t, const Lights &lights,
                    const MaterialColour &material, std::vector<Vertex> &triangles, Position &&position, uint32_t stAt = 16)
         {
-            const uint32_t bytes = stride * 8u;
-            const float scale = static_cast<float>(rd16(at + 8 + 6)) / 32768.0f;
+            const uint32_t bytes = stride * (g_wideBatch ? 16u : 8u);
+            const uint32_t stVector = stAt / 8u; // the s, t vector's index
+            const float scale = g_wideBatch ? 1.0f : static_cast<float>(rd16(at + 8 + 6)) / 32768.0f;
             // SBC_TRACE_VERTS=<primitive>: its batches' first vertices as the VIF data holds them, once each (a diagnostic).
             if (const char *e = SBC_ENV("SBC_TRACE_VERTS"); e && std::strtoul(e, nullptr, 16) == g_currentPrim)
                 if (static int printed = 0; printed++ < 6)
@@ -652,7 +690,10 @@ namespace sbc::draw3d
                     {
                         std::printf("[sbc:verts]  ");
                         for (uint32_t w = 0; w < stride * 4; ++w)
-                            std::printf(" %5d", static_cast<int16_t>(rd16(at + i * bytes + w * 2)));
+                            if (g_wideBatch)
+                                std::printf(" %g", f32At(at + i * bytes + w * 4));
+                            else
+                                std::printf(" %5d", static_cast<int16_t>(rd16(at + i * bytes + w * 2)));
                         std::printf("\n");
                     }
                 }
@@ -661,27 +702,48 @@ namespace sbc::draw3d
             {
                 const uint32_t v = at + i * bytes;
                 Vertex &o = s[i];
-                float normal[3] = {rd16(v + 8) / 32768.0f, rd16(v + 10) / 32768.0f, rd16(v + 12) / 32768.0f};
+                float normal[3] = {field(v, 1, 0, 1.0f / 32768.0f), field(v, 1, 1, 1.0f / 32768.0f),
+                                   field(v, 1, 2, 1.0f / 32768.0f)};
                 position(v, scale, o, normal);
-                o.u = rd16(v + stAt) / 4096.0f * t.uScale;
-                o.v = rd16(v + stAt + 2) / 4096.0f * t.vScale;
+                o.u = field(v, stVector, 0, 1.0f / 4096.0f) * t.uScale;
+                o.v = field(v, stVector, 1, 1.0f / 4096.0f) * t.vScale;
                 // The s, t vector's w (ITOF12): the kernels scale the lit colour by it (L_1f70: VU56 x w; the toon's too).
                 static const bool noStw = std::getenv("SBC_3D_NO_STW") != nullptr; // a diagnostic
-                const float stw = noStw ? 1.0f : rd16(v + stAt + 6) / 4096.0f;
+                const float stw = noStw ? 1.0f : field(v, stVector, 3, 1.0f / 4096.0f);
                 if (static int traced = 0; traceStw() && lights.on && traced++ < 4000)
                     std::printf("[sbc:stw] %08x %g\n", g_currentPrim, stw);
                 static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
                 static const bool noVertexColour = std::getenv("SBC_3D_NO_VERTEX_COLOUR") != nullptr; // a diagnostic
-                if (stride == 4 && !noPrelit) // type 73's prelit colour: 0x80 is 1.0, up to 0xFF (2.0) and past it
+                if (stride == 4 && !noPrelit) // type 73's (65's) prelit colour: 0x80 is 1.0, up to 0xFF (2.0) and past it
                 {
+                    // Mode 0 (L_15c8, entries 0x370 for type 73 and 0x2d0 for 65) lights it: the colour times (ambient + the
+                    // sum of max(0, normal . direction) x colour), the material's diffuse and emission left out, then
+                    // clamped to 255; mode 1 (unlitMode: an ambient of 1, no light) leaves it as it is.
+                    // SBC_3D_PRELIT_UNLIT=1: never lit (a diagnostic, the earlier choice).
+                    static const bool prelitUnlit = std::getenv("SBC_3D_PRELIT_UNLIT") != nullptr;
+                    float light[3] = {1.0f, 1.0f, 1.0f};
+                    if (lights.on && !lights.toon && !prelitUnlit)
+                    {
+                        for (int c = 0; c < 3; ++c)
+                            light[c] = lights.ambient[c];
+                        for (int j = 0; j < 3; ++j)
+                        {
+                            const float d = normal[0] * lights.direction[0][j] + normal[1] * lights.direction[1][j] +
+                                            normal[2] * lights.direction[2][j];
+                            if (d > 0)
+                                for (int c = 0; c < 3; ++c)
+                                    light[c] += d * lights.colour[j][c];
+                        }
+                    }
                     o.rgba = 0;
                     for (uint32_t c = 0; c < 4; ++c)
                     {
-                        const int32_t value = rd16(v + 24 + 2 * c);
+                        const float value = field(v, 3, c, 1.0f) * (c < 3 ? light[c] : 1.0f);
                         o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
                     }
                     if (static int traced = 0; SBC_ENV("SBC_TRACE_PRELIT") && traced++ < 40)
-                        std::printf("[sbc:prelit] %d %d %d %d\n", rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30));
+                        std::printf("[sbc:prelit] %d %d %d %d -> %08x\n", rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30),
+                                    o.rgba);
                 }
                 else if (stride == 3 && !lights.on && !noVertexColour)
                 {
@@ -690,7 +752,7 @@ namespace sbc::draw3d
                     o.rgba = 0x80000000u;
                     for (uint32_t c = 0; c < 3; ++c)
                     {
-                        const int32_t value = rd16(v + 8 + 2 * c);
+                        const int32_t value = static_cast<int32_t>(field(v, 1, c, 1.0f));
                         o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
                     }
                 }
@@ -716,7 +778,7 @@ namespace sbc::draw3d
             }
             for (uint32_t i = 2; i < count; ++i)
             {
-                const int16_t flag = rd16(at + i * bytes + 6);
+                const int flag = stripFlag(at + i * bytes);
                 if (flag == 0) // a strip starts here
                     continue;
                 // The flag's sign is the triangle's winding (the VU program's culling): the triangles are kept with one
@@ -1214,7 +1276,16 @@ namespace sbc::draw3d
             // board's dark underside, coplanar with its top, would otherwise cover it. SBC_3D_NO_CULL=1 draws both sides
             // (a diagnostic, the earlier choice).
             static const bool noCull = std::getenv("SBC_3D_NO_CULL") != nullptr;
-            for (uint32_t k = 0; k < 4 && !noCull; ++k)
+            // SBC_3D_NO_CULL_PRIMS=<prim>,..: those primitives' both sides (a diagnostic).
+            const bool primBothSides = [] {
+                static const char *e = std::getenv("SBC_3D_NO_CULL_PRIMS");
+                if (!e)
+                    return false;
+                char hex[16];
+                std::snprintf(hex, sizeof hex, "%08x", g_currentPrim);
+                return std::strstr(e, hex) != nullptr;
+            }();
+            for (uint32_t k = 0; k < 4 && !noCull && !primBothSides; ++k)
             {
                 std::vector<Vertex> &list = lists[k];
                 size_t kept = 0;
@@ -1340,10 +1411,10 @@ namespace sbc::draw3d
             // Not lit (lightMask: the world's geometry carries its own colour).
             // Flags +8 & 0x400: the vertices carry a baked colour (type 72's second vector); without it a normal, lit by
             // the staged lights (the poles, the rocks' loose stones, the wreckage, Vanilla's hair).
-            const bool baked = (rd32(prim + 8) & 0x400u) != 0 && rd32(prim) == 72u;
+            const bool baked = (rd32(prim + 8) & 0x400u) != 0 && (rd32(prim) == 72u || rd32(prim) == 64u);
             Lights lights = !baked || (rd32(prim + 8) & lightMask()) ? lightsOf(spr, object, rigidLightsTurned()) : Lights{};
             static const bool noToon = std::getenv("SBC_3D_NO_TOON") != nullptr; // a diagnostic
-            if (!baked && !noToon && rd32(prim) == 72u && (rd32(prim + 8) & 0x800u) && lights.on)
+            if (!baked && !noToon && (rd32(prim) == 72u || rd32(prim) == 64u) && (rd32(prim + 8) & 0x800u) && lights.on)
                 makeToon(lights, spr, rd32(prim + 8));
             else if (!baked)
                 unlitMode(lights, prim);
@@ -1397,9 +1468,9 @@ namespace sbc::draw3d
                     return;
                 strip(count, stride, at, t, (gsPrim & 0x10u) ? lights : untexturedLights, material, lists[kindOf(gsPrim)],
                       [](uint32_t v, float scale, Vertex &o, float *) {
-                    o.x = rd16(v) * scale;
-                    o.y = rd16(v + 2) * scale;
-                    o.z = rd16(v + 4) * scale;
+                    o.x = field(v, 0, 0, scale);
+                    o.y = field(v, 0, 1, scale);
+                    o.z = field(v, 0, 2, scale);
                 });
             });
             for (uint32_t kind : {1u, 3u})
@@ -2010,6 +2081,8 @@ namespace sbc::draw3d
     {
         r.registerFunction(0x237df0, drawGeometry); // IMD type 72, mode 4
         r.registerFunction(0x23b1f0, drawGeometry); // IMD type 73 (a colour a vertex), mode 4
+        r.registerFunction(0x230750, drawGeometry); // IMD type 64 (72 with float vertices), mode 4
+        r.registerFunction(0x235420, drawGeometry); // IMD type 65 (73 with float vertices), mode 4
     }
 
     // ScrnEffHueAdd (0x1af6a0, each frame; the object at *(0x58bdf0)): the game turns the depth buffer into
