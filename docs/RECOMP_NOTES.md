@@ -274,8 +274,9 @@ and the shore was 1.5-4 levels brighter in the port: the GS fills each haze entr
 sums the entries' floored integers per depth step (`SBC_HAZE_FLOAT=1` the old way); over the cycle the open water's
 mean is within 1 level of PCSX2's (row by row within +-2, changing sign with the framing), the far scene and the sand
 within 1, the sky 1-2.5 darker than the hardware-renderer captures (within 1 of the software replay; the
-depth-of-field sprites above darken it, if anything). The shoreline is within 1-4. With the corner texel the port's line follows the PS2's over the cycle
-(same shape and phase; at its peak about 5 pixels higher and, over 10-pixel bands, 81-83 against PCSX2's 73-75, whose
+depth-of-field sprites above darken it, if anything). The shoreline is within 1-4. With the corner texel the port's line follows the PS2's over the cycle:
+it travels over the same rows (x 200-420: 390-412 against 393-411; x 560-760: 396-413 against 399-413, the framing
+within a pixel by cross-correlation of the crate, rocks, ship and board), a little brighter at its peak (PCSX2's
 upscale blurs it).
 
 The toon outlines: a primitive with flags +8 & 0x60000000 (and its DMA tag's byte +8 zero) is drawn first by an
