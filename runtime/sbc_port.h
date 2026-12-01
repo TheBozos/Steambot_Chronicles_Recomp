@@ -57,6 +57,7 @@ namespace sbc
         bool bakeEndSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // DmaBeginPacket's native site (a bucket switch): the chain so far read into the bucket's VU shadow.
         bool bucketSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        bool hazeSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-32 material driver's native site: its colours.
         bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-33 material driver's native site: the TEXimage it took.

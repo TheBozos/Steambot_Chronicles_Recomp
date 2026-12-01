@@ -87,6 +87,8 @@ namespace sbc::draw3d
             std::vector<Vertex> vertices;
             std::shared_ptr<const Texture> texture;
             uint32_t bucket = 0; // the packet bucket its driver wrote into (gp-0x7e80): the kick sends them in order
+            uint32_t prim = 0;   // the primitive (traces)
+            size_t order = 0;    // its place in the drivers' order
         };
         std::vector<Mesh> g_meshes;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
@@ -977,6 +979,17 @@ namespace sbc::draw3d
                                     lit ? 1 : 0, triangles.size() / 3, sx[0] - 1728, sy[0] - 1824, sx[1] - 1728, sy[1] - 1824,
                                     sx[2] - 1728, sy[2] - 1824, v.rgba, triangles[i].u, triangles[i].v, triangles[i + 1].u,
                                     triangles[i + 1].v, triangles[i + 2].u, triangles[i + 2].v);
+                        float gz[3];
+                        for (int c = 0; c < 3; ++c)
+                        {
+                            const Vertex &u = triangles[i + c];
+                            gz[c] = (u.x * matrix[0][2] + u.y * matrix[1][2] + u.z * matrix[2][2] + matrix[3][2]) / sw[c];
+                        }
+                        std::printf("[sbc:pick] z/w %.1f %.1f %.1f\n", gz[0], gz[1], gz[2]);
+                        if (const float *q = vuQword(109))
+                            std::printf("[sbc:pick] VU109 %g %g %g %g\n", q[0], q[1], q[2], q[3]);
+                        else
+                            std::printf("[sbc:pick] VU109 not sent\n");
                         std::printf("[sbc:pick] object corners (%.3f %.3f %.3f) (%.3f %.3f %.3f) (%.3f %.3f %.3f) rgba %08x %08x %08x\n",
                                     triangles[i].x, triangles[i].y, triangles[i].z, triangles[i + 1].x, triangles[i + 1].y,
                                     triangles[i + 1].z, triangles[i + 2].x, triangles[i + 2].y, triangles[i + 2].z,
@@ -1018,6 +1031,7 @@ namespace sbc::draw3d
             }
             Mesh mesh;
             mesh.bucket = g_bucket;
+            mesh.prim = g_currentPrim;
             for (int i = 0; i < 4; ++i)
                 for (int j = 0; j < 4; ++j)
                     mesh.matrix[4 * i + j] = matrix[i][j];
@@ -1658,6 +1672,18 @@ namespace sbc::draw3d
         return false;
     }
 
+    // ScrnEffHueAdd (0x1af6a0) as the game calls it: the bucket its packets go into and the meshes before it.
+    uint32_t g_hazeBucket = ~0u, g_hazePacket = 0;
+    size_t g_hazeAt = 0;
+    bool hazeSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        g_hazeBucket = rd32(ctx->r[28].uw[0] - 0x7e80u);
+        g_hazeAt = g_meshes.size();
+        g_hazePacket = rd32(ctx->r[28].uw[0] - 0x7d10u);
+        return false; // the instruction runs as it is
+    }
+
     // DmaBeginPacket (0x25ec40), before it switches the bucket: what the bucket being left wrote goes to its shadow.
     bool bucketSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
     {
@@ -1867,6 +1893,83 @@ namespace sbc::draw3d
         if (static int traced = 0; trace() && traced++ < 2)
             std::printf("[sbc:3d] water %08x: %ux%u, cell %g, TEXimage %08x, colour %08x\n", object, width, height, cell,
                         g_waterImage, grid[0].rgba);
+        // SBC_TRACE_WAVES=<every>: the height field's spread every that many kicks (a diagnostic).
+        if (const char *e = SBC_ENV("SBC_TRACE_WAVES"); e && std::strtoull(e, nullptr, 0) && render::frames() % std::strtoull(e, nullptr, 0) == 0)
+        {
+            double sum = 0, sum2 = 0, lo = 1e30, hi = -1e30, slope = 0;
+            for (int32_t r = 0; r < static_cast<int32_t>(height); ++r)
+                for (int32_t k = 0; k < static_cast<int32_t>(width); ++k)
+                {
+                    const double v = h(r, k);
+                    sum += v;
+                    sum2 += v * v;
+                    lo = v < lo ? v : lo;
+                    hi = v > hi ? v : hi;
+                    slope += std::fabs(h(r, k + 1) - h(r, k - 1));
+                }
+            const double n = static_cast<double>(width) * height, mean = sum / n;
+            std::printf("[sbc:waves] kick %llu %08x mean %.4f sd %.4f min %.4f max %.4f mean |dh| %.4f\n",
+                        static_cast<unsigned long long>(render::frames()), object, mean, std::sqrt(std::fmax(0.0, sum2 / n - mean * mean)),
+                        lo, hi, slope / n);
+        }
+        // SBC_TRACE_WATER=<kick>: the plane's material, lights, texture and a few vertex colours (a diagnostic).
+        if (const char *e = SBC_ENV("SBC_TRACE_WATER"); e && render::frames() == std::strtoull(e, nullptr, 0))
+        {
+            std::printf("[sbc:water] %08x packets from %08x (kick %llu)\n", object, rd32(g_gp - 0x7d10u),
+                        static_cast<unsigned long long>(render::frames()));
+            std::printf("[sbc:water] %08x %ux%u VU56 %g %g %g %g VU57 %g %g %g %g VU58 %g %g %g %g\n", object, width, height,
+                        diffuseColour[0], diffuseColour[1], diffuseColour[2], diffuseColour[3], addColour[0], addColour[1],
+                        addColour[2], addColour[3], specularColour[0], specularColour[1], specularColour[2], specularColour[3]);
+            for (int i = 0; i < 4; ++i)
+            {
+                float q[4];
+                std::memcpy(q, spr + 0x240u + (40u + i) * 16u, 16);
+                std::printf("[sbc:water]   object row %d %g %g %g %g | VU%d %g %g %g %g\n", i, objectMatrix[i][0],
+                            objectMatrix[i][1], objectMatrix[i][2], objectMatrix[i][3], 40 + i, q[0], q[1], q[2], q[3]);
+            }
+            std::printf("[sbc:water]   eye world %g %g %g -> object %g %g %g; plane origin %g %g %g cell %g\n", eyeWorld[0],
+                        eyeWorld[1], eyeWorld[2], eye[0], eye[1], eye[2], x0, y0, z0, cell);
+            if (const float *q = vuQword(117))
+                std::printf("[sbc:water]   VU117 as sent %g %g %g %g\n", q[0], q[1], q[2], q[3]);
+            for (uint32_t n = 86; n <= 92; ++n)
+            {
+                float s[4];
+                std::memcpy(s, spr + 0x240u + n * 16u, 16);
+                const float *q = vuQword(n);
+                std::printf("[sbc:water]   VU%u staged %g %g %g %g sent %s %g %g %g %g\n", n, s[0], s[1], s[2], s[3],
+                            q ? "yes" : "no", q ? q[0] : 0.0f, q ? q[1] : 0.0f, q ? q[2] : 0.0f, q ? q[3] : 0.0f);
+            }
+            std::printf("[sbc:water]   ambient %g %g %g L0 colour %g %g %g dir %g %g %g\n", lights.ambient[0], lights.ambient[1],
+                        lights.ambient[2], lights.colour[0][0], lights.colour[0][1], lights.colour[0][2], lights.direction[0][0],
+                        lights.direction[1][0], lights.direction[2][0]);
+            if (tex.texture)
+            {
+                uint64_t sum[4] = {0, 0, 0, 0};
+                for (uint32_t c : tex.texture->rgba)
+                    for (int k = 0; k < 4; ++k)
+                        sum[k] += (c >> (8 * k)) & 0xFFu;
+                const uint64_t n = tex.texture->rgba.empty() ? 1 : tex.texture->rgba.size();
+                std::printf("[sbc:water]   texture %08x %ux%u TCC %d uScale %g vScale %g mean %llu %llu %llu alpha %llu\n",
+                            g_waterImage, tex.texture->width, tex.texture->height, tex.alpha ? 1 : 0, tex.uScale, tex.vScale,
+                            static_cast<unsigned long long>(sum[0] / n), static_cast<unsigned long long>(sum[1] / n),
+                            static_cast<unsigned long long>(sum[2] / n), static_cast<unsigned long long>(sum[3] / n));
+                if (FILE *f = std::fopen("build/water_texture.pam", "wb"))
+                {
+                    std::fprintf(f, "P7\nWIDTH %u\nHEIGHT %u\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n",
+                                 tex.texture->width, tex.texture->height);
+                    for (uint32_t c : tex.texture->rgba)
+                    {
+                        const unsigned char px[4] = {static_cast<unsigned char>(c), static_cast<unsigned char>(c >> 8),
+                                                     static_cast<unsigned char>(c >> 16), static_cast<unsigned char>(c >> 24)};
+                        std::fwrite(px, 1, 4, f);
+                    }
+                    std::fclose(f);
+                }
+            }
+            for (uint32_t r = 0; r < height; r += height / 4 ? height / 4 : 1)
+                std::printf("[sbc:water]   row %u colour %08x %08x uv %.3f %.3f\n", r, grid[r * width].rgba,
+                            grid[r * width + width / 2].rgba, grid[r * width + width / 2].u, grid[r * width + width / 2].v);
+        }
         ++g_primitives;
         const std::vector<Vertex> water = triangles;
         keep(toScreen, tex, std::move(triangles), tex.texture != nullptr, nullptr, false);
@@ -2177,7 +2280,16 @@ namespace sbc::draw3d
                     added[bucket][k] += (rgb[k] + m) * ad / 128.0f;
             }
             any = true;
+            if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)
+            {
+                std::printf("[sbc:haze] entry %u rgb %.3f %.3f %.3f alpha %g global %g b %g flags %x\n", i, rgb[0] + m, rgb[1] + m,
+                            rgb[2] + m, alpha, global, b, flags);
+            }
         }
+        if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 2)
+            for (int bucket = 0; bucket < 64; ++bucket)
+                std::printf("[sbc:haze] p %g bucket %d D %d-%d +%.3f %.3f %.3f\n", shift, bucket, bucket * 4, bucket * 4 + 3,
+                            added[bucket][0], added[bucket][1], added[bucket][2]);
         if (!any)
             return;
         auto processing = std::make_shared<Material::ImageProcessing>();
@@ -2219,6 +2331,17 @@ namespace sbc::draw3d
         static const bool callOrder = std::getenv("SBC_3D_CALL_ORDER") != nullptr; // a diagnostic: the drivers' order
         if (!callOrder)
             std::stable_sort(g_meshes.begin(), g_meshes.end(), [](const Mesh &a, const Mesh &b) { return a.bucket < b.bucket; });
+        for (size_t i = 0; i < g_meshes.size(); ++i)
+            g_meshes[i].order = i;
+        if (const char *e = SBC_ENV("SBC_TRACE_HAZE_ORDER"); e && !g_meshes.empty() && pickKick(std::strtoull(e, nullptr, 0)))
+            {
+                std::printf("[sbc:order] haze bucket %u after %zu of %zu meshes, its packets from %08x (kick %llu)\n",
+                            g_hazeBucket, g_hazeAt, g_meshes.size(), g_hazePacket,
+                            static_cast<unsigned long long>(render::frames()));
+                for (const Mesh &m : g_meshes)
+                    std::printf("[sbc:order]   mesh %zu bucket %u prim %08x %s\n", m.order, m.bucket, m.prim,
+                                m.order == g_hazeAt ? "<- haze before this one" : "");
+            }
         if (trace() && !g_meshes.empty())
         {
             std::map<uint32_t, uint32_t> buckets;
