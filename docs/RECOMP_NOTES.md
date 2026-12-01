@@ -247,6 +247,20 @@ VU58, alpha VU56.w, no fog. Its shore foam (descriptor +0x24) counts, into the f
 (1 - Ad)): here the ground's height under each water vertex comes from the world's rigid triangles (world space,
 cached per plane, the topmost surface no more than 1 above the sea), and a grey copy of the plane carries 1 - Ad as
 its alpha. `SBC_3D_NO_WATER`, `SBC_3D_NO_FOAM` turn them off.
+The plane's colour kernel (L_12c0 in 0x3c6e20, entry 0x2d0 = mode 0) is the formula above term for term; entry 0x2e0
+(mode 1) gives colour 0 and 0x2f0 (mode 2) the flat VU108 (the foam's layers and grey). Its normal is (slope x, VU89.y,
+slope z) normalized, VU89 = (0, -cell, 0, 1) from 0x13e9e0 (VU 86-92: GIF tags, origin, normal y, grid steps); the
+slopes come from 0x140940 (x 4096, no normalization there). The texture is a 128 x 128 sphere map, dark in the middle
+(30) and grey at the rim (106), its alpha 83 to 127. What the game sends for the foam, from its chain (kick 8700 on the
+beach): the frame's green set to 25 over the whole screen (FBMSK 0xffff00ff), then 32 huge flat quads (VU88 -4000,
+steps of 8000) from the plane's height - 0.008 to + 0.054 (y down, 0.002 apart), depth tested (GEQUAL) against the
+ground with no depth written, each adding ALPHA FIX 3 or 4 (3, 3, 3, 3, 4, ...: 103 in all) to green; the plane then
+with its alpha masked (FBMSK 0xff000000), and again in grey 128 (mode 2) with ALPHA 0x11, (Cd - Cs) Ad + Cs. A 16-bit
+copy (PSMCT16S sprites 8 pixels wide, u + 8, FBMSK 0x7f073fff: a byte for byte green to alpha) writes FBP 0 from the
+frame at FBP 0x8c, so how the count reaches the alpha the grey reads is not settled: drawn per pixel with Ad = the
+count, the grey is a band about 20 pixels wide where the PS2 shows a line, so the port keeps its per-vertex foam.
+Measured against PCSX2 averaged over the sea's 600-frame cycle: the water between the horizon and the shore is 3 to 6
+levels brighter in the port, the shoreline about 10 (half of it the foam).
 
 The toon outlines: a primitive with flags +8 & 0x60000000 (and its DMA tag's byte +8 zero) is drawn first by an
 outline pass (0x2366b0; 0x236aa0 / 0x237140 the variants, treated alike): the same geometry without texture in a flat
@@ -273,7 +287,17 @@ PCSX2 references without focus: `tools/pcsx2_postkeys_replay.py SCRIPT OUTDIR --
 K, Start Return, the arrows) and saves PrintWindow captures; `tools/routes/pcsx2_beach.txt` reaches the beach (the
 cutscene from about 4500, gameplay from about 8100). The virtual-pad route (`tools/pcsx2_vpad_replay.py`, from VP2S)
 needs HidHide's elevated CLI. Compared on the beach: the sky and the haze now match; the port's sand is brighter than
-the PS2's (a darker wet band by the water there).
+the PS2's (a darker wet band by the water there). The capture's game picture is (111, 21)-(938, 641) of the window
+(scaled to 960 x 720 to compare). Run on the same route (`tools/routes/pcsx2_beach.txt`) the port's frame 9000 shows the
+view of PCSX2's 8400 (the player standing on the board).
+The haze, checked per pixel on that pair: far surfaces match within 1-2 levels; the palette ScrnEffHueAdd builds
+(0x1acf60: alpha (128 - v / 2) x the entry's alpha, the colour bytes 0) is the formula above; its hue passes go out
+through a list (0x58bd20, count at 0x58bde0) a VU1 program sends, not through the bucket. In the bucket the function
+puts three depth-of-field sprites (the frame itself, bilinear, 1/8 over it, Z planes 167846 / 333943 / 33553350 on the
+PSMZ32 buffer; not drawn by the port, +0.5 to 1.5 levels in smooth areas) and a Z clear. `SBC_TRACE_HAZE` prints the
+haze table, `SBC_TRACE_HAZE_ORDER=<kick>` the meshes around the haze (a probe at 0x1af6a0), `SBC_TRACE_WATER=<kick>`
+a water plane's material, texture (to build/water_texture.pam) and packet pointer, `SBC_TRACE_WAVES=<every>` the
+height field's spread.
 
 Vertex colours and lights (the types 72 / 73 microcode, MPG 0x3cd3f0): a type-72 primitive with flags +8 & 0x400
 runs program mode 3 (0x880 / 0x890; L_2018 then L_29f0), whose vertex colour is the second vector's x, y, z as
