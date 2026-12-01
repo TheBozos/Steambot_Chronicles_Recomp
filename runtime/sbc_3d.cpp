@@ -1776,8 +1776,7 @@ namespace sbc::draw3d
     // The VU program (the water's own microcode at 0x3c6e20, byte 0x2d0) maps the texture by the reflected eye vector,
     // R = 2 (N.V) N - V: s, t = 0.5 + 0.5 (Rx, Rz) (Rx^2 + Rz^2); colour = diffuse x VU56 + VU57 + specular x VU58
     // (specular = light 0's colour x max(0, (1 - k) + k L0.R), k = VU58.w), alpha VU56.w; ALPHA 0x44, depth written, no
-    // fog. The shore foam passes (descriptor +0x24: 32 flat layers into the frame's green channel, then a grey blend by
-    // the destination alpha) are not drawn.
+    // fog. The shore foam (descriptor +0x24) follows: 32 flat layers count into the alpha, then a grey blend by it.
     bool waterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
     {
         g_ram = rdram;
@@ -1905,6 +1904,9 @@ namespace sbc::draw3d
             std::printf("[sbc:waves] kick %llu %08x mean %.4f sd %.4f min %.4f max %.4f mean |dh| %.4f\n",
                         static_cast<unsigned long long>(render::frames()), object, mean, std::sqrt(std::fmax(0.0, sum2 / n - mean * mean)),
                         lo, hi, slope / n);
+            std::printf("[sbc:waves]   origin %.4f %.4f %.4f staged at %.4f %.4f %.4f object +0x70 %.4f %.4f %.4f\n", x0, y0, z0,
+                        objectMatrix[3][0], objectMatrix[3][1], objectMatrix[3][2], f32(object + 0x70), f32(object + 0x74),
+                        f32(object + 0x78));
         }
         // SBC_TRACE_WATER=<kick>: the plane's material, lights, texture and a few vertex colours (a diagnostic).
         if (const char *e = SBC_ENV("SBC_TRACE_WATER"); e && render::frames() == std::strtoull(e, nullptr, 0))
@@ -2027,12 +2029,14 @@ namespace sbc::draw3d
         // 32 flat layers (huge quads, the plane's height - 0.008 down to + 0.054 in steps of 0.002, y down) drawn depth
         // tested against the ground, no depth written, each adding FIX 3 or 4 (103 in all) to green where it lies above
         // the ground; that count is moved into the frame's alpha (a 16-bit copy), the plane drawn with its alpha masked
-        // (FBMSK 0xff000000), then the plane again in mode 2 (colour VU108 = 128 on PRIM 0x7c: its own texel) blended by
-        // the destination alpha (ALPHA 0x11: (Cd - texel) Ad + texel). Where the ground lies within 0.06 under the
-        // surface (the shore, and the dark sheet under most of the sea) the water is pulled toward the sphere map's dark
-        // middle. Here the layers write the frame's alpha directly, top down, each the count so far (the deepest one
-        // above the ground is the last to pass), the plane keeps the alpha, and the last pass reads it (checked against
-        // a PCSX2 GS dump of the beach). SBC_3D_NO_FOAM=1 leaves it out.
+        // (FBMSK 0xff000000), then the plane again in mode 2 (colour VU108 = 128 on PRIM 0x7c, ST 0: the texture's corner
+        // texel) blended by the destination alpha (ALPHA 0x11: (Cd - texel) Ad + texel). Where the ground lies within 0.06
+        // under the layers the water turns toward that grey: a thin bright line along the waterline, which moves up and
+        // down the sand with the plane's tide (object + 0x74, 300 game frames). The layers' heights come from the
+        // module's globals (0x3d46b0 step, 0x3d46b8 count, 0x3d46c0 first, 0x3d46c8 / 0x3d46d0 the count's start and
+        // sum), constant in every RAM snapshot taken. Here the layers write the frame's alpha directly, top down, each the
+        // count so far (the deepest one above the ground is the last to pass), the plane keeps the alpha, and the last
+        // pass reads it (checked against a PCSX2 GS dump of the beach). SBC_3D_NO_FOAM=1 leaves it out.
         static const bool noFoam = std::getenv("SBC_3D_NO_FOAM") != nullptr; // a diagnostic
         const bool foam = !noFoam && (rd32(desc + 0x24) & 0xFFu);
         const auto custom = [&](std::vector<Vertex> &&v, auto &&set) {
@@ -2094,11 +2098,21 @@ namespace sbc::draw3d
         }
         if (foam)
         {
-            // PRIM 0x7c (textured), the colour VU108 = 128: the water's texel itself (modulated by 1.0).
+            // PRIM 0x7c (textured), the colour VU108 = 128 (the texel modulated by 1.0). Its ST are all 0 (mode 2 sends no texture coordinates): every pixel takes the sphere map's corner texel, the
+            // light grey outside the disc (136, 139, 140), so the shallow strip turns grey: the PS2's bright line along the
+            // waterline, which rises and falls with the plane's tide. SBC_3D_FOAM_SHOW=ad draws white by the count instead
+            // (white where few layers passed; a diagnostic).
+            static const bool showAd = [] {
+                const char *show = std::getenv("SBC_3D_FOAM_SHOW");
+                return show && std::strcmp(show, "ad") == 0;
+            }();
             for (Vertex &v : water)
-                v.rgba = 0x80808080u;
+            {
+                v.rgba = showAd ? 0x80ffffffu : 0x80808080u;
+                v.u = v.v = 0.0f;
+            }
             const size_t before = g_meshes.size();
-            keep(toScreen, tex, std::move(water), tex.texture != nullptr, nullptr, false);
+            keep(toScreen, tex, std::move(water), tex.texture != nullptr && !showAd, nullptr, false);
             for (size_t i = before; i < g_meshes.size(); ++i)
             {
                 Material &m = g_meshes[i].material;
