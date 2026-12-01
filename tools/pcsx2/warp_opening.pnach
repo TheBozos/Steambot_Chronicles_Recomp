@@ -1,0 +1,12 @@
+gametitle=Steambot Chronicles (SLUS-21344) - port reference: New Game loads another stage instead of the beach
+
+// For PS2 reference frames of a map the story does not reach early (docs/RECOMP_NOTES.md): copy to PCSX2's cheats
+// folder as SLUS-21344_9F391882.pnach and enable cheats for the game (gamesettings/SLUS-21344_9F391882.ini:
+// [EmuCore] EnableCheats = true). While the stage is the beach's opening (area 1 at 0x57c170, entrance 10 at
+// 0x57c180) it is made area 19 (0x13), map 3, entrance 0; edit the three writes for another map. The port does the
+// same with SBC_WARP_OPENING=19:3:0.
+patch=1,EE,E0040001,extended,0057C170
+patch=1,EE,E003000A,extended,0057C180
+patch=1,EE,2057C170,extended,00000013
+patch=1,EE,2057C178,extended,00000003
+patch=1,EE,2057C180,extended,00000000

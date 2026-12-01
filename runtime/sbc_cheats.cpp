@@ -218,6 +218,24 @@ namespace sbc::cheats
                 }
             }
         }
+        // SBC_WARP_OPENING=<area>:<sub-map>:<entrance>: New Game's first stage (the beach's opening, area 1 entrance 10)
+        // made that one instead, as PCSX2's reference cheat does it (tools/pcsx2/warp_opening.pnach): the same start on
+        // both for comparisons.
+        if (static const char *e = std::getenv("SBC_WARP_OPENING"); e)
+        {
+            int32_t area, entry;
+            std::memcpy(&area, ram + kStageArea, 4);
+            std::memcpy(&entry, ram + kStageEntry, 4);
+            int to[3];
+            if (area == 1 && entry == 10 && std::sscanf(e, "%d:%d:%d", &to[0], &to[1], &to[2]) == 3)
+            {
+                std::memcpy(ram + kStageArea, &to[0], 4);
+                std::memcpy(ram + kStageSub, &to[1], 4);
+                std::memcpy(ram + kStageEntry, &to[2], 4);
+                std::printf("[sbc:cheats] the opening's stage made area %d, map %d, entrance %d (frame %llu)\n", to[0], to[1],
+                            to[2], static_cast<unsigned long long>(frame));
+            }
+        }
         // SBC_WARP=<frame>:<area>:<sub-map>:<entrance>: a warp requested at that frame (tests).
         // Several, comma-separated.
         if (static const char *e = std::getenv("SBC_WARP"); e)

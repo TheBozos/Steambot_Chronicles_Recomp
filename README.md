@@ -71,6 +71,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-11-30-indoor-arena.png" width="400" alt="The indoor arena under its steel roof: the ring girl holds up a BATTLE 1 sign, rocks and a ramp on the sand">
   <img src="docs/screenshots/2026-11-30-arena-pause-grab.png" width="400" alt="The arena's PAUSE menu, Return to Title Screen and Resume, over a still, darkened copy of the arena">
   <br><sub>2026-11-30: the indoor arena (M_03_02), which used to stop the port. The game copies the screen for its menus with sceGsExecStoreImage; the port now answers that with the picture it presents, and the pause menu is drawn over that copy.</sub>
+
+  <img src="docs/screenshots/2026-12-01-seafront-platform.png" width="400" alt="The Trotmobile from behind on a flat grey platform at the seafront, the lighthouse and moored ships ahead">
+  <br><sub>2026-12-01: the seafront (M_19_03). The camera sits inside one of the level's boxes, and the port drew that box's inside faces over the whole view; it now culls them as the PS2's VU program does, including triangles that reach behind the camera.</sub>
 </div>
 
 ## Building

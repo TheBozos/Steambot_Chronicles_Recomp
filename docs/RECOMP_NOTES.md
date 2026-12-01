@@ -379,8 +379,7 @@ code that uses them:
   0x12f380 looks it up), the position at +0x10, the rotation at +0x20. Entrance 0 is in every map and started play in
   each of the 23 (warps from the beach); entrance 10 is the story's: the beach's opening, Nefroburg's "Let's go to my
   house". The other maps: M_03_03 / 03_04 / 09_02 / 09_03 / 14_02 / 14_03 / 16_02 / 19_03 load into play at entrance 0
-  (a canal street, rooms, a rooftop, Neuhafen's arena and a kitchen, a street, a seafront; 19_03's ground is drawn
-  flat grey). M_19_02 stays black: warped to from the story's opening it does not fit in the EE's memory, the game's
+  (a canal street, rooms, a rooftop, Neuhafen's arena and a kitchen, a street, a seafront). M_19_02 stays black: warped to from the story's opening it does not fit in the EE's memory, the game's
   own allocations over the same files (left out of the list). Its DAT is 10.8 MB; StageLoad keeps nearly all of it in
   RAM: the overlay's leftover (ShadowRamOvLay, 0x67e680-0x8cf700) fills and 7.4 MB spill into the main heap (M_19_03:
   1.3 MB), so every later level sits 6.3 MB higher. MapInitSystem then carves its pools (MemblkInit 0x25f4a0 from
@@ -402,6 +401,23 @@ code that uses them:
   2D, before the settings window) back, averaged to 320 x 224, and it is laid out in those buffers as 0x27fb60 would.
   Headless (nothing presents) the buffers are left as they are. Before this the engine's sceGsExecStoreImage threw
   and the port stopped there.
+  M_19_03 (the seafront) at entrance 0 drew flat grey over everything below the horizon, the player's Trotmobile
+  too. Compared with PCSX2 from the same start (a cheat that turns New Game's first stage into 19:3:0,
+  `tools/pcsx2/warp_opening.pnach`; `SBC_WARP_OPENING=19:3:0` does the same in the port): the PS2 shows a flat,
+  untextured light-grey platform under the player (prim 0x6792b0, a cube 0..-1 drawn twice, 100 x 10 x 100 at
+  (100, 10, 60) and 100 x 10 x 90 at (120, 0, -30)), and the stone quay beyond. The camera (120.5, -4.5, 10) is inside
+  the second box. The IMD programs cull back faces in the object's space (L_2250 for stride 3, L_1250 for 4:
+  (v1 - v0) x (v2 - v0) dotted with v2 - VU 117, times the strip flag and VU 109.y; a batch with no triangle left is
+  skipped), so from inside a closed box nothing is drawn; the port's cull compared screen areas and kept every triangle
+  with a corner behind the camera, so the box's inside faces covered the view. It now takes the determinant of the
+  corners' (x, y, w), the screen area times the three w, whose sign holds behind the camera: det(A) x dot(N, p0 - eye),
+  the VU's test with the camera as the eye. Still different from the PS2 there: the platform's top is pinkish where the
+  PS2's is neutral (137,123,125 against 148,151,153), and past the platform's edge the PS2 shows a paved surface hiding
+  the sea and the ships' hulls where the port shows open water (not one of the culled meshes: the stone wall 0x7ff9e0
+  at x 93, faces away and the same test culls it on the PS2).
+  `SBC_3D_PICK=<kick>:<x>:<y>` lists the meshes over a pixel with their w,
+  `SBC_TRACE_OBJECTS=<kick>` prints the camera and each object's matrix, `SBC_TRACE_VERTS=<prim>` a primitive's raw
+  vertices, `SBC_TRACE_TEXTURE_FAILS=1` the textures not decoded.
   `SBC_WARP=<frame>:<area>:<map>:<entrance>[,...]`, `SBC_TRACE_ENTRANCES=1`.
   Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
   ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken

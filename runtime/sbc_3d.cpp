@@ -35,6 +35,18 @@ namespace sbc::draw3d
 {
     namespace
     {
+        // SBC_3D_PICK's frame: the first one from the given kick on.
+        bool pickKick(unsigned long long kick)
+        {
+            static unsigned long long chosen = ~0ull;
+            if (chosen == ~0ull && render::frames() >= kick)
+            {
+                chosen = render::frames();
+                std::printf("[sbc:pick] kick %llu\n", chosen);
+            }
+            return render::frames() == chosen;
+        }
+
         using bozo::render::Material;
         using bozo::render::Renderer;
         using bozo::render::Texture;
@@ -631,6 +643,19 @@ namespace sbc::draw3d
         {
             const uint32_t bytes = stride * 8u;
             const float scale = static_cast<float>(rd16(at + 8 + 6)) / 32768.0f;
+            // SBC_TRACE_VERTS=<primitive>: its batches' first vertices as the VIF data holds them, once each (a diagnostic).
+            if (const char *e = SBC_ENV("SBC_TRACE_VERTS"); e && std::strtoul(e, nullptr, 16) == g_currentPrim)
+                if (static int printed = 0; printed++ < 6)
+                {
+                    std::printf("[sbc:verts] %08x batch %u vertices stride %u at %08x:\n", g_currentPrim, count, stride, at);
+                    for (uint32_t i = 0; i < count && i < 4; ++i)
+                    {
+                        std::printf("[sbc:verts]  ");
+                        for (uint32_t w = 0; w < stride * 4; ++w)
+                            std::printf(" %5d", static_cast<int16_t>(rd16(at + i * bytes + w * 2)));
+                        std::printf("\n");
+                    }
+                }
             std::vector<Vertex> s(count);
             for (uint32_t i = 0; i < count; ++i)
             {
@@ -833,6 +858,47 @@ namespace sbc::draw3d
             triangles.insert(triangles.end(), pieces.begin(), pieces.end());
             if (triangles.empty())
                 return;
+            // SBC_3D_PICK=<kick>:<x>:<y>: in the first frame from that kick on, each mesh with a triangle over the screen
+            // pixel (x, y) of 640 x 448 (the GS's 1728 + x, 1824 + y), after the near clip and the cull: which primitive
+            // draws there, and at what w (a diagnostic).
+            if (static const char *pick = std::getenv("SBC_3D_PICK"); pick)
+            {
+                unsigned long long kick = 0;
+                float px = 0, py = 0;
+                if (std::sscanf(pick, "%llu:%f:%f", &kick, &px, &py) == 3 && pickKick(kick))
+                {
+                    const float gx = 1728.0f + px, gy = 1824.0f + py;
+                    for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+                    {
+                        float sx[3], sy[3], sw[3];
+                        bool behind = false;
+                        for (int c = 0; c < 3; ++c)
+                        {
+                            const Vertex &v = triangles[i + c];
+                            const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                            behind = behind || w <= 0;
+                            sw[c] = w;
+                            sx[c] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w;
+                            sy[c] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w;
+                        }
+                        if (behind)
+                            continue;
+                        const auto edge = [&](int a, int b) { return (sx[b] - sx[a]) * (gy - sy[a]) - (sy[b] - sy[a]) * (gx - sx[a]); };
+                        const float e0 = edge(0, 1), e1 = edge(1, 2), e2 = edge(2, 0);
+                        if (!((e0 >= 0 && e1 >= 0 && e2 >= 0) || (e0 <= 0 && e1 <= 0 && e2 <= 0)))
+                            continue;
+                        const Vertex &v = triangles[i];
+                        std::printf("[sbc:pick] w %.2f %.2f %.2f bucket %u fogged %d\n", sw[0], sw[1], sw[2], g_bucket, fogged ? 1 : 0);
+                        std::printf("[sbc:pick] prim %08x type %u flags %08x TEXimage %08x textured %d lit %d: %zu triangles, "
+                                    "hit (%.0f,%.0f) (%.0f,%.0f) (%.0f,%.0f) rgba %08x uv %.3f %.3f / %.3f %.3f / %.3f %.3f\n",
+                                    g_currentPrim, rd32(g_currentPrim), rd32(g_currentPrim + 8), g_textureImage, textured ? 1 : 0,
+                                    lit ? 1 : 0, triangles.size() / 3, sx[0] - 1728, sy[0] - 1824, sx[1] - 1728, sy[1] - 1824,
+                                    sx[2] - 1728, sy[2] - 1824, v.rgba, triangles[i].u, triangles[i].v, triangles[i + 1].u,
+                                    triangles[i + 1].v, triangles[i + 2].u, triangles[i + 2].v);
+                        break;
+                    }
+                }
+            }
             // SBC_TRACE_BIG=<kick>: the meshes with a triangle over 20,000 pixels on screen (what covers the view).
             if (const char *e = SBC_ENV("SBC_TRACE_BIG"); e && render::frames() == std::strtoull(e, nullptr, 0))
             {
@@ -1088,6 +1154,23 @@ namespace sbc::draw3d
             return o;
         }
 
+        // A triangle's facing on screen: the determinant of its corners' (x, y, w) after the matrix, which is the screen
+        // area (positive for the front faces) times the three w. Unlike the area of the divided corners its sign holds
+        // when corners lie behind the camera (w < 0): the camera's side of the triangle's plane, as the VU's test.
+        float facing(const Matrix matrix, const Vertex *v)
+        {
+            static const int columns[3] = {0, 1, 3}; // x, y, w
+            float h[3][3];
+            for (int c = 0; c < 3; ++c)
+                for (int j = 0; j < 3; ++j)
+                {
+                    const int col = columns[j];
+                    h[c][j] = v[c].x * matrix[0][col] + v[c].y * matrix[1][col] + v[c].z * matrix[2][col] + matrix[3][col];
+                }
+            return h[0][0] * (h[1][1] * h[2][2] - h[1][2] * h[2][1]) - h[0][1] * (h[1][0] * h[2][2] - h[1][2] * h[2][0]) +
+                   h[0][2] * (h[1][0] * h[2][1] - h[1][1] * h[2][0]);
+        }
+
         void keepAll(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> (&lists)[4], const uint8_t *spr,
                      const Outline &outline = Outline{}, bool lit = false)
         {
@@ -1099,18 +1182,7 @@ namespace sbc::draw3d
                 for (const auto &list : lists)
                     for (size_t i = 0; i + 2 < list.size(); i += 3)
                     {
-                        float sx[3], sy[3];
-                        bool behind = false;
-                        for (int k = 0; k < 3; ++k)
-                        {
-                            const Vertex &v = list[i + k];
-                            const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
-                            behind = behind || w <= 0;
-                            sx[k] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w;
-                            sy[k] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w;
-                        }
-                        const float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
-                        if (behind || area * side > 0)
+                        if (facing(matrix, &list[i]) * side > 0)
                             continue;
                         all.insert(all.end(), list.begin() + static_cast<std::ptrdiff_t>(i),
                                    list.begin() + static_cast<std::ptrdiff_t>(i + 3));
@@ -1137,8 +1209,10 @@ namespace sbc::draw3d
             // The IMD programs cull back faces (rigid L_2250, skinned L_1bf8): a triangle whose normal, times its strip
             // winding and VU 109.y (1.0 from every driver; -1 for the outline pass), points away from the camera (VU 117)
             // gets the GS's ADC bit and is not drawn. Here the triangles keep one winding (strip()), so the back faces
-            // are the ones whose screen area is not positive. A two-sided board's dark underside, coplanar with its top,
-            // would otherwise cover it. SBC_3D_NO_CULL=1 draws both sides (a diagnostic, the earlier choice).
+            // are the ones facing() does not find positive, those reaching behind the camera too: the camera inside a
+            // closed box (M_19_03's platform at (120, 0, -30)) sees only back faces, and none is drawn. A two-sided
+            // board's dark underside, coplanar with its top, would otherwise cover it. SBC_3D_NO_CULL=1 draws both sides
+            // (a diagnostic, the earlier choice).
             static const bool noCull = std::getenv("SBC_3D_NO_CULL") != nullptr;
             for (uint32_t k = 0; k < 4 && !noCull; ++k)
             {
@@ -1146,18 +1220,7 @@ namespace sbc::draw3d
                 size_t kept = 0;
                 for (size_t i = 0; i + 2 < list.size(); i += 3)
                 {
-                    float sx[3], sy[3];
-                    bool behind = false;
-                    for (int c = 0; c < 3; ++c)
-                    {
-                        const Vertex &v = list[i + c];
-                        const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
-                        behind = behind || w <= 0;
-                        sx[c] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w;
-                        sy[c] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w;
-                    }
-                    const float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
-                    if (!behind && area <= 0)
+                    if (facing(matrix, &list[i]) <= 0)
                         continue;
                     for (int c = 0; c < 3; ++c)
                         list[kept + c] = list[i + c];
@@ -1220,8 +1283,43 @@ namespace sbc::draw3d
                     }
                 }
             if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
-                std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f\n", prim, rd32(prim + 8),
-                            g_textureImage, object[3][0], object[3][1], object[3][2]);
+                if (static bool once = false; !once)
+                {
+                    // The camera: the world point the screen matrix sends to x = y = w = 0 (columns 0, 1, 3).
+                    once = true;
+                    const int col[3] = {0, 1, 3};
+                    float a[3][4];
+                    for (int r = 0; r < 3; ++r)
+                    {
+                        for (int i = 0; i < 3; ++i)
+                            a[r][i] = screen[i][col[r]];
+                        a[r][3] = -screen[3][col[r]];
+                    }
+                    const auto det3 = [](float m[3][3]) {
+                        return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+                               m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+                               m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+                    };
+                    float m[3][3], c[3];
+                    for (int r = 0; r < 3; ++r)
+                        for (int i = 0; i < 3; ++i)
+                            m[r][i] = a[r][i];
+                    const float d = det3(m);
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        for (int r = 0; r < 3; ++r)
+                            for (int i = 0; i < 3; ++i)
+                                m[r][i] = i == k ? a[r][3] : a[r][i];
+                        c[k] = d != 0 ? det3(m) / d : 0;
+                    }
+                    std::printf("[sbc:obj] camera %.3f %.3f %.3f\n", c[0], c[1], c[2]);
+                }
+            if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+                std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f rows %.2f %.2f %.2f / %.2f %.2f "
+                            "%.2f / %.2f %.2f %.2f\n",
+                            prim, rd32(prim + 8), g_textureImage, object[3][0], object[3][1], object[3][2], object[0][0],
+                            object[0][1], object[0][2], object[1][0], object[1][1], object[1][2], object[2][0], object[2][1],
+                            object[2][2]);
             const MaterialTexture t = materialTexture();
             // SBC_3D_SKIP_IMAGES=<TEXimage>,..: those textures' rigid meshes are not drawn (a diagnostic: what draws what).
             if (static const char *skip = std::getenv("SBC_3D_SKIP_IMAGES"); skip && g_textureImage)
@@ -1289,11 +1387,11 @@ namespace sbc::draw3d
                         return v;
                     };
                     std::printf("[sbc:untex]   VU76 %g %g %g %g VU77 %g %g %g %g VU78 %g %g %g %g FOGCOL %llx ALPHA %llx "
-                                "TEST %llx ZBUF %llx FBA %llx\n",
+                                "TEST %llx ZBUF %llx FBA %llx FRAME %llx\n",
                                 f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11],
                                 static_cast<unsigned long long>(reg(0x3d)), static_cast<unsigned long long>(reg(0x42)),
                                 static_cast<unsigned long long>(reg(0x47)), static_cast<unsigned long long>(reg(0x4e)),
-                                static_cast<unsigned long long>(reg(0x4a)));
+                                static_cast<unsigned long long>(reg(0x4a)), static_cast<unsigned long long>(reg(0x4c)));
                 }
                 if (skipUntextured(gsPrim))
                     return;
