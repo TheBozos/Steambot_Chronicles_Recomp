@@ -255,17 +255,24 @@ over the whole screen (FBMSK 0xffff00ff), then 32 huge flat quads (VU88 -4000, s
 - 0.008 to + 0.054 (y down, 0.002 apart), depth tested (GEQUAL) against what is drawn under the water, no depth
 written, each adding ALPHA FIX 3 or 4 (3, 3, 3, 3, 4, ...: 103 in all) to green; a 16-bit copy moves the count into
 the alpha; the plane is drawn with its alpha masked (FBMSK 0xff000000, no alpha test), then again in mode 2 with
-VU108 = 128 on PRIM 0x7c, i.e. its own texel, blended by the destination alpha (ALPHA 0x11: (Cd - texel) Ad + texel).
-Where the ground lies within 0.06 under the surface the water is pulled toward the sphere map's dark middle; on the
-beach that is a thin shoreline (removing the pass from the GS dump changes the open water by 0.0-0.5 levels). The port
-does it per pixel: the layers write the alpha directly, top down (each the count so far, so the deepest one above the
-ground is the last to pass), the plane keeps the alpha (colour mask RGB), and the textured last pass reads it. The
-earlier per-vertex foam (ground from the world's textured triangles, flat grey 128) brightened the shore by 3-9 levels.
+VU108 = 128 on PRIM 0x7c and every ST 0 (3818 vertices in the dump): the sphere map's corner texel, the light grey
+outside its disc (136, 139, 140), blended by the destination alpha (ALPHA 0x11: (Cd - grey) Ad + grey). Where the ground
+lies within 0.06 under the layers the water turns toward that grey: a thin bright line along the waterline (80-88 in
+the dump, 6 pixels at 960 x 720; removing the pass changes the open water by 0.0-0.5 levels). The layers' heights are
+the object's y (+0x74) plus 0.002 x (i - 4), from the module's globals (0x3d46b0 step, 0x3d46b8 count 32, 0x3d46c0
+first -4, 0x3d46c8 start 25, 0x3d46d0 sum 103; constant in every RAM snapshot). The object's y is a tide: -0.90 to
+-1.10 over 300 game frames (600 of PCSX2's), so the line washes up and down the sand, bright on the left of the beach
+in half of the cycle. The port does it per pixel: the layers write the alpha directly, top down (each the count so
+far, so the deepest one above the ground is the last to pass), the plane keeps the alpha (colour mask RGB), and the
+last pass (u, v 0) reads it. The earlier per-vertex foam (ground from the world's textured triangles, flat grey 128)
+brightened the shore by 3-9 levels; a later one sampled the plane's own texel (its dark middle) and drew a dark strip
+where the PS2 draws the line. `SBC_3D_FOAM_SHOW=ad` draws white by the count.
 Compared over the sea's cycle (both sides brighten and darken every 300 game frames; frames 600 apart are in the same
 phase, so a single port frame against a single PS2 frame mostly measures the waves): the water between the horizon
 and the shore is 1.5-4 levels brighter in the port (the haze's rounding: the GS floors each entry's fill, the port
-adds them in float), the shoreline within 1-4. The PS2's shoreline on the left sometimes flashes bright (breaking
-foam, up to 70) where the port stays at 42-48: not found yet.
+adds them in float), the shoreline within 1-4. With the corner texel the port's line follows the PS2's over the cycle
+(same shape and phase; at its peak about 5 pixels higher and, over 10-pixel bands, 81-83 against PCSX2's 73-75, whose
+upscale blurs it).
 
 The toon outlines: a primitive with flags +8 & 0x60000000 (and its DMA tag's byte +8 zero) is drawn first by an
 outline pass (0x2366b0; 0x236aa0 / 0x237140 the variants, treated alike): the same geometry without texture in a flat
