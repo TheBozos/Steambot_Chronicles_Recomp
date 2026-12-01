@@ -273,7 +273,8 @@ and the shore was 1.5-4 levels brighter in the port: the GS fills each haze entr
 (Cs x Ad) >> 7 + Cd, so every entry adds whole levels rounded down, where the port added them in float. Its haze now
 sums the entries' floored integers per depth step (`SBC_HAZE_FLOAT=1` the old way); over the cycle the open water's
 mean is within 1 level of PCSX2's (row by row within +-2, changing sign with the framing), the far scene and the sand
-within 1, the sky 1-2.5 darker (the depth-of-field sprites above). The shoreline is within 1-4. With the corner texel the port's line follows the PS2's over the cycle
+within 1, the sky 1-2.5 darker than the hardware-renderer captures (within 1 of the software replay; the
+depth-of-field sprites above darken it, if anything). The shoreline is within 1-4. With the corner texel the port's line follows the PS2's over the cycle
 (same shape and phase; at its peak about 5 pixels higher and, over 10-pixel bands, 81-83 against PCSX2's 73-75, whose
 upscale blurs it).
 
@@ -308,8 +309,14 @@ view of PCSX2's 8400 (the player standing on the board).
 The haze, checked per pixel on that pair: far surfaces match within 1-2 levels; the palette ScrnEffHueAdd builds
 (0x1acf60: alpha (128 - v / 2) x the entry's alpha, the colour bytes 0) is the formula above; its hue passes go out
 through a list (0x58bd20, count at 0x58bde0) a VU1 program sends, not through the bucket. In the bucket the function
-puts three depth-of-field sprites (the frame itself, bilinear, 1/8 over it, Z planes 167846 / 333943 / 33553350 on the
-PSMZ32 buffer; not drawn by the port, +0.5 to 1.5 levels in smooth areas) and a Z clear. `SBC_TRACE_HAZE` prints the
+puts three depth-of-field sprites and a Z clear. Each sprite reads the frame back (TEX0 TBP 0x1180 = FBP 0x8c,
+bilinear, UV 2..638 x 2..446 stretched over 640 x 448), TFX 3 (HIGHLIGHT2: the texel + Af, vertex (128, 128, 128, 4)),
+ALPHA 0x64 FIX 16 ((Cs - Cd) x 16 >> 7 + Cd: an eighth, floored; the +4 makes it round), depth tested GEQUAL without
+writing at Z 33553350, 333943 and 167846 (all but the nearest pixels, then the far ones twice more). The packets sit in
+RAM as the game builds them (beside ScrnEffHueAdd's bucket writes). Measured on a PCSX2 GS dump replayed in the
+software renderer with their FIX set to 0: they soften far edges and darken slightly (sky -0.2, the far scene and the
+open water -0.5, the shore -0.3, the near sand 0; 96 % of pixels within 7 levels, most within 2). Not drawn by the port.
+The port's sky matches the software replay within a level; PCSX2's hardware-renderer captures read about 2 brighter. `SBC_TRACE_HAZE` prints the
 haze table, `SBC_TRACE_HAZE_ORDER=<kick>` the meshes around the haze (a probe at 0x1af6a0), `SBC_TRACE_WATER=<kick>`
 a water plane's material, texture (to build/water_texture.pam), packet pointer, depth and texture coordinates by
 screen row, its mesh's GS state and the projected grid (build/water_grid_<object>.txt), `SBC_TRACE_WAVES=<every>` the
