@@ -242,25 +242,30 @@ material's +0x38), 0x13f1fc (material VU 56-58 and lights staged; s5 the object,
 the descriptor's height field (+0x74, +0x60 x +0x64 vertices, +0x6c bytes a row, the origin at +0x30, the cell at
 +0x40): P = (x0 + k cell, y0 + H[r][k], z0 + r cell), the normal from the neighbours as 0x140940 makes it, the texture
 mapped by the reflected eye vector (s, t = 0.5 + 0.5 (Rx, Rz)(Rx^2 + Rz^2)), colour diffuse x VU56 + VU57 + specular x
-VU58, alpha VU56.w, no fog. Its shore foam (descriptor +0x24) counts, into the frame's alpha, which of 32 flat layers
-0.002 apart are above the ground (Ad = (25 + 103 n / 32) / 128), then blends the plane in grey by it (Cd Ad + grey
-(1 - Ad)): here the ground's height under each water vertex comes from the world's rigid triangles (world space,
-cached per plane, the topmost surface no more than 1 above the sea), and a grey copy of the plane carries 1 - Ad as
-its alpha. `SBC_3D_NO_WATER`, `SBC_3D_NO_FOAM` turn them off.
+VU58, alpha VU56.w, no fog, depth written (TEST 0x5000d: alpha > 0). `SBC_3D_NO_WATER`, `SBC_3D_NO_FOAM` turn the
+planes and the foam off.
 The plane's colour kernel (L_12c0 in 0x3c6e20, entry 0x2d0 = mode 0) is the formula above term for term; entry 0x2e0
-(mode 1) gives colour 0 and 0x2f0 (mode 2) the flat VU108 (the foam's layers and grey). Its normal is (slope x, VU89.y,
-slope z) normalized, VU89 = (0, -cell, 0, 1) from 0x13e9e0 (VU 86-92: GIF tags, origin, normal y, grid steps); the
-slopes come from 0x140940 (x 4096, no normalization there). The texture is a 128 x 128 sphere map, dark in the middle
-(30) and grey at the rim (106), its alpha 83 to 127. What the game sends for the foam, from its chain (kick 8700 on the
-beach): the frame's green set to 25 over the whole screen (FBMSK 0xffff00ff), then 32 huge flat quads (VU88 -4000,
-steps of 8000) from the plane's height - 0.008 to + 0.054 (y down, 0.002 apart), depth tested (GEQUAL) against the
-ground with no depth written, each adding ALPHA FIX 3 or 4 (3, 3, 3, 3, 4, ...: 103 in all) to green; the plane then
-with its alpha masked (FBMSK 0xff000000), and again in grey 128 (mode 2) with ALPHA 0x11, (Cd - Cs) Ad + Cs. A 16-bit
-copy (PSMCT16S sprites 8 pixels wide, u + 8, FBMSK 0x7f073fff: a byte for byte green to alpha) writes FBP 0 from the
-frame at FBP 0x8c, so how the count reaches the alpha the grey reads is not settled: drawn per pixel with Ad = the
-count, the grey is a band about 20 pixels wide where the PS2 shows a line, so the port keeps its per-vertex foam.
-Measured against PCSX2 averaged over the sea's 600-frame cycle: the water between the horizon and the shore is 3 to 6
-levels brighter in the port, the shoreline about 10 (half of it the foam).
+(mode 1) gives colour 0 and 0x2f0 (mode 2) the flat VU108. Its normal is (slope x, VU89.y, slope z) normalized, VU89 =
+(0, -cell, 0, 1) from 0x13e9e0 (VU 86-92: GIF tags, origin, normal y, grid steps); the slopes come from 0x140940 (x 4096,
+no normalization there); its screen transform is VU 48-51 x the object (setup 0x068-0x0f0 into VU 44-47; VU 32-35 is
+only the clip test). The texture is a 128 x 128 sphere map, dark in the middle (30) and grey at the rim (106), its
+alpha 83 to 127.
+The shore foam (descriptor +0x24), from the game's chain and a PCSX2 GS dump of the beach: the frame's green set to 25
+over the whole screen (FBMSK 0xffff00ff), then 32 huge flat quads (VU88 -4000, steps of 8000) from the plane's height
+- 0.008 to + 0.054 (y down, 0.002 apart), depth tested (GEQUAL) against what is drawn under the water, no depth
+written, each adding ALPHA FIX 3 or 4 (3, 3, 3, 3, 4, ...: 103 in all) to green; a 16-bit copy moves the count into
+the alpha; the plane is drawn with its alpha masked (FBMSK 0xff000000, no alpha test), then again in mode 2 with
+VU108 = 128 on PRIM 0x7c, i.e. its own texel, blended by the destination alpha (ALPHA 0x11: (Cd - texel) Ad + texel).
+Where the ground lies within 0.06 under the surface the water is pulled toward the sphere map's dark middle; on the
+beach that is a thin shoreline (removing the pass from the GS dump changes the open water by 0.0-0.5 levels). The port
+does it per pixel: the layers write the alpha directly, top down (each the count so far, so the deepest one above the
+ground is the last to pass), the plane keeps the alpha (colour mask RGB), and the textured last pass reads it. The
+earlier per-vertex foam (ground from the world's textured triangles, flat grey 128) brightened the shore by 3-9 levels.
+Compared over the sea's cycle (both sides brighten and darken every 300 game frames; frames 600 apart are in the same
+phase, so a single port frame against a single PS2 frame mostly measures the waves): the water between the horizon
+and the shore is 1.5-4 levels brighter in the port (the haze's rounding: the GS floors each entry's fill, the port
+adds them in float), the shoreline within 1-4. The PS2's shoreline on the left sometimes flashes bright (breaking
+foam, up to 70) where the port stays at 42-48: not found yet.
 
 The toon outlines: a primitive with flags +8 & 0x60000000 (and its DMA tag's byte +8 zero) is drawn first by an
 outline pass (0x2366b0; 0x236aa0 / 0x237140 the variants, treated alike): the same geometry without texture in a flat
@@ -296,8 +301,20 @@ through a list (0x58bd20, count at 0x58bde0) a VU1 program sends, not through th
 puts three depth-of-field sprites (the frame itself, bilinear, 1/8 over it, Z planes 167846 / 333943 / 33553350 on the
 PSMZ32 buffer; not drawn by the port, +0.5 to 1.5 levels in smooth areas) and a Z clear. `SBC_TRACE_HAZE` prints the
 haze table, `SBC_TRACE_HAZE_ORDER=<kick>` the meshes around the haze (a probe at 0x1af6a0), `SBC_TRACE_WATER=<kick>`
-a water plane's material, texture (to build/water_texture.pam) and packet pointer, `SBC_TRACE_WAVES=<every>` the
+a water plane's material, texture (to build/water_texture.pam), packet pointer, depth and texture coordinates by
+screen row, its mesh's GS state and the projected grid (build/water_grid_<object>.txt), `SBC_TRACE_WAVES=<every>` the
 height field's spread.
+PCSX2 GS dumps settle what the PS2 draws exactly: Shift+F8 (GSDumpSingleFrame) posted at a frame of the route writes
+Documents/PCSX2/snaps/*.gs.zst (zstd; 0xFFFFFFFF, header size, a 9-word header, then the 4 MB GS state, 8 KB of
+registers and the packets: 0 transfer, 1 vsync, 2 readFIFO2, 3 registers; every transfer is recorded as path 3).
+`pcsx2-qt.exe -batch -- <dump>` replays it in the renderer the ini names, so one frame can be drawn by the hardware and
+the software renderer (they agree within 0.6 levels on the beach), and a patched copy shows the frame without some
+draws (Z 0 on a draw's XYZF2 vertices, FBMSK 0xffffffff on its FRAME). Note that PCSX2's cheats for Steambot
+(`tools/pcsx2/warp_opening.pnach`, when installed) send New Game to M_19_03: turn them off for the beach.
+The haze checked that way: both entries' CLUTs (uploaded each frame at 0x35c0 / 0x35e0) equal the port's palette at all
+256 D; the depth conversion's CLUTs give D = min(255, 64 hi + lo / 4) over Z's bytes 2 and 1 for p 14, i.e. D = Z >>
+(24 - p) as the port has it (p is 13 or 14 depending on the frame); the fill colours are (255, 202, 175) and
+(79, 70, 91); the water's vertex depths, colours, texture coordinates and texture match the port's.
 
 Vertex colours and lights (the types 72 / 73 microcode, MPG 0x3cd3f0): a type-72 primitive with flags +8 & 0x400
 runs program mode 3 (0x880 / 0x890; L_2018 then L_29f0), whose vertex colour is the second vector's x, y, z as
