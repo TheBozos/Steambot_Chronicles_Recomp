@@ -598,6 +598,16 @@ namespace sbc::draw3d
         // and the vertices, which the VU program uses as they are, VU 110.y being 0) rather than V4-16 integers (types
         // 72, 73: the GIF tags, then an UNPACK V4-16 to VU 2 that L_1000 turns to floats with the batch's scale).
         bool g_wideBatch = false;
+        // The batch's GIF tag sets PRIM (PRE) without IIP: the GS shades each triangle flat, in its last vertex's colour
+        // (the one that kicks it). M_19_03's platform (PRIM 0x64): a cube whose corners carry each face's normal in turn,
+        // so a face's corners are lit differently; the PS2 shows each face in one colour. SBC_3D_ALWAYS_GOURAUD=1
+        // interpolates them anyway (a diagnostic, the earlier choice).
+        bool g_flatBatch = false;
+        bool flatPrim(uint32_t tagHigh)
+        {
+            static const bool gouraud = std::getenv("SBC_3D_ALWAYS_GOURAUD") != nullptr;
+            return !gouraud && ((tagHigh >> 14) & 1u) && !((tagHigh >> 15) & 0x8u);
+        }
         float f32At(uint32_t a)
         {
             const uint32_t u = rd32(a);
@@ -627,6 +637,7 @@ namespace sbc::draw3d
         {
             const uint32_t end = tag + 0x10 + (rd32(tag) & 0xFFFFu) * 16u;
             uint32_t at = tag + 8, nloop = 0, prim = 0;
+            bool flat = false;
             while (at < end)
             {
                 const uint32_t code = rd32(at), cmd = (code >> 24) & 0x7Fu, imm = code & 0xFFFFu, num = (code >> 16) & 0xFFu;
@@ -645,20 +656,26 @@ namespace sbc::draw3d
                         // Types 64 / 65: the GIF tags and the batch's float vertices in one (VU 0, 1, then 2 on).
                         const uint32_t count = rd32(at) & 0x7FFFu;
                         g_wideBatch = true;
+                        g_flatBatch = flatPrim(rd32(at + 4));
                         take(count, (n - 2u) / count, at + 32u, (rd32(at + 4) >> 15) & 0x7FFu);
-                        g_wideBatch = false;
+                        g_wideBatch = g_flatBatch = false;
                         nloop = 0;
                     }
                     else if (cmd == 0x6Cu && (imm & 0x3FFu) == 0) // the batch's GIF tags: NLOOP, PRIM
                     {
                         nloop = rd32(at) & 0x7FFFu;
                         prim = (rd32(at + 4) >> 15) & 0x7FFu;
+                        flat = flatPrim(rd32(at + 4));
                         if (traceChain())
                             std::printf("[sbc:chain]     batch %08x GIF tag %08x %08x %08x %08x PRE %u PRIM %03x\n", g_currentPrim,
                                         rd32(at), rd32(at + 4), rd32(at + 8), rd32(at + 12), (rd32(at + 4) >> 14) & 1u, prim);
                     }
                     else if (cmd == 0x6Du && nloop && n >= nloop * 3u) // the vertices
+                    {
+                        g_flatBatch = flat;
                         take(nloop, n / nloop, at, prim);
+                        g_flatBatch = false;
+                    }
                     at += words * 4u;
                     continue;
                 }
@@ -786,6 +803,9 @@ namespace sbc::draw3d
                 triangles.push_back(s[flag < 0 ? i - 1 : i - 2]);
                 triangles.push_back(s[flag < 0 ? i - 2 : i - 1]);
                 triangles.push_back(s[i]);
+                if (g_flatBatch) // the kick vertex's colour for the whole triangle
+                    for (size_t k = triangles.size() - 3; k < triangles.size() - 1; ++k)
+                        triangles[k].rgba = s[i].rgba;
             }
         }
 
@@ -957,6 +977,10 @@ namespace sbc::draw3d
                                     lit ? 1 : 0, triangles.size() / 3, sx[0] - 1728, sy[0] - 1824, sx[1] - 1728, sy[1] - 1824,
                                     sx[2] - 1728, sy[2] - 1824, v.rgba, triangles[i].u, triangles[i].v, triangles[i + 1].u,
                                     triangles[i + 1].v, triangles[i + 2].u, triangles[i + 2].v);
+                        std::printf("[sbc:pick] object corners (%.3f %.3f %.3f) (%.3f %.3f %.3f) (%.3f %.3f %.3f) rgba %08x %08x %08x\n",
+                                    triangles[i].x, triangles[i].y, triangles[i].z, triangles[i + 1].x, triangles[i + 1].y,
+                                    triangles[i + 1].z, triangles[i + 2].x, triangles[i + 2].y, triangles[i + 2].z,
+                                    triangles[i].rgba, triangles[i + 1].rgba, triangles[i + 2].rgba);
                         break;
                     }
                 }

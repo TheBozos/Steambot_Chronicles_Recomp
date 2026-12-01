@@ -423,9 +423,13 @@ code that uses them:
   the VU's test with the camera as the eye. Past the platform's edge the PS2 shows a paved quay hiding the sea and the
   ships' hulls: type-65 meshes (0x71c580, 0x71df60) with float vertices, which the port now reads (above), and whose
   prelit colour mode 0 lights (it came out 1.37 x too bright unlit; now within 2 levels: 106,107,105 against
-  104,105,103). Still different there: the platform's top (type 72) is pinkish where the PS2's is neutral
-  (140,132,133 against 148,151,153). `SBC_3D_NO_CULL_PRIMS=<prim>,..` draws those primitives' both sides.
-  `SBC_3D_PICK=<kick>:<x>:<y>` lists the meshes over a pixel with their w,
+  104,105,103). The platform's top came out pinkish (140,132,133 against 148,151,153): the cube's corners carry each
+  face's normal in turn, so a face's three corners are lit differently (the top's two at 149,151,153 by the sun, one
+  side's at 135,119,120 by the pink second light), and the port blended them. Its batches' GIF tag sets PRIM 0x64,
+  IIP 0: the GS shades each triangle flat, in the colour of the vertex that kicks it (the strip's last). The port now
+  does the same for every batch whose tag sets PRIM without IIP (`SBC_3D_ALWAYS_GOURAUD=1` blends them anyway): the
+  platform is now within one level (149,151,153). `SBC_3D_NO_CULL_PRIMS=<prim>,..` draws those primitives' both sides.
+  `SBC_3D_PICK=<kick>:<x>:<y>` lists the meshes over a pixel with their w and the hit triangle's object-space corners,
   `SBC_TRACE_OBJECTS=<kick>` prints the camera and each object's matrix, `SBC_TRACE_VERTS=<prim>` a primitive's raw
   vertices, `SBC_TRACE_TEXTURE_FAILS=1` the textures not decoded.
   `SBC_WARP=<frame>:<area>:<map>:<entrance>[,...]`, `SBC_TRACE_ENTRANCES=1`.
