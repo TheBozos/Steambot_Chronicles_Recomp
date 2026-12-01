@@ -173,12 +173,28 @@ namespace sbc::draw2d
         std::shared_ptr<const Texture> textureOf(uint32_t image)
         {
             const Transfer t = transferOf(rd32(image));
+            // SBC_TRACE_TEXTURE_FAILS=1: each TEXimage not decoded, once, with what its packet holds.
+            static const bool fails = std::getenv("SBC_TRACE_TEXTURE_FAILS") != nullptr;
+            static std::unordered_map<uint32_t, bool> failed;
             if (!t.valid)
+            {
+                if (fails && !failed[image])
+                {
+                    failed[image] = true;
+                    const uint32_t packet = rd32(image);
+                    std::printf("[sbc:2d] texture %08x: no transfer found in packet %08x (format %02x %ux%u):", image, packet,
+                                t.psm, t.width, t.height);
+                    for (uint32_t q = 0; q < 8 && packet; ++q)
+                        std::printf(" %08x%08x_%08x%08x", rd32(packet + q * 16u + 12), rd32(packet + q * 16u + 8),
+                                    rd32(packet + q * 16u + 4), rd32(packet + q * 16u));
+                    std::printf("\n");
+                }
                 return nullptr;
+            }
             const uint32_t bpp = bitsPerPixel(t.psm);
             if (!bpp || static_cast<uint64_t>(t.width) * t.height * bpp / 8 > t.bytes)
             {
-                if (trace())
+                if (trace() || (fails && !failed[image] && (failed[image] = true)))
                     std::printf("[sbc:2d] texture %08x: format %02x %ux%u in %u bytes not decoded\n", image, t.psm, t.width,
                                 t.height, t.bytes);
                 return nullptr;
