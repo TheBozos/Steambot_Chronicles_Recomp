@@ -88,6 +88,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-02-neuhafen-gate-brick.png" width="400" alt="Neuhafen's gate again: the brick building on the right is now grey-blue brick with its riveted band, no longer a near-black block">
   <img src="docs/screenshots/2026-12-02-beach-wreck-prelit.png" width="400" alt="Vanilla on the beach facing the wrecked ship, the rocks and the ship's hull lighter than before">
   <br><sub>2026-12-02: prelit buildings and rocks. Meshes with a colour per vertex and flag 0x400 run a fixed microcode entry that never lights them: the colour stored in the model is the colour drawn. The port lit them with the scene's lights, which at Neuhafen's dusk made the brick buildings near black; on the beach the wreck and the rocks were about 10 levels too dark. Both now match PCSX2 within about 2 to 3 levels.</sub>
+
+  <img src="docs/screenshots/2026-12-02-convoy-haze.png" width="400" alt="The Trotmobile beside a convoy of steam wagons under a cream sky, the hills and the ground soft in a warm haze">
+  <img src="docs/screenshots/2026-12-02-convoy-haze-before.png" width="400" alt="The same view before: a pale blue sky, black hills and a black ground">
+  <br><sub>2026-12-02: the convoy (M_07_01) with its haze (left) and before (right). The game's screen fills come in seven blends and two strengths (by depth, or fixed); the port drew only the additive one by depth, which is the beach's. A fill is now a one-colour palette, drawn by the same native pass as the colour grading: this map's lerp toward pale cyan by depth and its two fixed adds give the cream sky and the haze, as on PCSX2.</sub>
 </div>
 
 ## Building

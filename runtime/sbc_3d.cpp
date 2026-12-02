@@ -2328,6 +2328,24 @@ namespace sbc::draw3d
             }
             return texture;
         }
+
+        // A Fill's colour (kind 0) as a palette of 256 equal entries (R in the low byte, alpha 0x80): the palette pass then
+        // draws the fill with the GS's own blend in bytes, whatever the entry's blend and mode.
+        std::shared_ptr<const Texture> solidPalette(uint32_t rgb)
+        {
+            static std::map<uint32_t, std::shared_ptr<Texture>> made;
+            std::shared_ptr<Texture> &texture = made[rgb];
+            if (!texture)
+            {
+                texture = std::make_shared<Texture>();
+                texture->width = 256;
+                texture->height = 1;
+                texture->rgba.assign(256, 0x80000000u | (rgb & 0xFFFFFFu));
+                texture->key = 0x5342434600000000ull | (rgb & 0xFFFFFFu); // "SBCF" and the colour
+                texture->version = 1;
+            }
+            return texture;
+        }
     } // namespace
 
     // ScrnEffHueAdd (0x1af6a0, each frame; the object at *(0x58bdf0)): the game turns the depth buffer into
@@ -2456,13 +2474,14 @@ namespace sbc::draw3d
             if (!g_ram[e + 8])
                 continue;
             const uint32_t blend = rd32(e), kind = rd32(e + 0xc), mode = rd32(e + 0x20), flags = rd32(e + 0x2c);
-            if (kind == 0 && blend == 2 && mode == 1)
+            // A Fill's colour: the entry's HSV (degrees, 0..1, 0..1) to RGB (0x1ad9c0), 0..1 before the bytes.
+            float rgb[3] = {0, 0, 0}, lift = 0;
+            if (kind == 0)
             {
-                // HSV (degrees, 0..1, 0..1) to RGB (0x1ad9c0).
                 const float h = f32(e + 0x14), s = f32(e + 0x18), v = f32(e + 0x1c);
                 const float c = v * s, hh = std::fmod(h < 0 ? h + 360.0f : h, 360.0f) / 60.0f;
-                const float x = c * (1 - std::fabs(std::fmod(hh, 2.0f) - 1)), m = v - c;
-                float rgb[3];
+                const float x = c * (1 - std::fabs(std::fmod(hh, 2.0f) - 1));
+                lift = v - c;
                 switch (static_cast<int>(hh))
                 {
                 case 0: rgb[0] = c, rgb[1] = x, rgb[2] = 0; break;
@@ -2472,6 +2491,9 @@ namespace sbc::draw3d
                 case 4: rgb[0] = x, rgb[1] = 0, rgb[2] = c; break;
                 default: rgb[0] = c, rgb[1] = 0, rgb[2] = x; break;
                 }
+            }
+            if (kind == 0 && blend == 2 && mode == 1)
+            {
                 float ad[64];
                 destinationAlpha(e, ad);
                 for (int bucket = 0; bucket < 64; ++bucket)
@@ -2482,24 +2504,25 @@ namespace sbc::draw3d
                     static const bool unrounded = std::getenv("SBC_HAZE_FLOAT") != nullptr;
                     for (int k = 0; k < 3; ++k)
                     {
-                        const float colour = std::round(std::clamp(rgb[k] + m, 0.0f, 1.0f) * 255.0f);
+                        const float colour = std::round(std::clamp(rgb[k] + lift, 0.0f, 1.0f) * 255.0f);
                         added[bucket][k] +=
-                            unrounded ? (rgb[k] + m) * ad[bucket] / 128.0f : std::floor(colour * ad[bucket] / 128.0f) / 255.0f;
+                            unrounded ? (rgb[k] + lift) * ad[bucket] / 128.0f : std::floor(colour * ad[bucket] / 128.0f) / 255.0f;
                     }
                 }
                 pending = true;
                 if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)
-                    std::printf("[sbc:haze] entry %u rgb %.3f %.3f %.3f alpha %g global %g flags %x\n", i, rgb[0] + m,
-                                rgb[1] + m, rgb[2] + m, f32(e + 4), global, flags);
+                    std::printf("[sbc:haze] entry %u rgb %.3f %.3f %.3f alpha %g global %g flags %x\n", i, rgb[0] + lift,
+                                rgb[1] + lift, rgb[2] + lift, f32(e + 4), global, flags);
                 continue;
             }
-            // Kinds 1..6 (0x1ae820): the palette's entry at the pixel's luminance (a PSMT8H texture through the CLUT),
+            // The other Fills (FillSys 0x1aee00: the same ALPHA table and C as below, the entry's colour as a sprite) and
+            // kinds 1..6 (0x1ae820): the palette's entry at the pixel's luminance (a PSMT8H texture through the CLUT),
             // blended by the blend's A, B, D (0x3eb800) and, mode 1, the depth's Ad (DAlphaSys first writes it into the
             // frame's alpha), else FIX = 128 x alpha x global. The palette: kind 6 (System) a gradient of the table at
             // 0x3eba80 (entry +0x10; none: the object's identity ramp at +0x2c00), kinds 1..5 the one their per-frame
             // function made at +0x2c00 + (entry + 4) x 0x400.
             const bool dalphaCurve = rd32(e + 0x24) == 0;
-            if (kind < 1 || kind > 6 || blend > 6 || mode > 1 || (mode == 1 && !dalphaCurve) || !palettes())
+            if (kind > 6 || blend > 6 || mode > 1 || (mode == 1 && !dalphaCurve) || !palettes())
             {
                 if (static int traced = 0; traced++ < 4)
                     std::printf("[sbc:3d] screen effect entry %u: blend %u kind %u mode %u not drawn\n", i, blend, kind, mode);
@@ -2544,12 +2567,15 @@ namespace sbc::draw3d
             m.blendFix = mode == 1 ? 0x80 : static_cast<uint8_t>(std::clamp(fix, 0.0f, 255.0f));
             m.colourMask = 7; // FRAME.FBMSK 0xff000000: the frame's alpha kept
             m.imageProcessing = processing;
-            const auto texture = palette(clut);
+            uint32_t fill = 0;
+            for (int k = 0; k < 3; ++k)
+                fill |= static_cast<uint32_t>(std::round(std::clamp(rgb[k] + lift, 0.0f, 1.0f) * 255.0f)) << (8 * k);
+            const auto texture = kind == 0 ? solidPalette(fill) : palette(clut);
             m.tex0 = texture->key;
             renderer.draw(m, identity, quad, 6, texture);
             if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)
-                std::printf("[sbc:haze] entry %u kind %u blend %u (%u %u %u) mode %u fix %u palette %08x\n", i, kind, blend,
-                            form[0], form[1], form[2], mode, m.blendFix, clut);
+                std::printf("[sbc:haze] entry %u kind %u blend %u (%u %u %u) mode %u fix %u palette %08x fill %06x\n", i, kind,
+                            blend, form[0], form[1], form[2], mode, m.blendFix, kind == 0 ? 0u : clut, kind == 0 ? fill : 0u);
         }
         drawFills();
     }
