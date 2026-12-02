@@ -564,6 +564,15 @@ code that uses them:
   red than PCSX2's: a glow (a 64 x 64 dim red radial texture on a 34-unit quad 2.76 in front of the camera, ALPHA 0x48,
   type 72 flags 0x408) whose screen corners lie far outside the GS's 4096-pixel range (-4070, 4264); the GS wraps such
   coordinates, so its coverage differs from the quad's true shape. Not matched: it would mean imitating that wrap.
+  The Fills checked on more maps against PCSX2 (same warp): M_11_01 (a tunnel) comes closer (frame mean 30.6 against
+  PCSX2's 29.3, 32.4 without its Fill). M_21_01 (a vault: entry 0 a System add, palette 114 at FIX 64; entry 1 a System
+  lerp toward the grey S-curve by depth, alpha 1.0, b 2^8.5; entry 2 a black Fill lerp by depth, alpha 1.0, b 2^7.25;
+  p 14.25): its walls now match (6-7 levels, 14-18 before), but PCSX2 keeps the wall lamps warm orange, a bright pool
+  of floor behind the Trotmobile and a stronger halo around it, which the port greys and darkens (the lamp flares are
+  ALPHA 0x48 quads without Z write, in front of a wall at Z about 94700: D 110, where entries 1 and 2 lerp about 51 and
+  45 percent). The lamps were already grey before the Fill (entry 1); why the PS2 lerps them less there is open.
+  (A fractional p is the GS's too: 0x1ad150 builds each Z byte's CLUT from (int) 2^p >> 16 / 8 / 0, so D = Z x 2^p >> 24
+  within a step; M_03_02 and M_17_01 gave no PCSX2 frame at that warp.)
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
