@@ -115,6 +115,9 @@ namespace sbc
             case 0x00301e70u: // native site: addiu sp,sp,-0x110, the town minimap's build (its sprites into textures 27, 28)
             case 0x0030238cu: // native site: ld ra,0x90(sp), the minimap build's end (both of its paths)
                 return draw2d::minimapSite(rdram, ctx, rt, pc);
+            case 0x00261a20u: // native site: addiu sp,sp,-0x50, TexLoadImagePacket2's first instruction (the image it loads)
+                draw3d::textureLoadSite(rdram, ctx, rt, pc);
+                return probe::site(rdram, ctx, rt, pc);
             default: return probe::site(rdram, ctx, rt, pc);
             }
         }

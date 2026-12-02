@@ -559,8 +559,19 @@ code that uses them:
   A map sweep (every map at entrance 0, `build/tmp/sweep_one.sh`) found them on M_07_01 (a lerp toward pale cyan by depth,
   then two FIX adds: the cream sky and the haze over the ground, which was black with a blue sky), M_02_01 and M_23_01
   (a lerp at FIX 3); M_07_01 now matches PCSX2 (mean 114 against 120, the rest the Trotmobile's dust; it was 60).
-  Still open from the sweep: M_23_01's waterfall is flat white (PCSX2: a foamy texture), M_03_03's canals show the sky
-  (no water drawn), M_16_01 stays black with Vanilla in her bind pose.
+  Checked against PCSX2 at the same warp: M_16_01 at entrance 0 is black with Vanilla in her bind pose on the PS2 too
+  (within half a level), and M_03_03's canals show the sky there too. M_03_03's upper-right sky is about 30 levels less
+  red than PCSX2's: a glow (a 64 x 64 dim red radial texture on a 34-unit quad 2.76 in front of the camera, ALPHA 0x48,
+  type 72 flags 0x408) whose screen corners lie far outside the GS's 4096-pixel range (-4070, 4264); the GS wraps such
+  coordinates, so its coverage differs from the quad's true shape. Not matched: it would mean imitating that wrap.
+  Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
+  it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
+  M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
+  TEX0_1 (TBP, PSM, CBP) is not the last TEXimage's +0x58, the port takes the image resident there: from TexGetTEXimage's
+  table (`*(gp-0x7cc0)`, `*(gp-0x7ccc)` entries) or from the images TexLoadImagePacket2 loaded (a native site at its
+  first instruction, `textureLoadSite`). The water plane names its TEXimage itself (the register shadow then holds
+  another draw's TEX0) and skips the lookup. `SBC_3D_TEXIMAGE_ONLY=1` turns it off; `SBC_TRACE_TEX0=1` prints each
+  image found (and TEX0s with none).
   Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
   ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken
   again).
