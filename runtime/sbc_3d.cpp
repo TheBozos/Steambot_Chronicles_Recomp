@@ -737,9 +737,15 @@ namespace sbc::draw3d
                     // sum of max(0, normal . direction) x colour), the material's diffuse and emission left out, then
                     // clamped to 255; mode 1 (unlitMode: an ambient of 1, no light) leaves it as it is.
                     // SBC_3D_PRELIT_UNLIT=1: never lit (a diagnostic, the earlier choice).
+                    // Flags 0x400: the drivers (0x23b654 for 73, 0x235874 for 65) skip the entry table for a fixed entry
+                    // (*(gp - 0x7ec0) 0x390 / 0x3a0; 65's 0x2f0 / 0x300) whose vi2 0x41 / 0x61 (0x1 / 0x21) is mode 1:
+                    // the prelit colour as it is (Neuhafen's brick walls; lit by the night's 0.18 ambient they were
+                    // near black). SBC_3D_PRELIT_LIT_ALWAYS=1 lights them too (a diagnostic, the earlier choice).
+                    static const bool litAlways = SBC_ENV("SBC_3D_PRELIT_LIT_ALWAYS") != nullptr;
+                    const bool fixedUnlit = !litAlways && (rd32(g_currentPrim + 8) & 0x400u) != 0;
                     static const bool prelitUnlit = std::getenv("SBC_3D_PRELIT_UNLIT") != nullptr;
                     float light[3] = {1.0f, 1.0f, 1.0f};
-                    if (lights.on && !lights.toon && !prelitUnlit)
+                    if (lights.on && !lights.toon && !prelitUnlit && !fixedUnlit)
                     {
                         for (int c = 0; c < 3; ++c)
                             light[c] = lights.ambient[c];
@@ -758,9 +764,18 @@ namespace sbc::draw3d
                         const float value = field(v, 3, c, 1.0f) * (c < 3 ? light[c] : 1.0f);
                         o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
                     }
-                    if (static int traced = 0; SBC_ENV("SBC_TRACE_PRELIT") && traced++ < 40)
-                        std::printf("[sbc:prelit] %d %d %d %d -> %08x\n", rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30),
-                                    o.rgba);
+                    // SBC_TRACE_PRELIT=1: the first 40 vertices; =<prim> (hex): that primitive's, with its normal and light.
+                    if (const char *e = SBC_ENV("SBC_TRACE_PRELIT"); e)
+                    {
+                        static int traced = 0;
+                        const uint32_t only = static_cast<uint32_t>(std::strtoul(e, nullptr, 16));
+                        if (only > 1 ? only == g_currentPrim && traced++ < 24 : traced++ < 40)
+                            std::printf("[sbc:prelit] %08x %d %d %d %d -> %08x normal %.2f %.2f %.2f light %.3f %.3f %.3f "
+                                        "(lights %d toon %d ambient %.3f %.3f %.3f)\n",
+                                        g_currentPrim, rd16(v + 24), rd16(v + 26), rd16(v + 28), rd16(v + 30), o.rgba, normal[0],
+                                        normal[1], normal[2], light[0], light[1], light[2], lights.on ? 1 : 0,
+                                        lights.toon ? 1 : 0, lights.ambient[0], lights.ambient[1], lights.ambient[2]);
+                    }
                 }
                 else if (stride == 3 && !lights.on && !noVertexColour)
                 {

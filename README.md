@@ -84,6 +84,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 
   <img src="docs/screenshots/2026-12-02-neuhafen-gate-driver.png" width="400" alt="The same gate: Vanilla now sits in the Trotmobile's cockpit at the lower left, white sleeves on the levers, and the officer stands on a dark purple blob shadow">
   <br><sub>2026-12-02: the driver and the shadows. A character's skinned bones are placed from an origin the game keeps beside them, not from the object's own matrix; for a driver that matrix is the vehicle's seat, so Vanilla's body floated by the gate's wall with only a hand left in the cockpit. The blob shadows subtract a colour (the GS's Cd - Cs As), drawn now as the GS draws it: the officer stands on a dark purple blob again.</sub>
+
+  <img src="docs/screenshots/2026-12-02-neuhafen-gate-brick.png" width="400" alt="Neuhafen's gate again: the brick building on the right is now grey-blue brick with its riveted band, no longer a near-black block">
+  <img src="docs/screenshots/2026-12-02-beach-wreck-prelit.png" width="400" alt="Vanilla on the beach facing the wrecked ship, the rocks and the ship's hull lighter than before">
+  <br><sub>2026-12-02: prelit buildings and rocks. Meshes with a colour per vertex and flag 0x400 run a fixed microcode entry that never lights them: the colour stored in the model is the colour drawn. The port lit them with the scene's lights, which at Neuhafen's dusk made the brick buildings near black; on the beach the wreck and the rocks were about 10 levels too dark. Both now match PCSX2 within about 2 to 3 levels.</sub>
 </div>
 
 ## Building

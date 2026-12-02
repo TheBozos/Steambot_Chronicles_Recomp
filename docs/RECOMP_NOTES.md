@@ -366,7 +366,13 @@ normal), `SBC_3D_RIGID_LIGHTS_RAW`, `SBC_3D_LIGHTS_NEGATE` bring back other choi
 
 The program entry: every IMD driver indexes its entry table by (the IMD state's +0x64 halfword | the primitive's flags)
 & 0x3f (0x2361a0 / 0x2361e0 for type 88, 0x42ade0 for 72 / 73). Bit 3 is mode 1 (L_20c8 / L_2720), which does not light:
-VU 56 x w + VU 57 (`SBC_3D_MODE1_LIT` lights it). Type 88 with flags 0x800 is toon-shaded like type 72 (0x23abf8: CLAMP
+VU 56 x w + VU 57 (`SBC_3D_MODE1_LIT` lights it). Types 73 and 65 with flags 0x400 skip the table: their drivers
+(0x23b654, 0x235874) call a fixed entry, *(gp-0x7ec0) / -0x7ebc (0x390 / 0x3a0, vi2 0x41 / 0x61) for 73 and -0x7f10 /
+-0x7f0c (0x2f0 / 0x300, vi2 0x1 / 0x21) for 65, all mode 1: the prelit colour as it is, never lit. Neuhafen's brick
+buildings are such meshes; lit with the town's night light (ambient 0.18) they were near black, 2.5 times darker than
+PCSX2 (`SBC_3D_PRELIT_LIT_ALWAYS=1` lights them again; `SBC_TRACE_PRELIT=<prim>` prints a primitive's prelit colours,
+normals and light). The light matrix's fourth row and w column (VU 67, the kernels' vf8 = (0, 0, 0, 1) after the
+set-up 0x01f0) add nothing: L_15c8's light is sum max(0, n . L_j) C_j + ambient, as the port has it. Type 88 with flags 0x800 is toon-shaded like type 72 (0x23abf8: CLAMP
 5, VU108, the entry from 0x42afb0, vi2 5 / 0x85: L_1a40 then L_25f8): the faces and arms, through the skin ramp
 0xaaed40; drawn as Lambert with the mesh's s, t they were dark and patchy. The Trotmobile's body is untextured (PRIM
 0x6c: no TME; the ab2fc0 batches over it are a mostly transparent decal): an untextured colour is the GS's display byte
