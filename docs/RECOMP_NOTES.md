@@ -492,6 +492,24 @@ code that uses them:
   `SBC_TRACE_OBJECTS=<kick>` prints the camera and each object's matrix, `SBC_TRACE_VERTS=<prim>` a primitive's raw
   vertices, `SBC_TRACE_TEXTURE_FAILS=1` the textures not decoded.
   `SBC_WARP=<frame>:<area>:<map>:<entrance>[,...]`, `SBC_TRACE_ENTRANCES=1`.
+  Nefroburg (M_03_01, area 3: the bakery, the bus stop) at entrance 0, compared with PCSX2 from the same start
+  (the cheat edited to 3:1:0; there the opening's Cross presses park the Trotmobile, so the two runs end in different
+  places): the street, the buildings, the people and the vehicles draw; the port showed two white boxes, at the top
+  left and as the minimap. The minimap is built each frame by 0x301e70 in the GS's memory, through textures 27 and 28
+  (TEXimages *(0x636a2c) / *(0x636a30), 128 x 128 each): FRAME on 27 (CT32), a clear, the map (a 120 x 112 part of the
+  town's 320 x 224 map texture, grey streets, alpha up to 63, its UV following the player); FRAME on 28 as PSMCT16S and
+  27 re-declared PSMCT16S, eight 8-texel columns of 27 (its upper halves: blue and alpha) copied into 28; FRAME on 28
+  as CT32 and the round mask (a 120 x 120 soft disc, RGB 0, alpha 128 to 0) drawn with ALPHA (Cd - Cs) x As (the alpha
+  times the disc's); the columns copied back into 27; the map redrawn into 27 with FBMSK 0xff000000; 27 back to CT32.
+  The minimap then draws its dark backdrop (the HUD sheet's smudge, 160 x 160), texture 27 at 120 x 120 and the player's
+  marker. The port keeps the sprites drawn while 0x301e70 runs (native sites at its first instruction and at its end
+  0x30238c) instead of drawing them, composes 27's picture from them on the CPU (the map's colours, alpha = map alpha x
+  disc alpha >> 7, nearest texels as TEX1 asks) and draws that wherever texture 27 is (`SBC_NO_MINIMAP=1` the old way).
+  The game's GS-state helpers, each writing a register's shadow and an A+D packet: 0x2629a0 FRAME_1 (FBP, FBW, PSM,
+  FBMSK), 0x262a20 SCISSOR_1, 0x262720 ALPHA_1, 0x262aa0 TEST_1, 0x262d50 ZBUF_1, 0x262bf0 TEXA, 0x262b50 TEX1_1,
+  0x2627b0 CLAMP_1, 0x262840 COLCLAMP / FBA_1; 0x262240 declares a TEXimage in the GS's memory (TBW, PSM, TW, TH).
+  `SBC_TRACE_2D=1` now prints each sprite's caller (the helper's return address and its saved one),
+  `SBC_DUMP_2D_TEXTURE=<id>,..` writes those 2D textures to build/texture2d_<id>.pam.
   Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
   ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken
   again).

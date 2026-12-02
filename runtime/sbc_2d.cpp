@@ -24,7 +24,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -274,6 +276,83 @@ namespace sbc::draw2d
         Screen g_screen;
         bool g_screenKnown = false;
 
+        // ---- The town minimap ----------------------------------------------------------------------------------------
+        // 0x301e70 builds it in the GS's memory each frame, through textures 27 and 28 (TEXimages *(0x636a2c) and
+        // *(0x636a30), 128 x 128 at 0..127 of their own frames): it clears 27 and draws the map (a 120 x 112 part of the
+        // town's map texture, its alpha up to 63) into it, re-declares 27 as PSMCT16S and copies its upper halves (blue,
+        // alpha) column by column into 28, draws the round mask there (a 120 x 120 soft disc, RGB 0) with ALPHA (Cd - Cs)
+        // x As, copies the halves back and redraws the map's colours with the alpha masked: the map's colours with its
+        // alpha times the disc's. The minimap then draws texture 27 over its dark backdrop. Natively: the sprites drawn
+        // while 0x301e70 runs are kept here instead of the screen, and that picture is composed from them on the CPU
+        // (alpha = map alpha x disc alpha >> 7), then drawn wherever texture 27 is. SBC_NO_MINIMAP=1 draws the sprites as
+        // they come (the old white boxes; a diagnostic).
+        struct MinimapSprite
+        {
+            std::shared_ptr<const Texture> texture;
+            uint32_t image = 0;
+            float x0 = 0, y0 = 0, x1 = 0, y1 = 0; // in the build's frame (0..127)
+            float u0 = 0, v0 = 0, u1 = 0, v1 = 0; // texels
+        };
+        bool g_minimapBuilding = false;
+        std::vector<MinimapSprite> g_minimapSprites;
+        std::shared_ptr<Texture> g_minimap;
+        uint64_t g_minimapHash = 0;
+        constexpr uint32_t kMinimapImage = 0x636a2cu, kMinimapWork = 0x636a30u; // the TEXimages of textures 27 and 28
+        constexpr uint32_t kMinimapSize = 128;
+
+        uint32_t texelAt(const Texture &t, float u, float v)
+        {
+            const int32_t x = std::clamp(static_cast<int32_t>(std::floor(u)), 0, static_cast<int32_t>(t.width) - 1);
+            const int32_t y = std::clamp(static_cast<int32_t>(std::floor(v)), 0, static_cast<int32_t>(t.height) - 1);
+            return t.rgba[static_cast<size_t>(y) * t.width + static_cast<size_t>(x)];
+        }
+
+        // The picture 0x301e70 leaves in texture 27, from the sprites it drew: the first textured one (not 27 / 28) the
+        // map, the next one with another texture the mask; each sampled nearest (TEX1 LCM 1, MMAG 0), as the GS does.
+        void composeMinimap()
+        {
+            const uint32_t image27 = rd32(kMinimapImage), image28 = rd32(kMinimapWork);
+            const MinimapSprite *map = nullptr, *mask = nullptr;
+            for (const MinimapSprite &s : g_minimapSprites)
+            {
+                if (!s.texture || s.image == image27 || s.image == image28)
+                    continue;
+                if (!map)
+                    map = &s;
+                else if (!mask && s.image != map->image)
+                    mask = &s;
+            }
+            if (!map || !mask)
+                return;
+            std::vector<uint32_t> pixels(kMinimapSize * kMinimapSize, 0u);
+            for (uint32_t y = 0; y < kMinimapSize; ++y)
+                for (uint32_t x = 0; x < kMinimapSize; ++x)
+                {
+                    const float px = static_cast<float>(x) + 0.5f, py = static_cast<float>(y) + 0.5f;
+                    if (px < map->x0 || px >= map->x1 || py < map->y0 || py >= map->y1)
+                        continue;
+                    const uint32_t m = texelAt(*map->texture, map->u0 + (px - map->x0) * (map->u1 - map->u0) / (map->x1 - map->x0),
+                                               map->v0 + (py - map->y0) * (map->v1 - map->v0) / (map->y1 - map->y0));
+                    uint32_t maskAlpha = 0;
+                    if (px >= mask->x0 && px < mask->x1 && py >= mask->y0 && py < mask->y1)
+                        maskAlpha = texelAt(*mask->texture,
+                                            mask->u0 + (px - mask->x0) * (mask->u1 - mask->u0) / (mask->x1 - mask->x0),
+                                            mask->v0 + (py - mask->y0) * (mask->v1 - mask->v0) / (mask->y1 - mask->y0)) >> 24;
+                    const uint32_t alpha = ((m >> 24) * maskAlpha) >> 7;
+                    pixels[y * kMinimapSize + x] = (m & 0x00FFFFFFu) | (alpha << 24);
+                }
+            const uint64_t hash = bozo::hash::xxh64(pixels.data(), pixels.size() * 4, 0x301e70u);
+            if (g_minimap && hash == g_minimapHash)
+                return;
+            auto tex = std::make_shared<Texture>();
+            tex->width = tex->height = kMinimapSize;
+            tex->rgba = std::move(pixels);
+            tex->key = 0x301e7000000000ull;
+            tex->version = ++g_textureVersion;
+            g_minimap = std::move(tex);
+            g_minimapHash = hash;
+        }
+
         // g2dSpriteSetPkt(sprite): the quad kept for the kick instead of the packet.
         void spriteSetPkt(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
@@ -286,9 +365,34 @@ namespace sbc::draw2d
                 return;
             const int16_t id = rd16s(desc);
             std::shared_ptr<const Texture> texture;
+            uint32_t image = 0;
             if (id >= 0 && id < static_cast<int32_t>(rd32(gp - 0x7cccu)))
-                if (const uint32_t image = rd32(rd32(gp - 0x7cc0u) + 4u * static_cast<uint32_t>(id)))
+                if ((image = rd32(rd32(gp - 0x7cc0u) + 4u * static_cast<uint32_t>(id))))
                     texture = textureOf(image);
+            static const bool noMinimap = std::getenv("SBC_NO_MINIMAP") != nullptr; // a diagnostic
+            if (!noMinimap && !g_minimapBuilding && image && image == rd32(kMinimapImage) && g_minimap)
+                texture = g_minimap; // texture 27: the picture 0x301e70 built
+            // SBC_DUMP_2D_TEXTURE=<id>[,<id>...]: those textures, decoded, to build/texture2d_<id>.pam once each (a diagnostic).
+            if (static const char *dump = std::getenv("SBC_DUMP_2D_TEXTURE"); dump && texture)
+            {
+                static std::map<int, bool> dumped;
+                const std::string list = std::string(",") + dump + ",";
+                if (!dumped[id] && list.find("," + std::to_string(id) + ",") != std::string::npos)
+                {
+                    dumped[id] = true;
+                    char name[64];
+                    std::snprintf(name, sizeof name, "build/texture2d_%d.pam", id);
+                    if (FILE *f = std::fopen(name, "wb"))
+                    {
+                        std::fprintf(f, "P7\nWIDTH %u\nHEIGHT %u\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", texture->width,
+                                     texture->height);
+                        std::fwrite(texture->rgba.data(), 4, texture->rgba.size(), f);
+                        std::fclose(f);
+                        std::printf("[sbc:2d] texture %d (image %08x) %ux%u dumped to %s\n", id,
+                                    rd32(rd32(gp - 0x7cc0u) + 4u * static_cast<uint32_t>(id)), texture->width, texture->height, name);
+                    }
+                }
+            }
             const Screen s = screenOf(gp);
             if (!g_screenKnown || std::memcmp(&s, &g_screen, sizeof s) != 0)
             {
@@ -341,6 +445,26 @@ namespace sbc::draw2d
                 v.rgba = rd32(sprite + 0x30 + ((flags & 1u) ? 4u * static_cast<uint32_t>(i) : 0u));
             }
 
+            if (g_minimapBuilding && !noMinimap)
+            {
+                // Drawn into the minimap's work textures, not the screen: kept for composeMinimap (the build's frame
+                // has the screen's offset and scale; its sprites are not rotated).
+                MinimapSprite k;
+                k.texture = texture;
+                k.image = image;
+                const float scaleX = s.scaleX ? s.scaleX : 1.0f, scaleY = s.scaleY ? s.scaleY : 1.0f;
+                k.x0 = (corner[0].x - s.offsetX) / scaleX, k.y0 = (corner[0].y - s.offsetY) / scaleY;
+                k.x1 = (corner[3].x - s.offsetX) / scaleX, k.y1 = (corner[3].y - s.offsetY) / scaleY;
+                k.u0 = u0, k.v0 = v0, k.u1 = u1, k.v1 = v1;
+                if (k.x1 < k.x0)
+                    std::swap(k.x0, k.x1), std::swap(k.u0, k.u1);
+                if (k.y1 < k.y0)
+                    std::swap(k.y0, k.y1), std::swap(k.v0, k.v1);
+                if (k.x1 > k.x0 && k.y1 > k.y0)
+                    g_minimapSprites.push_back(std::move(k));
+                return;
+            }
+
             Quad q;
             q.bucket = rd32(gp - 0x7e80u);
             q.order = g_order++;
@@ -361,6 +485,9 @@ namespace sbc::draw2d
                 std::printf("[sbc:2d] sprite %08x bucket %u texture %d (%gx%g uv %g,%g-%g,%g) at (%g, %g)-(%g, %g) rgba %08x\n",
                             sprite, q.bucket, id, w, h, u0, v0, u1, v1, corner[0].x, corner[0].y, corner[3].x, corner[3].y,
                             corner[0].rgba);
+            if (trace())
+                std::printf("[sbc:2d]   from %08x, sp %08x (its saved ra %08x)\n", ctx->r[31].uw[0], ctx->r[29].uw[0],
+                            rd32(ctx->r[29].uw[0]));
             g_quads.push_back(std::move(q));
         }
 
@@ -469,6 +596,25 @@ namespace sbc::draw2d
                             "0x5f5c90\n");
         }
     } // namespace
+
+    bool minimapSite(uint8_t *rdram, R5900Context *, Runtime *, uint32_t pc)
+    {
+        g_ram = rdram;
+        if (pc == 0x301e70u)
+        {
+            g_minimapBuilding = true;
+            g_minimapSprites.clear();
+        }
+        else if (g_minimapBuilding)
+        {
+            g_minimapBuilding = false;
+            composeMinimap();
+            if (static int traced = 0; trace() && traced++ < 4)
+                std::printf("[sbc:2d] minimap: %zu sprites kept, picture %s\n", g_minimapSprites.size(),
+                            g_minimap ? "composed" : "not composed");
+        }
+        return false; // the instruction runs as it is
+    }
 
     void install(bozo::port::Registry &r)
     {
