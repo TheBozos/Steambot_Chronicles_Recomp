@@ -573,6 +573,18 @@ code that uses them:
   45 percent). The lamps were already grey before the Fill (entry 1); why the PS2 lerps them less there is open.
   (A fractional p is the GS's too: 0x1ad150 builds each Z byte's CLUT from (int) 2^p >> 16 / 8 / 0, so D = Z x 2^p >> 24
   within a step; M_03_02 and M_17_01 gave no PCSX2 frame at that warp.)
+  All maps against PCSX2 (`build/tmp/cmp_all.py`; the same warp on both, frame 4200): most within a few levels. Where
+  not: M_02_01, M_08_01 and M_16_02 have a pink sky (the sky dome's vertex colour, 227 183 177; type 72 flags 0x408,
+  PRIM 0x4c untextured) that the port washes white with the haze. A GS dump of M_02_01 (`D:\BozoScratch\gsdump_*.py`)
+  shows why: the frame's last few meshes (the sky, the additive glows, some dark parts; about 700 vertices) reach the
+  GS after the screen effect's tile passes, so the effect never touches them; also in the PCSX2 software replay. In the
+  game's own order those meshes are drawn into the same bucket and chain before ScrnEffHueAdd runs (the effect is a
+  task, 0x1b2400, after the scene); the depth-of-field sprites at the start of the effect's packets also arrive after
+  the tiles. So the tiles reach the GS by another path than the chain order (likely the GIF channel alongside the VIF1
+  chain, whose landing point is a matter of timing): open. M_21_01's orange lamps (additive flares) are probably the same.
+  Not comparable at that warp: M_03_02 and M_12_01 (PCSX2 at the title screen), M_14_02 (a caption), M_09_01 and
+  M_19_01 (the camera elsewhere). The Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
+  is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): its drawer is open.
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
