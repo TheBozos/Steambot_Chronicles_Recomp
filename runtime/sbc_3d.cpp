@@ -1094,9 +1094,19 @@ namespace sbc::draw3d
                 m.depthWrite = ((zbuf >> 32) & 1u) == 0;
                 if ((alphaRegister & 0xFFu) == 0x48u)
                     m.blend = Material::Blend::Additive;
+                else if ((alphaRegister & 0xFFu) == 0x42u && !SBC_ENV("SBC_3D_SHADOW_DARKEN"))
+                {
+                    // Cd - Cs As (the blob and cliff shadows): the GS's own blend, A 0, B Cs, C As, D Cd, per channel (a
+                    // colour subtracted: Neuhafen's blobs go dark purple).
+                    m.gsBlend = true;
+                    m.blendA = 2;
+                    m.blendB = 0;
+                    m.blendC = 0;
+                    m.blendD = 1;
+                }
                 else if ((alphaRegister & 0xFFu) == 0x42u)
                 {
-                    // Cd - Cs As: no reverse subtract in the renderer; drawn as a darkening, Cd (1 - As lum(Cs)).
+                    // SBC_3D_SHADOW_DARKEN=1 (a diagnostic, the earlier choice): a darkening, Cd (1 - As lum(Cs)).
                     for (Vertex &v : triangles)
                     {
                         const float r = static_cast<float>(v.rgba & 0xFFu), g = static_cast<float>((v.rgba >> 8) & 0xFFu),
@@ -2161,15 +2171,21 @@ namespace sbc::draw3d
         // The character's placement: the object's matrix (VU 0-3), after the bones' skinning matrices.
         Matrix object, toScreen;
         matrixAt(spr, 0x240u, object);
-        // The bones' matrices already hold the character's rotation (and scale) but not its place: with several bones the
-        // object's matrix (the character's root) adds only its translation.
-        Matrix place = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {object[3][0], object[3][1], object[3][2], 1}};
+        // The bones' matrices are world matrices (0x23aea0: a node's world matrix times its bind inverse); with several
+        // bones 0x23aea0 takes an origin off their translations (*(gp - 0x7c60) + 0x7a0, VU 122), and the VU program puts
+        // it back: the character's place is that origin, not the object's matrix (VU 0-3: a driver's is the vehicle's
+        // seat, elsewhere). SBC_3D_SKIN_OBJECT_PLACE=1: the object's translation (a diagnostic, the earlier choice).
+        const float *origin = reinterpret_cast<const float *>(spr + 0x240u + 0x7a0u);
+        static const bool objectPlace = SBC_ENV("SBC_3D_SKIN_OBJECT_PLACE") != nullptr;
+        Matrix place = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0},
+                        {objectPlace ? object[3][0] : origin[0], objectPlace ? object[3][1] : origin[1],
+                         objectPlace ? object[3][2] : origin[2], 1}};
         multiply(boneCount > 1 ? place : object, screen, toScreen);
         if (static const bool noObject = std::getenv("SBC_3D_SKIN_NO_OBJECT") != nullptr; noObject && boneCount > 1)
             std::memcpy(toScreen, screen, sizeof screen); // a diagnostic
         if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
-            std::printf("[sbc:obj] skinned %08x bones %u texture %08x object t %.3f %.3f %.3f\n", prim, boneCount,
-                        g_textureImage, object[3][0], object[3][1], object[3][2]);
+            std::printf("[sbc:obj] skinned %08x bones %u texture %08x object t %.3f %.3f %.3f origin %.3f %.3f %.3f\n", prim,
+                        boneCount, g_textureImage, object[3][0], object[3][1], object[3][2], origin[0], origin[1], origin[2]);
         const MaterialTexture t = materialTexture();
         // The driver picks the program set by the bone count (0x23a990): under 2 bones set 1 (0x900.., L_09d0), whose
         // kernels light with the setup program's vf5-vf7 (the lights turned into the object's space by its normalized
@@ -2240,7 +2256,7 @@ namespace sbc::draw3d
         });
         (void)identity;
         const std::vector<Vertex> &triangles = !lists[3].empty() ? lists[3] : lists[1];
-        if (static int traced = 0; SBC_ENV("SBC_TRACE_SKIN") && render::frames() >= std::strtoull(SBC_ENV("SBC_TRACE_SKIN"), nullptr, 0) && traced < 6 && !triangles.empty())
+        if (static int traced = 0; SBC_ENV("SBC_TRACE_SKIN") && render::frames() >= std::strtoull(SBC_ENV("SBC_TRACE_SKIN"), nullptr, 0) && traced < 40 && !triangles.empty())
         {
             ++traced;
             std::printf("[sbc:skin] prim %08x bones", prim);
