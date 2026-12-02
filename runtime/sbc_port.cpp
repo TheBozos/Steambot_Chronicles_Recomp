@@ -112,6 +112,9 @@ namespace sbc
                 return draw3d::waterSite(rdram, ctx, rt, pc);
             case 0x0023bc28u: // native site: lw v1,-0x7d5c(gp) in the IMD type-100 driver, after its morph set-up (0x23c0b0)
                 return draw3d::morphSite(rdram, ctx, rt, pc);
+            case 0x00301e70u: // native site: addiu sp,sp,-0x110, the town minimap's build (its sprites into textures 27, 28)
+            case 0x0030238cu: // native site: ld ra,0x90(sp), the minimap build's end (both of its paths)
+                return draw2d::minimapSite(rdram, ctx, rt, pc);
             default: return probe::site(rdram, ctx, rt, pc);
             }
         }

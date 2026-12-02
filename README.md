@@ -74,6 +74,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 
   <img src="docs/screenshots/2026-12-01-seafront-platform.png" width="400" alt="The Trotmobile from behind on a flat grey platform at the seafront, a paved stone quay beyond it, the lighthouse and moored ships ahead">
   <br><sub>2026-12-01: the seafront (M_19_03). The camera sits inside one of the level's boxes, and the port drew that box's inside faces over the whole view; it now culls them as the PS2's VU program does, including triangles that reach behind the camera. The paved quay beyond is made of IMD types 64 and 65, whose vertices are floats; the port now reads them and lights their prelit colour as the VU program does. The platform's grey is flat-shaded, as its GS PRIM asks (it was pinkish, blended from its corners' colours).</sub>
+
+  <img src="docs/screenshots/2026-12-02-nefroburg-minimap.png" width="400" alt="Vanilla on foot in Nefroburg outside the bakery, a bus on the street, the town's minimap at the bottom right: grey street outlines in a soft dark disc with the player's marker">
+  <br><sub>2026-12-02: Nefroburg, with its minimap. The game builds the minimap each frame in the GS's own memory, reading a buffer back as 16-bit texels to cut the town map to a soft disc; the port composes the same picture natively from the game's own sprites (it drew two white boxes before).</sub>
 </div>
 
 ## Building

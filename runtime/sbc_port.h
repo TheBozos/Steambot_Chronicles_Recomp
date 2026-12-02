@@ -46,6 +46,8 @@ namespace sbc
         void publish();
         // A TEXimage's texture, decoded from the game's TIM2 data (null when it is not decodable).
         std::shared_ptr<const bozo::render::Texture> textureOfImage(uint8_t *rdram, uint32_t image);
+        // The town minimap's build (0x301e70): its first instruction and its end (sbc_2d.cpp).
+        bool minimapSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
     } // namespace draw2d
 
     namespace draw3d
