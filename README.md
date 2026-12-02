@@ -92,6 +92,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-02-convoy-haze.png" width="400" alt="The Trotmobile beside a convoy of steam wagons under a cream sky, the hills and the ground soft in a warm haze">
   <img src="docs/screenshots/2026-12-02-convoy-haze-before.png" width="400" alt="The same view before: a pale blue sky, black hills and a black ground">
   <br><sub>2026-12-02: the convoy (M_07_01) with its haze (left) and before (right). The game's screen fills come in seven blends and two strengths (by depth, or fixed); the port drew only the additive one by depth, which is the beach's. A fill is now a one-colour palette, drawn by the same native pass as the colour grading: this map's lerp toward pale cyan by depth and its two fixed adds give the cream sky and the haze, as on PCSX2.</sub>
+
+  <img src="docs/screenshots/2026-12-02-cave-waterfall.png" width="400" alt="The Trotmobile on a dark teal underground river, a foaming waterfall ahead between the cave walls">
+  <img src="docs/screenshots/2026-12-02-cave-waterfall-before.png" width="400" alt="The same view before: the waterfall a flat white slab">
+  <br><sub>2026-12-02: the cave river (M_23_01), its waterfall foaming (left; it was flat white, right). Some materials set the GS's texture register without the material code the port follows, so the port kept the previous material's picture, here a sunrise backdrop. The port now finds the texture the register names, among the images the game has loaded into GS memory.</sub>
 </div>
 
 ## Building

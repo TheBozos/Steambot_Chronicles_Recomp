@@ -525,24 +525,78 @@ namespace sbc::draw3d
             float uScale = 1.0f, vScale = 1.0f;
             bool alpha = true; // TEX0.TCC
         };
+        uint64_t gsRegister(const uint8_t *spr, uint32_t reg);
+        std::vector<uint32_t> g_loadedImages; // every TEXimage TexLoadImagePacket2 loaded (textureLoadSite)
+        bool g_ownTexture = false;            // the draw names its TEXimage itself (the water plane): no TEX0 lookup
+        uint64_t rd64(uint32_t a)
+        {
+            uint64_t v;
+            std::memcpy(&v, g_ram + (a & 0x1FFFFF8u), 8);
+            return v;
+        }
+        // The TEXimage the draw's TEX0_1 shows. A TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2:
+        // TBP and CBP where it is resident); some materials set TEX0 without the type-33 driver (M_23_01's waterfall
+        // foam), so g_textureImage is then the last textured material's (a sunrise backdrop: flat white there). When the
+        // register's TBP is not that image's, the texture table (TexGetTEXimage's, *(gp-0x7cc0), *(gp-0x7ccc) entries)
+        // gives the image resident there. SBC_3D_TEXIMAGE_ONLY=1: the last material's image always (the earlier choice).
+        uint32_t imageOfTex0(uint32_t image)
+        {
+            if (!g_gp || !g_spr || g_ownTexture || SBC_ENV("SBC_3D_TEXIMAGE_ONLY"))
+                return image;
+            const uint64_t tex0 = gsRegister(g_spr, 0x06);
+            constexpr uint64_t where = 0x3FFFull | (0x3Full << 20) | (0x3FFFull << 37); // TBP0, PSM, CBP
+            if (!tex0 || (image && (rd64(image + 0x58u) & where) == (tex0 & where)))
+                return image;
+            static std::map<uint64_t, uint32_t> found;
+            static uint64_t foundFrame = ~0ull;
+            if (foundFrame != render::frames())
+            {
+                found.clear();
+                foundFrame = render::frames();
+            }
+            if (auto it = found.find(tex0 & where); it != found.end())
+                return it->second ? it->second : image;
+            uint32_t match = 0;
+            const auto resident = [&](uint32_t candidate) {
+                return candidate >= 0x100000u && candidate < 0x2000000u && (rd64(candidate + 0x58u) & where) == (tex0 & where);
+            };
+            const uint32_t table = rd32(g_gp - 0x7cc0u), count = rd32(g_gp - 0x7cccu);
+            if (table >= 0x100000u && table < 0x2000000u && count < 0x4000u)
+                for (uint32_t i = 0; i < count && !match; ++i)
+                    if (resident(rd32(table + 4u * i)))
+                        match = rd32(table + 4u * i);
+            // Images outside the table (a map's own, loaded by TexLoadImagePacket2): the latest load first.
+            for (auto it = g_loadedImages.rbegin(); it != g_loadedImages.rend() && !match; ++it)
+                if (resident(*it))
+                    match = *it;
+            if (static int traced = 0; !match && SBC_ENV("SBC_TRACE_TEX0") && traced++ < 20)
+                std::printf("[sbc:tex0] TEX0_1 %016llx: no TEXimage resident there (the material's %08x, %zu loaded)\n",
+                            static_cast<unsigned long long>(tex0), image, g_loadedImages.size());
+            found[tex0 & where] = match;
+            if (static int traced = 0; match && SBC_ENV("SBC_TRACE_TEX0") && traced++ < 20)
+                std::printf("[sbc:tex0] TEX0_1 %016llx: TEXimage %08x (the material's %08x)\n",
+                            static_cast<unsigned long long>(tex0), match, image);
+            return match ? match : image;
+        }
         MaterialTexture materialTexture()
         {
             MaterialTexture t;
-            if (!g_textureImage)
+            const uint32_t image = imageOfTex0(g_textureImage);
+            if (!image)
                 return t;
-            t.texture = draw2d::textureOfImage(g_ram, g_textureImage);
+            t.texture = draw2d::textureOfImage(g_ram, image);
             // SBC_DUMP_TEXTURE=<TEXimage>: the decoded texture to build/texture_<TEXimage>.ppm, once (a diagnostic);
             // SBC_DUMP_TEXTURE=ramps: every 16-texel-high texture (the toon ramps), once each; =all: every texture.
             static const char *dumpWhich = std::getenv("SBC_DUMP_TEXTURE");
             static std::map<uint32_t, bool> dumpedImages;
             if (dumpWhich && t.texture &&
                 (std::strcmp(dumpWhich, "all") == 0 ||
-                 (std::strcmp(dumpWhich, "ramps") == 0 ? t.texture->height == 16 : std::strtoul(dumpWhich, nullptr, 16) == g_textureImage)))
-                if (bool &dumped = dumpedImages[g_textureImage]; !dumped)
+                 (std::strcmp(dumpWhich, "ramps") == 0 ? t.texture->height == 16 : std::strtoul(dumpWhich, nullptr, 16) == image)))
+                if (bool &dumped = dumpedImages[image]; !dumped)
                 {
                     dumped = true;
                     char name[64];
-                    std::snprintf(name, sizeof name, "build/texture_%08x.ppm", g_textureImage);
+                    std::snprintf(name, sizeof name, "build/texture_%08x.ppm", image);
                     if (FILE *f = std::fopen(name, "wb"))
                     {
                         std::fprintf(f, "P6 %u %u 255\n", t.texture->width, t.texture->height);
@@ -555,7 +609,7 @@ namespace sbc::draw3d
                         std::fclose(f);
                     }
                     // Its alpha (0x80 opaque) as a grey image beside it.
-                    std::snprintf(name, sizeof name, "build/texture_%08x_alpha.pgm", g_textureImage);
+                    std::snprintf(name, sizeof name, "build/texture_%08x_alpha.pgm", image);
                     if (FILE *f = std::fopen(name, "wb"))
                     {
                         std::fprintf(f, "P5 %u %u 255\n", t.texture->width, t.texture->height);
@@ -570,20 +624,20 @@ namespace sbc::draw3d
             if (!t.texture)
                 return t;
             uint64_t tex0;
-            std::memcpy(&tex0, g_ram + ((g_textureImage + 0x20u) & 0x1FFFFFFu), 8);
+            std::memcpy(&tex0, g_ram + ((image + 0x20u) & 0x1FFFFFFu), 8);
             const uint32_t tw = static_cast<uint32_t>(tex0 >> 26) & 15u, th = static_cast<uint32_t>(tex0 >> 30) & 15u;
             t.alpha = ((tex0 >> 34) & 1u) != 0;
             if (static const bool tfx = std::getenv("SBC_TRACE_TFX") != nullptr; tfx)
             {
                 static std::map<uint32_t, bool> seen;
-                if (!seen[g_textureImage])
+                if (!seen[image])
                 {
-                    seen[g_textureImage] = true;
+                    seen[image] = true;
                     uint64_t sum = 0;
                     for (uint32_t c : t.texture->rgba)
                         sum += (c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF);
                     std::printf("[sbc:tfx] prim %08x type %u TEXimage %08x TEX0 %016llx TFX %u TCC %u %ux%u mean %llu\n",
-                                g_currentPrim, rd32(g_currentPrim), g_textureImage, static_cast<unsigned long long>(tex0),
+                                g_currentPrim, rd32(g_currentPrim), image, static_cast<unsigned long long>(tex0),
                                 static_cast<unsigned>((tex0 >> 35) & 3u), static_cast<unsigned>((tex0 >> 34) & 1u),
                                 t.texture->width, t.texture->height,
                                 static_cast<unsigned long long>(sum / (3 * std::max<size_t>(1, t.texture->rgba.size()))));
@@ -1714,6 +1768,21 @@ namespace sbc::draw3d
         return false; // the instruction runs as it is
     }
 
+    // TexLoadImagePacket2 (0x261a20): a0 the TEXimage it loads (its TEX0 kept at +0x58 once loaded).
+    bool textureLoadSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        const uint32_t image = ctx->r[4].uw[0];
+        if (image >= 0x100000u && image < 0x2000000u &&
+            std::find(g_loadedImages.begin(), g_loadedImages.end(), image) == g_loadedImages.end())
+        {
+            if (g_loadedImages.size() >= 4096)
+                g_loadedImages.erase(g_loadedImages.begin());
+            g_loadedImages.push_back(image);
+        }
+        return false; // the instruction runs as it is
+    }
+
     // The type-33 material driver at 0x2390fc, after its TexGetTEXimage: s1 is the material's TEXimage (0: none).
     bool materialSite(uint8_t *, R5900Context *ctx, Runtime *, uint32_t)
     {
@@ -1845,7 +1914,9 @@ namespace sbc::draw3d
         const Lights lights = lightsOf(spr, objectMatrix);
         const uint32_t saved = g_textureImage;
         g_textureImage = g_waterImage;
+        g_ownTexture = true; // the water module sets its TEXimage itself: the register shadow's TEX0 is another draw's
         const MaterialTexture tex = materialTexture();
+        g_ownTexture = false;
         g_textureImage = saved;
         const auto h = [&](int32_t r, int32_t k) {
             r = r < 0 ? 0 : r >= static_cast<int32_t>(height) ? static_cast<int32_t>(height) - 1 : r;
