@@ -510,6 +510,36 @@ code that uses them:
   0x2627b0 CLAMP_1, 0x262840 COLCLAMP / FBA_1; 0x262240 declares a TEXimage in the GS's memory (TBW, PSM, TW, TH).
   `SBC_TRACE_2D=1` now prints each sprite's caller (the helper's return address and its saved one),
   `SBC_DUMP_2D_TEXTURE=<id>,..` writes those 2D textures to build/texture2d_<id>.pam.
+  Neuhafen (M_14_01) at entrance 0, compared with PCSX2 from the same start (the Cross presses stopped at frame 3300 on
+  both sides, `SBC_WARP_OPENING=14:1:0`): both stop at the gate's officer ("Sorry, but I can't let you pass."), framed
+  within 2 pixels. The geometry, the characters, the tree and the text box match; three differences: the PS2 is bluer
+  everywhere (blue 13 to 16 levels higher on the walls, the floor and the officer; red and green within 2 to 4), the
+  officer's dark shadow blob is missing, and the port shows a small dark dot on the wall above the officer. The blue
+  is ScrnEffHueAdd: Neuhafen's page has two entries the port left out: entry 1 blend 0, kind 6, mode 1 and entry 3
+  blend 2, kind 6, mode 0 (entry 2 is a Fill, the haze). The kinds (a table at 0x3eb770, 0x14 bytes: flag, set-up,
+  per-frame, draw, name) are 0 Fill(HSV), 1 Sepia(HSv), 2 Sepia(HlS), 3 GrayScale, 4 GrayScale(Reverse), 5 Metalic,
+  6 System; the blends (names from 0x542fcc on) 0 SRC*(1-A) + EFF*A, 1 EFF*(1-A) + SRC*A, 2 SRC + EFF*A,
+  3 SRC - EFF*A, 4 EFF + SRC*A, 5 EFF - SRC*A, 6 EFF*A, their ALPHA A, B, D in a table at 0x3eb800 (C: mode 1 Ad,
+  mode 0 FIX = 128 x alpha (+4) x the page's global alpha).
+  The whole effect runs on the GS in tiles of one page (64 x 32 pixels, FBW 1): the object holds the packets
+  (`SBC_DUMP_SCREFF=<kick>` writes the object to build/tmp/screff_obj.bin), and 0x1b26c0 patches each tile's frame
+  and Z pages in (the frame at page 0x8c + tile, the Z at 0x118 + tile), working in scratch pages from *(obj + 0x62f0)
+  (0x1ab). ZSys (0x1adf20) turns the tile's Z into D (pages +1..+4), and 0x1af120 its colour into a luminance: the
+  tile read back as PSMCT16S and PSMT8 through the identity CLUT at +0x2c00 (CBP *(obj + 0x62c0)), in three FIX
+  passes summed into page +3, B by 14, G by 75, R by 38 (128ths), each truncated as the GS stores it, then copied to
+  page +5. For each entry, DAlphaSys (0x1adcd0, mode 1) writes Ad = CLUT[D] into the frame's alpha, and kinds 1-6
+  (0x1ae820) draw page +5 as PSMT8H (the luminance as the index, TFX DECAL) through the entry's CLUT at
+  *(obj + 0x62d0 + 4i) into the frame (FBMSK 0xff000000). Kind 6's per-frame part (0x1aec90) uploads that CLUT from a
+  table of palettes at 0x3eba80 (entry +0x10 picks one, 0: the identity ramp at +0x2c00); kinds 1-5 from the one
+  their set-up built at +0x2c00 + (i + 4) x 0x400 (0x1aeb60). Neuhafen: entry 1 lerps toward palette 3 (0x3ed640, a
+  grey S-curve) by the depth's Ad, entry 3 adds palette 101 (0x3efa40: dark blue under luminance 128, dark magenta
+  above) at FIX 51. Natively (sbc_3d.cpp screenEffects): the scene is copied into image 1 before the first such
+  entry; mode 1 writes the depth's Ad into the frame's alpha (the haze's 64 steps of D); then one full-screen pass
+  per entry looks the palette (a 256 x 1 texture) up by image 1's luminance and blends it in bytes with the entry's
+  ALPHA. Fills in a row are still summed into one draw, kept in entry order with the palette passes. The luminance
+  lookup is BozoEngine's `ImageProcessing::paletteSource`. Neuhafen now matches PCSX2 within about 2 levels in each
+  channel over the frame (it was 13 to 20 short in blue); the beach, which has Fills only, is unchanged (pixel for
+  pixel). `SBC_NO_PALETTE_EFFECTS=1` leaves kinds 1-6 out.
   Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
   ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken
   again).

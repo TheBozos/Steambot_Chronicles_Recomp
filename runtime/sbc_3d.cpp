@@ -2266,6 +2266,39 @@ namespace sbc::draw3d
         r.registerFunction(0x235420, drawGeometry); // IMD type 65 (73 with float vertices), mode 4
     }
 
+    namespace
+    {
+        // The palette effects (kinds 1..6); SBC_NO_PALETTE_EFFECTS=1 leaves them out (a diagnostic).
+        bool palettes() { return !SBC_ENV("SBC_NO_PALETTE_EFFECTS"); }
+
+        // A 256-colour CLUT in RAM (CSM1: entries 8..15 and 16..23 of every 32 swapped) as a 256 x 1 texture, kept while
+        // its bytes stay the same.
+        std::shared_ptr<const Texture> palette(uint32_t clut)
+        {
+            static std::map<uint32_t, std::shared_ptr<Texture>> made;
+            static uint64_t versions = 0;
+            std::vector<uint32_t> rgba(256);
+            for (uint32_t i = 0; i < 256; ++i)
+            {
+                uint32_t x, y;
+                bozo::render::csm1Position(i, x, y);
+                rgba[i] = rd32(clut + (y * 16u + x) * 4u);
+            }
+            std::shared_ptr<Texture> &texture = made[clut];
+            if (!texture || texture->rgba != rgba)
+            {
+                auto fresh = std::make_shared<Texture>();
+                fresh->width = 256;
+                fresh->height = 1;
+                fresh->rgba = std::move(rgba);
+                fresh->key = 0x5342435000000000ull | clut; // "SBCP" and the CLUT's address
+                fresh->version = ++versions;
+                texture = fresh;
+            }
+            return texture;
+        }
+    } // namespace
+
     // ScrnEffHueAdd (0x1af6a0, each frame; the object at *(0x58bdf0)): the game turns the depth buffer into
     // D = min(255, Z >> (24 - p)) (ZSys 0x1adf20; p at +0x64f0), then for each enabled entry of the active page
     // (+0x6328; four of 0x38 bytes from +0x632c, a page 0xe0) writes Ad = CLUT[D] into the frame's alpha (DAlphaSys
@@ -2273,7 +2306,9 @@ namespace sbc::draw3d
     // alpha (+4) x the global alpha (+0x64fc); flags +0x2c bit 0 takes v / 2, bit 1 reverses D) and fills the screen in
     // the entry's HSV colour (+0x14..+0x1c) blended by it (FillSys 0x1aee00): blend 2 adds, rgb += C Ad / 128. On the
     // beach two entries add a warm and a violet haze by distance (the lavender far scene and sky). Natively: one
-    // additive full-screen draw whose colour comes from the depth (the renderer's depth lookup, 64 steps of D).
+    // additive full-screen draw whose colour comes from the depth (the renderer's depth lookup, 64 steps of D). Kinds
+    // 1..6 (Sepia, GrayScale, Metalic, System; Neuhafen's grading) draw a palette by the scene's luminance instead, a
+    // pass of their own each, in entry order (docs/RECOMP_NOTES.md).
     void screenEffects(Renderer &renderer, const bozo::render::Screen &screen)
     {
         static const bool none = std::getenv("SBC_NO_SCREEN_EFFECTS") != nullptr; // a diagnostic
@@ -2290,38 +2325,27 @@ namespace sbc::draw3d
         const uint32_t page = rd32(object + 0x6328u);
         if (page > 3)
             return;
-        const float shift = f32(object + 0x64f0u), global = f32(object + 0x64fcu);
+        const float shift = f32(object + 0x64f0u + page * 8u), global = f32(object + 0x64fcu + page * 4u);
         if (!(shift >= 0 && shift <= 24))
             return;
-        float added[64][3] = {};
-        bool any = false;
-        for (uint32_t i = 0; i < 4; ++i)
+        static bool dumped = false;
+        if (const char *at = SBC_ENV("SBC_DUMP_SCREFF"); at && !dumped && render::frames() >= std::strtoull(at, nullptr, 10))
         {
-            const uint32_t e = object + 0x632cu + page * 0xe0u + i * 0x38u;
-            if (!g_ram[e + 8])
-                continue;
-            const uint32_t blend = rd32(e), kind = rd32(e + 0xc), mode = rd32(e + 0x20), flags = rd32(e + 0x2c);
-            if (blend != 2 || kind != 0 || mode != 1)
+            dumped = true;
+            if (FILE *f = std::fopen("build/tmp/screff_obj.bin", "wb"))
             {
-                if (static int traced = 0; traced++ < 4)
-                    std::printf("[sbc:3d] screen effect entry %u: blend %u kind %u mode %u not drawn\n", i, blend, kind, mode);
-                continue;
+                std::fwrite(&object, 4, 1, f);
+                std::fwrite(g_ram + object, 1, 0x6600, f);
+                std::fwrite(g_ram + 0x3eba80u, 1, 0x40, f);
+                std::fclose(f);
+                std::printf("[sbc:3d] screen effect object %08x dumped at frame %llu\n", object,
+                            static_cast<unsigned long long>(render::frames()));
             }
-            // HSV (degrees, 0..1, 0..1) to RGB (0x1ad9c0).
-            const float h = f32(e + 0x14), s = f32(e + 0x18), v = f32(e + 0x1c);
-            const float c = v * s, hh = std::fmod(h < 0 ? h + 360.0f : h, 360.0f) / 60.0f;
-            const float x = c * (1 - std::fabs(std::fmod(hh, 2.0f) - 1)), m = v - c;
-            float rgb[3];
-            switch (static_cast<int>(hh))
-            {
-            case 0: rgb[0] = c, rgb[1] = x, rgb[2] = 0; break;
-            case 1: rgb[0] = x, rgb[1] = c, rgb[2] = 0; break;
-            case 2: rgb[0] = 0, rgb[1] = c, rgb[2] = x; break;
-            case 3: rgb[0] = 0, rgb[1] = x, rgb[2] = c; break;
-            case 4: rgb[0] = x, rgb[1] = 0, rgb[2] = c; break;
-            default: rgb[0] = c, rgb[1] = 0, rgb[2] = x; break;
-            }
+        }
+        // The entry's Ad by D, 64 steps of four (DAlphaSys's CLUT from 0x1acf60), each a whole number as the GS has it.
+        const auto destinationAlpha = [&](uint32_t e, float ad[64]) {
             const float alpha = f32(e + 4), b = std::pow(2.0f, f32(e + 0x30));
+            const uint32_t flags = rd32(e + 0x2c);
             for (int bucket = 0; bucket < 64; ++bucket)
             {
                 int d = bucket * 4 + 2;
@@ -2329,60 +2353,174 @@ namespace sbc::draw3d
                     d = 255 - d;
                 const int curve = std::min(256, static_cast<int>(256.0f * std::log(1.0f + d / b) / std::log(1.0f + 256.0f / b)));
                 const float base = (flags & 1u) ? static_cast<float>(curve >> 1) : 128.0f - static_cast<float>(curve >> 1);
-                const float ad = std::floor(base * alpha * global);
-                // Each entry is a fill of its own on the GS: an integer colour (the RGBAQ bytes), blended by
-                // (Cs x Ad) >> 7 + Cd, so every entry adds a whole number of levels, rounded down.
-                // SBC_HAZE_FLOAT=1 adds them unrounded (a diagnostic).
-                static const bool unrounded = std::getenv("SBC_HAZE_FLOAT") != nullptr;
-                for (int k = 0; k < 3; ++k)
-                {
-                    const float colour = std::round(std::clamp(rgb[k] + m, 0.0f, 1.0f) * 255.0f);
-                    added[bucket][k] += unrounded ? (rgb[k] + m) * ad / 128.0f : std::floor(colour * ad / 128.0f) / 255.0f;
-                }
+                ad[bucket] = std::floor(base * alpha * global);
             }
-            any = true;
-            if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)
-            {
-                std::printf("[sbc:haze] entry %u rgb %.3f %.3f %.3f alpha %g global %g b %g flags %x\n", i, rgb[0] + m, rgb[1] + m,
-                            rgb[2] + m, alpha, global, b, flags);
-            }
-        }
-        if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 2)
-            for (int bucket = 0; bucket < 64; ++bucket)
-                std::printf("[sbc:haze] p %g bucket %d D %d-%d +%.3f %.3f %.3f\n", shift, bucket, bucket * 4, bucket * 4 + 3,
-                            added[bucket][0], added[bucket][1], added[bucket][2]);
-        if (!any)
-            return;
-        auto processing = std::make_shared<Material::ImageProcessing>();
-        processing->depthLookup = true;
-        processing->depthColours = true;
-        // The renderer's index is (1 - window depth) x scale = Z / depthMax x scale: one entry per four steps of D.
-        processing->depthScale = screen.depthMax / (std::pow(2.0f, 24.0f - shift) * 4.0f);
-        for (int bucket = 0; bucket < 64; ++bucket)
-        {
-            for (int k = 0; k < 3; ++k)
-                processing->depthWeights[4 * bucket + k] = std::min(1.0f, added[bucket][k]);
-            processing->depthWeights[4 * bucket + 3] = 1.0f;
-        }
-        Material m;
-        m.textured = false;
-        m.blend = Material::Blend::Additive;
-        m.alphaTest = false;
-        m.depthTest = false;
-        m.depthWrite = false;
-        m.imageProcessing = processing;
-        const auto corner = [](float x, float y) {
-            Vertex v;
-            v.x = x, v.y = y, v.z = 0, v.rgba = 0x80808080u;
-            return v;
+        };
+        const auto corner = [](float x, float y, float u, float v) {
+            Vertex o;
+            o.x = x, o.y = y, o.z = 0, o.u = u, o.v = v, o.rgba = 0x80808080u;
+            return o;
         };
         const float x0 = screen.originX, y0 = screen.originY, x1 = x0 + screen.width, y1 = y0 + screen.height;
-        const Vertex quad[6] = {corner(x0, y0), corner(x1, y0), corner(x0, y1), corner(x1, y0), corner(x1, y1), corner(x0, y1)};
+        const Vertex quad[6] = {corner(x0, y0, 0, 0), corner(x1, y0, 1, 0), corner(x0, y1, 0, 1),
+                                corner(x1, y0, 1, 0), corner(x1, y1, 1, 1), corner(x0, y1, 0, 1)};
         static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        renderer.draw(m, identity, quad, 6);
-        if (static int traced = 0; trace() && traced++ < 2)
-            std::printf("[sbc:3d] screen effect: p %g, far +(%.2f %.2f %.2f), D 128 +(%.2f %.2f %.2f)\n", shift, added[0][0],
-                        added[0][1], added[0][2], added[32][0], added[32][1], added[32][2]);
+        const auto depthProcessing = [&]() {
+            auto processing = std::make_shared<Material::ImageProcessing>();
+            processing->depthLookup = true;
+            processing->depthColours = true;
+            // The renderer's index is (1 - window depth) x scale = Z / depthMax x scale: one entry per four steps of D.
+            processing->depthScale = screen.depthMax / (std::pow(2.0f, 24.0f - shift) * 4.0f);
+            return processing;
+        };
+        const auto fullScreen = [] {
+            Material m;
+            m.textured = false;
+            m.alphaTest = false;
+            m.depthTest = false;
+            m.depthWrite = false;
+            return m;
+        };
+
+        // The fills (kind 0) in a row add up: one additive draw of their sum, drawn before the next kind's entry.
+        float added[64][3] = {};
+        bool pending = false;
+        const auto drawFills = [&]() {
+            if (!pending)
+                return;
+            pending = false;
+            auto processing = depthProcessing();
+            for (int bucket = 0; bucket < 64; ++bucket)
+            {
+                for (int k = 0; k < 3; ++k)
+                    processing->depthWeights[4 * bucket + k] = std::min(1.0f, added[bucket][k]);
+                processing->depthWeights[4 * bucket + 3] = 1.0f;
+                added[bucket][0] = added[bucket][1] = added[bucket][2] = 0;
+            }
+            Material m = fullScreen();
+            m.blend = Material::Blend::Additive;
+            m.imageProcessing = processing;
+            renderer.draw(m, identity, quad, 6);
+        };
+
+        // Kinds 1..6 look a palette up by the frame's luminance as the scene left it (0x1af120: R 38, G 75, B 14 in
+        // 128ths, each a FIX pass): its copy in image 1, taken once, before the first such entry.
+        bool copied = false;
+        constexpr uint8_t kSceneCopy = 1;
+        const auto copyScene = [&]() {
+            if (copied)
+                return;
+            copied = true;
+            Material m = fullScreen();
+            m.blend = Material::Blend::Opaque;
+            m.fromFrame = 1;
+            m.source = 0;
+            m.target = kSceneCopy;
+            m.nearest = true;
+            renderer.draw(m, identity, quad, 6);
+        };
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            const uint32_t e = object + 0x632cu + page * 0xe0u + i * 0x38u;
+            if (!g_ram[e + 8])
+                continue;
+            const uint32_t blend = rd32(e), kind = rd32(e + 0xc), mode = rd32(e + 0x20), flags = rd32(e + 0x2c);
+            if (kind == 0 && blend == 2 && mode == 1)
+            {
+                // HSV (degrees, 0..1, 0..1) to RGB (0x1ad9c0).
+                const float h = f32(e + 0x14), s = f32(e + 0x18), v = f32(e + 0x1c);
+                const float c = v * s, hh = std::fmod(h < 0 ? h + 360.0f : h, 360.0f) / 60.0f;
+                const float x = c * (1 - std::fabs(std::fmod(hh, 2.0f) - 1)), m = v - c;
+                float rgb[3];
+                switch (static_cast<int>(hh))
+                {
+                case 0: rgb[0] = c, rgb[1] = x, rgb[2] = 0; break;
+                case 1: rgb[0] = x, rgb[1] = c, rgb[2] = 0; break;
+                case 2: rgb[0] = 0, rgb[1] = c, rgb[2] = x; break;
+                case 3: rgb[0] = 0, rgb[1] = x, rgb[2] = c; break;
+                case 4: rgb[0] = x, rgb[1] = 0, rgb[2] = c; break;
+                default: rgb[0] = c, rgb[1] = 0, rgb[2] = x; break;
+                }
+                float ad[64];
+                destinationAlpha(e, ad);
+                for (int bucket = 0; bucket < 64; ++bucket)
+                {
+                    // Each entry is a fill of its own on the GS: an integer colour (the RGBAQ bytes), blended by
+                    // (Cs x Ad) >> 7 + Cd, so every entry adds a whole number of levels, rounded down.
+                    // SBC_HAZE_FLOAT=1 adds them unrounded (a diagnostic).
+                    static const bool unrounded = std::getenv("SBC_HAZE_FLOAT") != nullptr;
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        const float colour = std::round(std::clamp(rgb[k] + m, 0.0f, 1.0f) * 255.0f);
+                        added[bucket][k] +=
+                            unrounded ? (rgb[k] + m) * ad[bucket] / 128.0f : std::floor(colour * ad[bucket] / 128.0f) / 255.0f;
+                    }
+                }
+                pending = true;
+                if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)
+                    std::printf("[sbc:haze] entry %u rgb %.3f %.3f %.3f alpha %g global %g flags %x\n", i, rgb[0] + m,
+                                rgb[1] + m, rgb[2] + m, f32(e + 4), global, flags);
+                continue;
+            }
+            // Kinds 1..6 (0x1ae820): the palette's entry at the pixel's luminance (a PSMT8H texture through the CLUT),
+            // blended by the blend's A, B, D (0x3eb800) and, mode 1, the depth's Ad (DAlphaSys first writes it into the
+            // frame's alpha), else FIX = 128 x alpha x global. The palette: kind 6 (System) a gradient of the table at
+            // 0x3eba80 (entry +0x10; none: the object's identity ramp at +0x2c00), kinds 1..5 the one their per-frame
+            // function made at +0x2c00 + (entry + 4) x 0x400.
+            const bool dalphaCurve = rd32(e + 0x24) == 0;
+            if (kind < 1 || kind > 6 || blend > 6 || mode > 1 || (mode == 1 && !dalphaCurve) || !palettes())
+            {
+                if (static int traced = 0; traced++ < 4)
+                    std::printf("[sbc:3d] screen effect entry %u: blend %u kind %u mode %u not drawn\n", i, blend, kind, mode);
+                continue;
+            }
+            uint32_t clut = object + 0x2c00u + (i + 4) * 0x400u;
+            if (kind == 6)
+            {
+                const uint32_t table = rd32(0x3eba80u + rd32(e + 0x10) * 4u);
+                clut = table ? table : object + 0x2c00u;
+            }
+            drawFills();
+            copyScene();
+            if (mode == 1)
+            {
+                // DAlphaSys: Ad = CLUT[D] into the frame's alpha (its colour kept).
+                float ad[64];
+                destinationAlpha(e, ad);
+                auto processing = depthProcessing();
+                // The target keeps alpha 0x80 as 255: the byte that reads back as ad (floor(byte x 128 / 255)).
+                for (int bucket = 0; bucket < 64; ++bucket)
+                    processing->depthWeights[4 * bucket + 3] = std::min(1.0f, std::ceil(ad[bucket] * 255.0f / 128.0f) / 255.0f);
+                Material m = fullScreen();
+                m.blend = Material::Blend::AlphaOnly;
+                m.imageProcessing = processing;
+                renderer.draw(m, identity, quad, 6);
+            }
+            const uint32_t *form = reinterpret_cast<const uint32_t *>(g_ram + 0x3eb800u + blend * 16u);
+            auto processing = std::make_shared<Material::ImageProcessing>();
+            processing->paletteSource = kSceneCopy;
+            processing->paletteWeights = {38, 75, 14};
+            Material m = fullScreen();
+            m.textured = true;
+            m.textureFunction = Material::TextureFunction::Decal;
+            m.nearest = true;
+            m.gsBlend = true;
+            m.blendA = static_cast<uint8_t>(form[0]);
+            m.blendB = static_cast<uint8_t>(form[1]);
+            m.blendD = static_cast<uint8_t>(form[2]);
+            m.blendC = mode == 1 ? 1 : 2;
+            const float fix = 128.0f * (f32(e + 4) * global);
+            m.blendFix = mode == 1 ? 0x80 : static_cast<uint8_t>(std::clamp(fix, 0.0f, 255.0f));
+            m.colourMask = 7; // FRAME.FBMSK 0xff000000: the frame's alpha kept
+            m.imageProcessing = processing;
+            const auto texture = palette(clut);
+            m.tex0 = texture->key;
+            renderer.draw(m, identity, quad, 6, texture);
+            if (static int traced = 0; SBC_ENV("SBC_TRACE_HAZE") && traced++ < 4)
+                std::printf("[sbc:haze] entry %u kind %u blend %u (%u %u %u) mode %u fix %u palette %08x\n", i, kind, blend,
+                            form[0], form[1], form[2], mode, m.blendFix, clut);
+        }
+        drawFills();
     }
 
     void submit(Renderer &renderer)

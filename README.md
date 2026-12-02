@@ -77,6 +77,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 
   <img src="docs/screenshots/2026-12-02-nefroburg-minimap.png" width="400" alt="Vanilla on foot in Nefroburg outside the bakery, a bus on the street, the town's minimap at the bottom right: grey street outlines in a soft dark disc with the player's marker">
   <br><sub>2026-12-02: Nefroburg, with its minimap. The game builds the minimap each frame in the GS's own memory, reading a buffer back as 16-bit texels to cut the town map to a soft disc; the port composes the same picture natively from the game's own sprites (it drew two white boxes before).</sub>
+
+  <img src="docs/screenshots/2026-12-02-neuhafen-gate-graded.png" width="400" alt="Neuhafen's gate at night in cool blue-grey tones: the gate officer in a blue coat on the paving, the Trotmobile at the lower left, his line 'Sorry, but I can't let you pass.' in the text box">
+  <img src="docs/screenshots/2026-12-02-neuhafen-gate-before.png" width="400" alt="The same view before the change, warmer and browner: the walls and paving lack the blue cast">
+  <br><sub>2026-12-02: Neuhafen's gate, graded (left) and as the port drew it before (right). The game grades the town through palettes: each pixel's luminance picks a colour from a 256-entry gradient, lerped in by depth or added at a fixed strength (its "System" screen effect). The port now does the same in one native pass per entry; the picture matches PCSX2 within about 2 levels where it was 13 to 20 short in blue.</sub>
 </div>
 
 ## Building

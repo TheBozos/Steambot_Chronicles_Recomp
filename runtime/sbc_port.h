@@ -73,7 +73,7 @@ namespace sbc
         bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frame's meshes to the renderer (inside the frame publish opens).
         void submit(bozo::render::Renderer &renderer);
-        // The game's full-screen effects (ScrnEffHueAdd: the distance haze), after the 3D, before the 2D.
+        // The game's full-screen effects (ScrnEffHueAdd: the distance haze, the palette grading), after the 3D, before the 2D.
         void screenEffects(bozo::render::Renderer &renderer, const bozo::render::Screen &screen);
     } // namespace draw3d
 
