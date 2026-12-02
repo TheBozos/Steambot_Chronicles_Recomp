@@ -81,6 +81,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-02-neuhafen-gate-graded.png" width="400" alt="Neuhafen's gate at night in cool blue-grey tones: the gate officer in a blue coat on the paving, the Trotmobile at the lower left, his line 'Sorry, but I can't let you pass.' in the text box">
   <img src="docs/screenshots/2026-12-02-neuhafen-gate-before.png" width="400" alt="The same view before the change, warmer and browner: the walls and paving lack the blue cast">
   <br><sub>2026-12-02: Neuhafen's gate, graded (left) and as the port drew it before (right). The game grades the town through palettes: each pixel's luminance picks a colour from a 256-entry gradient, lerped in by depth or added at a fixed strength (its "System" screen effect). The port now does the same in one native pass per entry; the picture matches PCSX2 within about 2 levels where it was 13 to 20 short in blue.</sub>
+
+  <img src="docs/screenshots/2026-12-02-neuhafen-gate-driver.png" width="400" alt="The same gate: Vanilla now sits in the Trotmobile's cockpit at the lower left, white sleeves on the levers, and the officer stands on a dark purple blob shadow">
+  <br><sub>2026-12-02: the driver and the shadows. A character's skinned bones are placed from an origin the game keeps beside them, not from the object's own matrix; for a driver that matrix is the vehicle's seat, so Vanilla's body floated by the gate's wall with only a hand left in the cockpit. The blob shadows subtract a colour (the GS's Cd - Cs As), drawn now as the GS draws it: the officer stands on a dark purple blob again.</sub>
 </div>
 
 ## Building

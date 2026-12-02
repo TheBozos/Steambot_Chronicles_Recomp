@@ -212,7 +212,13 @@ one-bone skinned mesh goes through the object's matrix alone (the driver's 0x23a
 object's itself), and every vertex's alpha takes the material's (VU 56, the type-32 primitive's +0x10, 128 = 1.0) times
 the global colour's (`*(gp-0x7d5c)` + 0x30, in the scratchpad: ImdSetColor 0x22e0e0). With several bones the skinning matrices already hold the character's rotation (its facing, its scale) but not its
 place: the object's matrix (the character's root) adds only its translation; with its rotation too the body turned twice
-and the rigid parts (the hair, placed by the head coordinate's world matrix) came apart from it while running. The large
+and the rigid parts (the hair, placed by the head coordinate's world matrix) came apart from it while running. That
+translation is not the object's either: 0x23aea0 makes each bone a node's world matrix times its bind inverse and, with
+several bones, takes an origin off their translations (`*(gp-0x7c60)` + 0x7a0, VU 122), which the VU program adds back;
+the port now places the character there. On foot the origin is the object's translation; a driver's object matrix is
+the vehicle's seat (Neuhafen's: 0.7 lower), so the driver's body floated above the officer by the gate (the "stray
+dot") with only a hand in the car, and four of the officer's own meshes were 1.6 off (`SBC_3D_SKIN_OBJECT_PLACE=1`, the
+earlier choice; `SBC_TRACE_OBJECTS` prints both). The large
 black shapes near some cliffs were untextured batches (below). Diagnostics: `SBC_3D_NO_SKIN`, `SBC_3D_SKIN_NO_OBJECT`, `SBC_3D_NO_PRELIT`, `SBC_3D_NO_MATERIAL`,
 `SBC_TRACE_MATERIAL`, `SBC_TRACE_SKIN`, `SBC_TRACE_OBJECTS=<kick>` (each draw's object translation). At a running
 frame this showed the bones and the root sharing the facing (the fix above). The player walks and runs with the pad (a pad script's UP / LEFT / RIGHT).
@@ -220,8 +226,9 @@ frame this showed the bones and the root sharing the facing (the fix above). The
 The GS state of each draw comes from the game's own register shadows (`*(gp-0x7cb8)` + register x 8, which go out
 with its packets): the type-32 material driver calls the IMD's state setter (0x22f8d0, blend mode `gp-0x7d4c`, tables
 at 0x4293e0 / 0x429408 / 0x429420), which writes ALPHA_1, TEST_1 and ZBUF_1 there. ALPHA 0x44 is the usual blend, 0x48
-adds (glows), 0x42 subtracts (Cd - Cs As: the blob and cliff shadows; the renderer has no reverse subtract, so it is
-drawn as a darkening, Cd (1 - As x the colour's brightness)); ZBUF's ZMSK leaves the depth alone. Each batch's GIF PRIM
+adds (glows), 0x42 subtracts (Cd - Cs As: the blob and cliff shadows, drawn with the GS's own blend per channel, a
+colour taken away: Neuhafen's blobs are dark purple; they were a grey darkening by the colour's brightness, almost
+nothing for those colours, `SBC_3D_SHADOW_DARKEN=1`); ZBUF's ZMSK leaves the depth alone. Each batch's GIF PRIM
 decides texture and fog: batches without TME (untextured: the material's colour, VU 56, times the vertex's) are drawn
 as their own meshes; with FGE the VU program's fog F = clamp(VU78.z + VU78.w / w, VU78.x, VU78.y) (0..255, 255 no fog)
 takes the colour toward FOGCOL (also from the shadows; 0xffe600 on the beach, which turns the sky and the far sea to the
