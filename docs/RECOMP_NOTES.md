@@ -553,6 +553,14 @@ code that uses them:
   lookup is BozoEngine's `ImageProcessing::paletteSource`. Neuhafen now matches PCSX2 within about 2 levels in each
   channel over the frame (it was 13 to 20 short in blue); the beach, which has Fills only, is unchanged (pixel for
   pixel). `SBC_NO_PALETTE_EFFECTS=1` leaves kinds 1-6 out.
+  The Fills (kind 0) in the other blends and modes go the same way (FillSys 0x1aee00 takes the same ALPHA table, C =
+  Ad in mode 1 and FIX = 128 x alpha x global in mode 0, and fills the entry's colour): a palette of 256 entries of the
+  fill's colour, drawn by the palette pass. Only blend 2 mode 1 (the beach's additive haze) stays the summed depth draw.
+  A map sweep (every map at entrance 0, `build/tmp/sweep_one.sh`) found them on M_07_01 (a lerp toward pale cyan by depth,
+  then two FIX adds: the cream sky and the haze over the ground, which was black with a blue sky), M_02_01 and M_23_01
+  (a lerp at FIX 3); M_07_01 now matches PCSX2 (mean 114 against 120, the rest the Trotmobile's dust; it was 60).
+  Still open from the sweep: M_23_01's waterfall is flat white (PCSX2: a foamy texture), M_03_03's canals show the sky
+  (no water drawn), M_16_01 stays black with Vanilla in her bind pose.
   Each map load creates and deletes IOP threads: BozoEngine's native task stacks were never reused, and about 20 loads
   ran its arena out ("native library task stacks exhausted"); fixed in the engine (a deleted thread's stack is taken
   again).
