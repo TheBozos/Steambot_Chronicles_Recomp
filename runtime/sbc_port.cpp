@@ -98,6 +98,8 @@ namespace sbc
                 return draw3d::bakeEndSite(rdram, ctx, rt, pc);
             case 0x001af6a0u: // native site: addiu sp,sp,-0xb0, ScrnEffHueAdd's first instruction (the haze's place)
                 return draw3d::hazeSite(rdram, ctx, rt, pc);
+            case 0x0011ce20u: // native site: addiu a0,zero,0xa before 0x11c8a0's 0x265290 call, the shadow volumes' darkening (a2 its colour)
+                return draw3d::shadowSite(rdram, ctx, rt, pc);
             case 0x0025ec40u: // native site: addiu sp,sp,-0x10, DmaBeginPacket's first instruction (a bucket switch)
                 return draw3d::bucketSite(rdram, ctx, rt, pc);
             case 0x00238d80u: // native site: lw v0,-0x7c60(gp) in the IMD type-32 material driver (s0 the primitive)

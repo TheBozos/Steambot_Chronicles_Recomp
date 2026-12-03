@@ -432,6 +432,35 @@ STROW, each draw's TEXimage, VU 56, first colours, GIF tags, the baked entries, 
 `SBC_TRACE_LIT=<prim>,..`, `SBC_3D_SKIP_IMAGES=<TEXimage>,..` and `SBC_3D_SKIP_PRIMS=<primitive>,..` (what draws what),
 `SBC_DUMP_TEXTURE=ramps|all`.
 
+Shadow volumes (the map objects' hard shadows: the shed's floor, the hill on M_02_01): 0x11c8a0, from 0x11c820
+(ALPHA 0x44, colour at 0x3d33e0: (10, 0, 10, 0x23) on M_02_01) and 0x11c7a0 (ALPHA 0x48, colour at 0x3d33f0), skipped
+while *(0x3d3300) is 0. 0x11be40 collects the casters; 0x265290(0xa, 0xe, 0x7f00) sets green to 0x7f, 0x264c50 inverts
+the Z buffer (Z' = 0xFFFFFF - Z), and each caster's volume (0x22e0c0(-1): the IMD state's +0x70 to -1, then
+0x229210) goes out with FRAME FBMSK 0xffff00ff and VU 48-51's z column 0xFFFFFF w minus the normal one: a depth-fail
+count in green, the faces toward the camera ALPHA 0x62 (minus one, drawn first), the faces away 0x68 (plus one).
+0x265270 / 0x265280 move green's bit into alpha's bit 7 (the PSMCT16S shuffles) and 0x265290(0xa, 0xe, colour)
+darkens with the ALPHA at sp+0xe0 and the destination alpha test. The port counts in the stencil: keep() takes a
+FBMSK 0xffff00ff draw as a volume (keepAll does not cull it), inverts the matrix's z column back, splits the faces by
+their winding (`facing`) and pushes the faces toward the camera as DecrementWrap and the faces away as IncrementWrap,
+both with stencilDepthFail, no colour, no depth write (the first of a batch clears the stencil); a native site at
+0x11ce20 (the `addiu a0, zero, 0xa` before the darkening's 0x265290) records the colour and ALPHA, and the darkening
+is a full-screen quad with that blend where the stencil is not 0. `SBC_3D_NO_SHADOW_VOLUMES` turns them off,
+`SBC_3D_SHADOW_DIAG=1|2|3|3a` shows the darkening (red, with / without the stencil) or the faces,
+`SBC_TRACE_SHADOW=<kick>` the extents and darkenings.
+
+Shadow slabs (the Trotmobile's soft shadow, a few nested closed meshes under it): a geometry primitive with flags
+0x10000000 goes to 0x2379d0 (a0 the primitive + 0x10, a1 the colour program from the entry table at (flags | 8) &
+0x3f: the unlit mode 1, a2 a mask program: *(gp-0x7ee0) for type 72, -0x7f50 for 64, -0x7f00 for 65, -0x7eb0 for 73),
+which draws nothing unless the IMD state's byte +0x724 is set (0x2379b0 from 0x22dfbc; 0x2379c0 clears it). Four passes:
+the faces toward the camera with Z ALWAYS and FBA 0, alpha only (alpha cleared); the same with the draw's own Z test and
+FBA 1 (bit 7 set where they are in front of the scene); the faces away (VU 109.y -1) with FBA 0 (bit 7 cleared where
+they are in front too); then the faces toward the camera in the primitive's own FRAME, TEST | 0xc000 (the destination
+alpha test) and material (ALPHA 0x42, colour (8, 8, 8, 0x80)): 8 subtracted per layer over the ground inside. The port
+counts in the stencil (keep() with `g_slab`: the faces toward the camera IncrementWrap, the faces away DecrementWrap,
+depth-tested, no depth write, no colour) and draws the faces toward the camera, unlit, where the count is not 0.
+Under the Trotmobile on M_02_01 the middle matches PCSX2 (37 against 37); the port's edge ends a few pixels short.
+`SBC_3D_NO_SHADOW_SLABS` draws them as plain meshes.
+
 Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
 
 ## Cheats
