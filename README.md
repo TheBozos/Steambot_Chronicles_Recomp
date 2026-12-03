@@ -108,6 +108,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-yard-grading.png" width="400" alt="The Trotmobile in a walled yard beside a long colonnade, the brick wall and trees in a soft violet-grey grade">
   <img src="docs/screenshots/2026-12-03-yard-grading-before.png" width="400" alt="The same view before: the wall, the colonnade and the sky washed paler and greyer">
   <br><sub>2026-12-03: the yard of M_13_01 (before, right). Its screen effect adds a violet haze by distance, then pulls the picture toward a grey S-curve chosen by each pixel's brightness. The game measures that brightness once, before the haze; the port measured it after, so the far wall and trees took a lighter grey. Now within 2 levels of PCSX2 everywhere.</sub>
+
+  <img src="docs/screenshots/2026-12-03-convoy-dust.png" width="400" alt="The Trotmobile walking beside the convoy, tan dust clouds kicked up around its feet and the walkers' feet">
+  <img src="docs/screenshots/2026-12-03-convoy-dust-before.png" width="400" alt="The same view before: no dust, the ground clear under the feet">
+  <br><sub>2026-12-03: the convoy road (M_07_01) with its dust (before, right). The dust is the game's particle system: a list of soft sprites, each with a screen position, a depth, a size and a colour. The port now draws each particle where the game makes it, tested against the scene's depth as the PS2 does.</sub>
 </div>
 
 ## Building

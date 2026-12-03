@@ -100,6 +100,10 @@ namespace sbc
                 return draw3d::hazeSite(rdram, ctx, rt, pc);
             case 0x0011ce20u: // native site: addiu a0,zero,0xa before 0x11c8a0's 0x265290 call, the shadow volumes' darkening (a2 its colour)
                 return draw3d::shadowSite(rdram, ctx, rt, pc);
+            case 0x0010aea0u: // native site: addiu sp,sp,-0x60, the particle sprite's first instruction (a2 the particle, a3 its screen position)
+                return draw3d::particleSite(rdram, ctx, rt, pc);
+            case 0x0010ad48u: // native site: move a0,v0 in the particle list 0x10abb0: the group's TEXimage (v0)
+                return draw3d::particleImageSite(rdram, ctx, rt, pc);
             case 0x0025ec40u: // native site: addiu sp,sp,-0x10, DmaBeginPacket's first instruction (a bucket switch)
                 return draw3d::bucketSite(rdram, ctx, rt, pc);
             case 0x00238d80u: // native site: lw v0,-0x7c60(gp) in the IMD type-32 material driver (s0 the primitive)
