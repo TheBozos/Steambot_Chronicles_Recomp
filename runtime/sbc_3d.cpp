@@ -121,6 +121,40 @@ namespace sbc::draw3d
                 for (int j = 0; j < 4; ++j)
                     out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
         }
+        // The inverse (Gauss-Jordan, partial pivoting); false for a singular matrix.
+        bool invert(const Matrix m, Matrix out)
+        {
+            double a[4][8];
+            for (int i = 0; i < 4; ++i)
+                for (int j = 0; j < 8; ++j)
+                    a[i][j] = j < 4 ? m[i][j] : (j - 4 == i ? 1.0 : 0.0);
+            for (int c = 0; c < 4; ++c)
+            {
+                int p = c;
+                for (int r = c + 1; r < 4; ++r)
+                    if (std::abs(a[r][c]) > std::abs(a[p][c]))
+                        p = r;
+                if (std::abs(a[p][c]) < 1e-12)
+                    return false;
+                if (p != c)
+                    for (int j = 0; j < 8; ++j)
+                        std::swap(a[p][j], a[c][j]);
+                const double d = a[c][c];
+                for (int j = 0; j < 8; ++j)
+                    a[c][j] /= d;
+                for (int r = 0; r < 4; ++r)
+                    if (r != c && a[r][c] != 0.0)
+                    {
+                        const double f = a[r][c];
+                        for (int j = 0; j < 8; ++j)
+                            a[r][j] -= f * a[c][j];
+                    }
+            }
+            for (int i = 0; i < 4; ++i)
+                for (int j = 0; j < 4; ++j)
+                    out[i][j] = static_cast<float>(a[i][j + 4]);
+            return true;
+        }
 
         // VU1 data memory as the game's packets leave it, for what the drivers send through the DMA chain rather than
         // the scratchpad staging: the material's VU 56-59 (0x238d70: UNPACK V4-32 of +0x20..+0x40 to 57-59, then
@@ -589,7 +623,8 @@ namespace sbc::draw3d
                 std::printf("[sbc:tex0] TEX0_1 %016llx: no TEXimage resident there (the material's %08x, %zu loaded)\n",
                             static_cast<unsigned long long>(tex0), image, g_loadedImages.size());
             found[tex0 & where] = match;
-            if (static int traced = 0; match && SBC_ENV("SBC_TRACE_TEX0") && traced++ < 20)
+            static std::map<uint64_t, uint32_t> tracedPairs; // each TEX0 and its TEXimage once
+            if (match && SBC_ENV("SBC_TRACE_TEX0") && tracedPairs.emplace(tex0 ^ match, match).second)
                 std::printf("[sbc:tex0] TEX0_1 %016llx: TEXimage %08x (the material's %08x)\n",
                             static_cast<unsigned long long>(tex0), match, image);
             return match ? match : image;
@@ -603,12 +638,15 @@ namespace sbc::draw3d
             t.texture = draw2d::textureOfImage(g_ram, image);
             // SBC_DUMP_TEXTURE=<TEXimage>: the decoded texture to build/texture_<TEXimage>.ppm, once (a diagnostic);
             // SBC_DUMP_TEXTURE=ramps: every 16-texel-high texture (the toon ramps), once each; =all: every texture.
+            // SBC_DUMP_TEXTURE_KICK=<kick>: not before that kick.
             static const char *dumpWhich = std::getenv("SBC_DUMP_TEXTURE");
             static std::map<uint32_t, bool> dumpedImages;
             if (dumpWhich && t.texture &&
                 (std::strcmp(dumpWhich, "all") == 0 ||
                  (std::strcmp(dumpWhich, "ramps") == 0 ? t.texture->height == 16 : std::strtoul(dumpWhich, nullptr, 16) == image)))
-                if (bool &dumped = dumpedImages[image]; !dumped)
+                if (bool &dumped = dumpedImages[image];
+                    !dumped && (!SBC_ENV("SBC_DUMP_TEXTURE_KICK") ||
+                                render::frames() >= std::strtoull(SBC_ENV("SBC_DUMP_TEXTURE_KICK"), nullptr, 10)))
                 {
                     dumped = true;
                     char name[64];
@@ -958,8 +996,8 @@ namespace sbc::draw3d
                 }
             }
             // Triangles reaching behind the camera: the VU program clips them; drawn as they are, the divide by w turns
-            // them across the screen. They are clipped here against w = the near distance (w is linear in the object's
-            // space, so the cut vertices interpolate there); a triangle keeps 0, 1 or 2 pieces.
+            // them across the screen. They are clipped below, against the VU program's clip volume or w = the near
+            // distance (w is linear in the object's space, so the cut vertices interpolate there).
             static const float nearW = [] {
                 const char *e = std::getenv("SBC_3D_NEAR");
                 return e ? static_cast<float>(std::atof(e)) : 0.5f;
@@ -1022,6 +1060,30 @@ namespace sbc::draw3d
                     }
                 }
             }
+            // SBC_TRACE_COLOURS=<kick>:<prim hex>: that primitive's vertex colours in that kick (mean, max per channel; a
+            // diagnostic, to set against a GS dump's).
+            if (static const char *e = std::getenv("SBC_TRACE_COLOURS"); e)
+            {
+                unsigned long long at = 0;
+                unsigned primWanted = 0;
+                if (std::sscanf(e, "%llu:%x", &at, &primWanted) == 2 && g_currentPrim == primWanted && pickKick(at) &&
+                    !triangles.empty())
+                {
+                    double sum[4] = {};
+                    uint32_t top[4] = {};
+                    for (const Vertex &v : triangles)
+                        for (int c = 0; c < 4; ++c)
+                        {
+                            const uint32_t x = (v.rgba >> (8 * c)) & 0xFFu;
+                            sum[c] += x;
+                            top[c] = std::max(top[c], x);
+                        }
+                    const double n = static_cast<double>(triangles.size());
+                    std::printf("[sbc:colours] prim %08x textured %d lit %d: %zu vertices, mean %.1f %.1f %.1f %.1f, max %u %u %u %u\n",
+                                g_currentPrim, textured ? 1 : 0, lit ? 1 : 0, triangles.size(), sum[0] / n, sum[1] / n, sum[2] / n,
+                                sum[3] / n, top[0], top[1], top[2], top[3]);
+                }
+            }
             // SBC_TRACE_AT=<kick>:<x>:<y>: the meshes of that kick with a triangle in front of the camera over that pixel
             // (640-wide frame), whatever the depth test later keeps: primitive, type, TEXimage and the triangle's w (a diagnostic).
             if (static const char *e = std::getenv("SBC_TRACE_AT"); e)
@@ -1064,6 +1126,15 @@ namespace sbc::draw3d
             {
                 unsigned long long at = 0;
                 unsigned primWanted = 0;
+                if (std::sscanf(e, "%llu:%x", &at, &primWanted) == 2 && g_currentPrim == primWanted && pickKick(at) && spr)
+                    for (int r = 0; r < 4; ++r)
+                    {
+                        const float *o = reinterpret_cast<const float *>(spr + 0x240u + r * 16u);
+                        const float *k = reinterpret_cast<const float *>(spr + 0x240u + (32u + r) * 16u);
+                        const float *q = reinterpret_cast<const float *>(spr + 0x240u + (48u + r) * 16u);
+                        std::printf("[sbc:clip] row %d object %g %g %g %g | clip VU%d %g %g %g %g | screen VU%d %g %g %g %g\n", r, o[0],
+                                    o[1], o[2], o[3], 32 + r, k[0], k[1], k[2], k[3], 48 + r, q[0], q[1], q[2], q[3]);
+                    }
                 if (std::sscanf(e, "%llu:%x", &at, &primWanted) == 2 && g_currentPrim == primWanted && pickKick(at))
                     for (size_t i = 0; i + 2 < triangles.size(); i += 3)
                     {
@@ -1078,19 +1149,61 @@ namespace sbc::draw3d
                         }
                         std::printf("[sbc:clip] triangle %zu%s:", i / 3, near ? " near" : "");
                         for (int k = 0; k < 3; ++k)
-                            std::printf(" (x %.1f y %.1f z %.1f w %.3f | %.1f %.1f %.0f)", c[k][0], c[k][1], c[k][2], c[k][3],
-                                        c[k][0] / c[k][3] - 1728, c[k][1] / c[k][3] - 1824, c[k][2] / c[k][3]);
+                            std::printf(" (x %.1f y %.1f z %.1f w %.3f | %.1f %.1f %.0f rgba %08x uv %.4f %.4f)", c[k][0], c[k][1], c[k][2],
+                                        c[k][3], c[k][0] / c[k][3] - 1728, c[k][1] / c[k][3] - 1824, c[k][2] / c[k][3],
+                                        triangles[i + k].rgba, triangles[i + k].u, triangles[i + k].v);
                         std::printf("\n");
                     }
             }
+            // The VU program's own clip volume (L_3888, a polygon clipped plane by plane): CLIP.xyz against w in VU 32-35's
+            // space (the clip matrix, after the object's: |x|, |y|, |z| <= w). Its x and y planes are the screen's edges
+            // (M_24_01: x 0 to 640, y -1.6 to 449.6, as the GS dump's cut vertices sit), its z planes w 0.2 and far beyond.
+            // A triangle with a corner outside goes to the GS as the pieces inside, their new corners' colours taken
+            // where the edges cross the planes; the GS then shades each piece across the screen. Drawn whole instead,
+            // the colours spread over the whole triangle off the screen's edges (M_24_01's light beam, from w 0.2 to 20:
+            // its on-screen part three times as bright). Here: the draw's matrix (x Screen, VU 48-51) x Screen^-1 x Clip,
+            // so the cut vertices interpolate in the object's space as the VU's do in clip space. Without the scratchpad
+            // (the outline copies, the water sites): the near plane alone, at w SBC_3D_NEAR (0.5).
+            // SBC_3D_CLIP_NEAR_ONLY=1: the near plane alone everywhere (a diagnostic, the earlier choice).
+            Matrix toClip;
+            bool clipVolume = false;
+            if (spr && !SBC_ENV("SBC_3D_CLIP_NEAR_ONLY"))
+            {
+                Matrix screen, clip, unscreen, unscreenClip;
+                matrixAt(spr, 0x240u + 48u * 16u, screen);
+                matrixAt(spr, 0x240u + 32u * 16u, clip);
+                if (invert(screen, unscreen))
+                {
+                    multiply(unscreen, clip, unscreenClip);
+                    multiply(matrix, unscreenClip, toClip);
+                    clipVolume = true;
+                }
+            }
+            const int planes = clipVolume ? 6 : 1;
+            // The vertex's distance inside plane p (negative: outside).
+            const auto inside = [&](const Vertex &v, int p) {
+                if (!clipVolume)
+                    return wOf(v) - nearW;
+                const int axis = p >> 1;
+                const float c = v.x * toClip[0][axis] + v.y * toClip[1][axis] + v.z * toClip[2][axis] + toClip[3][axis];
+                const float w = v.x * toClip[0][3] + v.y * toClip[1][3] + v.z * toClip[2][3] + toClip[3][3];
+                return (p & 1) ? w - c : w + c;
+            };
             std::vector<Vertex> pieces;
             size_t kept = 0;
             for (size_t i = 0; i + 2 < triangles.size(); i += 3)
             {
                 const Vertex tri[3] = {triangles[i], triangles[i + 1], triangles[i + 2]};
-                const float w[3] = {wOf(tri[0]), wOf(tri[1]), wOf(tri[2])};
-                const int front = (w[0] > nearW) + (w[1] > nearW) + (w[2] > nearW);
-                if (front == 3)
+                uint32_t out = 0, allOut = (1u << planes) - 1u;
+                for (const Vertex &v : tri)
+                {
+                    uint32_t bits = 0;
+                    for (int p = 0; p < planes; ++p)
+                        bits |= (inside(v, p) < 0 ? 1u : 0u) << p;
+                    out |= bits;
+                    allOut &= bits;
+                }
+                if (!out)
                 {
                     if (kept != i)
                         for (size_t k = 0; k < 3; ++k)
@@ -1098,19 +1211,33 @@ namespace sbc::draw3d
                     kept += 3;
                     continue;
                 }
-                if (front == 0)
+                if (allOut) // wholly outside one plane
                     continue;
-                // The polygon in front of the plane, in the triangle's order (its winding kept).
-                Vertex poly[4];
-                int n = 0;
+                // The polygon inside each plane in turn, in the triangle's order (its winding kept).
+                Vertex poly[9], next[9];
+                int n = 3;
                 for (int k = 0; k < 3; ++k)
+                    poly[k] = tri[k];
+                for (int p = 0; p < planes && n >= 3; ++p)
                 {
-                    const int l = (k + 1) % 3;
-                    const bool inK = w[k] > nearW, inL = w[l] > nearW;
-                    if (inK)
-                        poly[n++] = tri[k];
-                    if (inK != inL)
-                        poly[n++] = cut(tri[k], tri[l], (nearW - w[k]) / (w[l] - w[k]));
+                    if (!((out >> p) & 1u))
+                        continue;
+                    float d[9];
+                    for (int k = 0; k < n; ++k)
+                        d[k] = inside(poly[k], p);
+                    int m = 0;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        const int l = (k + 1) % n;
+                        const bool inK = d[k] >= 0, inL = d[l] >= 0;
+                        if (inK)
+                            next[m++] = poly[k];
+                        if (inK != inL && m < 9)
+                            next[m++] = cut(poly[k], poly[l], d[k] / (d[k] - d[l]));
+                    }
+                    n = m;
+                    for (int k = 0; k < n; ++k)
+                        poly[k] = next[k];
                 }
                 for (int k = 1; k + 1 < n; ++k)
                 {
