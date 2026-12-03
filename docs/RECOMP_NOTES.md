@@ -728,8 +728,22 @@ code that uses them:
     LCM | MXL << 2 | MMAG << 5 | MMIN << 6; flag 4 gives MMAG = MMIN = 1, else 0) with the UVs 1/16 texel on (flag 4:
     half a texel). The engine's overlays were all sampled bilinear, so the dim's first half texel took in the
     transparent texel beside the block: a band down the left edge at 54 where PCSX2 has 26. Sprites now ask for
-    point sampling unless flag 4, with the game's UV offsets; with the engine honouring it (BozoEngine PR 222) the
-    edge is 27.6 and the pause's worst cell 2.3 (5.8 before). `SBC_WATCH` and `SBC_DUMP_RAM` read the field counts.
+    point sampling unless flag 4, with the game's UV offsets; with the engine honouring it (BozoEngine PR 222, in
+    0.7.19) the edge is 27.6 and the pause's worst cell 2.3 (5.8 before). `SBC_WATCH` and `SBC_DUMP_RAM` read the
+    field counts.
+  Frames above the game's 30 (the Video settings' frame rate, "Match the monitor", or `PS2X_FRAME_RATE`): the game's
+  logic is a fixed step per frame (making it flip every field, `fieldsPerFrame` 1, ran its narration at the same frame
+  counts, twice as fast), so a faster game is not possible. Instead BozoEngine draws pictures between the game's two
+  latest frames (one game frame behind), and the 3D submitter (sbc_3d.cpp) tells it what each mesh is: its key (the
+  draw's primitive or water descriptor, that id's instance this frame, the mesh's place in the draw: keepAll's lists
+  and the four outline passes tag their own) and its matrix as the screen's (VU 48-51) times the object's (VU 0-3), so
+  the renderer can turn the object along an arc and blend the camera. The particles (screen-space quads) are tracked
+  by their own address, corner by corner. Turning and walking in Nefroburg, 99% of the keyed draws are drawn in
+  between (the rest new that frame), and the game still steps 30 frames a second. Two limits: the skinned characters'
+  poses still change 30 times a second (the game poses the vertices; only their placement moves in between), and the
+  2D is the newest frame's. The VU program's clip at the screen's edges is pushed out by half the screen while
+  interpolating: cut at the newer frame's edges, a picture drawn toward the older camera showed the sky down the
+  screen's edge when turning.
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
   keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02
   the same arena fly-by a little further on). M_09_01, M_14_02 and M_19_01 differ in the game's state, the same in two

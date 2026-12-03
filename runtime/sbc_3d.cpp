@@ -99,6 +99,13 @@ namespace sbc::draw3d
             uint32_t prim = 0;   // the primitive (traces)
             size_t order = 0;    // its place in the drivers' order
             size_t created = 0;  // its place among the frame's meshes as they were made (the drivers' call order)
+            // Interpolation (the window's frames between the game's, Renderer::setKey / setParts): what the mesh is from
+            // one game frame to the next (its draw's object, the primitive's instance, its place in the draw) and its
+            // matrix as camera x object (columns: the screen's, VU 48-51, and the object's, VU 0-3). 0: not keyed.
+            uint64_t key = 0, base = 0;
+            bool parts = false;
+            uint32_t track = 0; // a screen-space particle's own address: its corners between the frames (drawTracked)
+            float camera[16], object[16];
         };
         std::vector<Mesh> g_meshes;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
@@ -121,6 +128,41 @@ namespace sbc::draw3d
                 for (int j = 0; j < 4; ++j)
                     out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
         }
+        // A draw's object for interpolation (ObjectScope): its id (the primitive, or the water's descriptor), its instance
+        // this frame (the id's draws so far), its camera and object parts (Mesh::camera, object) and the tag of the next
+        // mesh keep() makes for it (keepAll's lists and outlines tag their own, so a list left empty shifts no other).
+        struct Parts
+        {
+            bool on = false;
+            uint32_t id = 0, instance = 0, tag = 0;
+            float camera[16], object[16];
+        };
+        Parts g_parts;
+        std::unordered_map<uint32_t, uint32_t> g_instances;
+        uint64_t mixKey(uint64_t x)
+        {
+            x += 0x9e3779b97f4a7c15ull;
+            x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+            x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+            return x ^ (x >> 31);
+        }
+        // The draw's matrix is object x screen (row vectors); flattened row by row they are the renderer's columns, so
+        // its camera x object is the screen's flattening times the object's.
+        struct ObjectScope
+        {
+            ObjectScope(uint32_t id, const Matrix object, const Matrix screen)
+            {
+                g_parts.on = true;
+                g_parts.id = id;
+                g_parts.instance = g_instances[id]++;
+                g_parts.tag = 0;
+                std::memcpy(g_parts.camera, screen, sizeof g_parts.camera);
+                std::memcpy(g_parts.object, object, sizeof g_parts.object);
+            }
+            ~ObjectScope() { g_parts.on = false; }
+            ObjectScope(const ObjectScope &) = delete;
+            ObjectScope &operator=(const ObjectScope &) = delete;
+        };
         // The inverse (Gauss-Jordan, partial pivoting); false for a singular matrix.
         bool invert(const Matrix m, Matrix out)
         {
@@ -950,6 +992,27 @@ namespace sbc::draw3d
         void keep(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> &&triangles, bool textured,
                   const uint8_t *spr, bool fogged, bool lit = false)
         {
+            // The meshes this call makes keyed for interpolation (ObjectScope), on every way out.
+            struct Keyed
+            {
+                size_t before = g_meshes.size();
+                uint32_t tag = g_parts.tag++;
+                ~Keyed()
+                {
+                    if (!g_parts.on)
+                        return;
+                    for (size_t i = before; i < g_meshes.size(); ++i)
+                    {
+                        Mesh &m = g_meshes[i];
+                        const uint64_t what = mixKey((uint64_t(g_parts.id) << 32) ^ (uint64_t(tag) << 8) ^ (i - before));
+                        m.base = what | 1u;
+                        m.key = mixKey(what ^ g_parts.instance) | 1u;
+                        m.parts = true;
+                        std::memcpy(m.camera, g_parts.camera, sizeof m.camera);
+                        std::memcpy(m.object, g_parts.object, sizeof m.object);
+                    }
+                }
+            } keyed;
             // PRIM without TME: no texture; the colour is the material's (VU 56, 128 = 1.0), its alpha too (the blob
             // shadows under the characters, the dark sheets). A lit mesh's colours have VU 56 in them already (the
             // kernels' colour does not depend on TME); a baked one's are the vertex's own (L_29f0: VU 56's alpha only). SBC_3D_UNTEXTURED_MATERIAL_TWICE=1: again (a diagnostic).
@@ -1180,6 +1243,10 @@ namespace sbc::draw3d
                 }
             }
             const int planes = clipVolume ? 6 : 1;
+            // Frames drawn between the game's (Renderer::interpolating): the screen's edges pushed out by half the screen
+            // on each side, so a picture drawn back toward the older frame's camera shows no cut edge (a guard band);
+            // the colours along those far cuts are no longer the GS's, the price of the smoother picture.
+            const float edge = Renderer::instance().interpolating() ? 2.0f : 1.0f;
             // The vertex's distance inside plane p (negative: outside).
             const auto inside = [&](const Vertex &v, int p) {
                 if (!clipVolume)
@@ -1187,7 +1254,8 @@ namespace sbc::draw3d
                 const int axis = p >> 1;
                 const float c = v.x * toClip[0][axis] + v.y * toClip[1][axis] + v.z * toClip[2][axis] + toClip[3][axis];
                 const float w = v.x * toClip[0][3] + v.y * toClip[1][3] + v.z * toClip[2][3] + toClip[3][3];
-                return (p & 1) ? w - c : w + c;
+                const float reach = axis < 2 ? w * edge : w;
+                return (p & 1) ? reach - c : reach + c;
             };
             std::vector<Vertex> pieces;
             size_t kept = 0;
@@ -1780,18 +1848,26 @@ namespace sbc::draw3d
                     v.fog = 1.0f;
                 }
                 static const float signs[4][2] = {{-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
-                for (const auto &sign : signs)
+                float camera[16];
+                std::memcpy(camera, g_parts.camera, sizeof camera);
+                for (int s = 0; s < 4; ++s)
                 {
+                    const auto &sign = signs[s];
                     Matrix shifted;
                     std::memcpy(shifted, matrix, sizeof shifted);
                     for (int i = 0; i < 4; ++i)
                     {
                         shifted[i][0] += sign[0] * outline.pixels * matrix[i][3];
                         shifted[i][1] += sign[1] * outline.pixels * matrix[i][3];
+                        // The same shift after the screen's matrix: the camera part of the shifted one.
+                        g_parts.camera[4 * i + 0] = camera[4 * i + 0] + sign[0] * outline.pixels * camera[4 * i + 3];
+                        g_parts.camera[4 * i + 1] = camera[4 * i + 1] + sign[1] * outline.pixels * camera[4 * i + 3];
                     }
                     std::vector<Vertex> copy = all;
+                    g_parts.tag = 16u + static_cast<uint32_t>(s);
                     keep(shifted, t, std::move(copy), false, nullptr, false);
                 }
+                std::memcpy(g_parts.camera, camera, sizeof camera);
             }
             // The IMD programs cull back faces (rigid L_2250, skinned L_1bf8): a triangle whose normal, times its strip
             // winding and VU 109.y (1.0 from every driver; -1 for the outline pass), points away from the camera (VU 117)
@@ -1840,7 +1916,10 @@ namespace sbc::draw3d
             g_slabFresh = true;
             for (uint32_t k = 0; k < 4; ++k)
                 if (!lists[k].empty())
+                {
+                    g_parts.tag = k;
                     keep(matrix, t, std::move(lists[k]), (k & 1u) != 0, spr, (k & 2u) != 0, lit);
+                }
             if (slab)
                 g_stencilFresh = true; // the next shadow volume empties the count the slab left
             g_slab = false;
@@ -1872,6 +1951,7 @@ namespace sbc::draw3d
             matrixAt(spr, 0x240u, object);
             matrixAt(spr, 0x240u + 48u * 16u, screen);
             multiply(object, screen, toScreen);
+            ObjectScope scope(prim, object, screen);
             const bool isVolume = (gsRegister(spr, 0x4c) >> 32) == 0xffff00ffu;
             // SBC_TRACE_CALLS=<kick>: each call with its primitive, object translation and callers (a diagnostic).
             if (const char *e = SBC_ENV("SBC_TRACE_CALLS"); e && render::frames() == std::strtoull(e, nullptr, 0))
@@ -2335,6 +2415,7 @@ namespace sbc::draw3d
         std::memcpy(mesh.matrix, identity, sizeof identity);
         mesh.bucket = rd32(ctx->r[28].uw[0] - 0x7e80u);
         mesh.prim = particle;
+        mesh.track = particle;
         Material &m = mesh.material;
         if (textured && g_particleImage)
         {
@@ -2512,6 +2593,7 @@ namespace sbc::draw3d
         matrixAt(spr, 0x240u, object);
         matrixAt(spr, 0x240u + 48u * 16u, screen);
         multiply(object, screen, toScreen);
+        ObjectScope scope(prim, object, screen);
         uint32_t targets = rd32(prim + 0x50);
         targets = targets < 1 ? 1 : targets > 8 ? 8 : targets;
         float weights[8];
@@ -2663,6 +2745,7 @@ namespace sbc::draw3d
         matrixAt(spr, 0x240u, objectMatrix);
         matrixAt(spr, 0x240u + 48u * 16u, screen);
         multiply(objectMatrix, screen, toScreen);
+        ObjectScope scope(desc, objectMatrix, screen);
         const WaterLook look = waterLookOf(spr, objectMatrix);
         const float(&eyeWorld)[3] = look.eyeWorld, (&eye)[3] = look.eye, (&diffuseColour)[4] = look.diffuse,
                    (&addColour)[4] = look.add, (&specularColour)[4] = look.specular;
@@ -2999,6 +3082,7 @@ namespace sbc::draw3d
         matrixAt(spr, 0x240u, objectMatrix);
         matrixAt(spr, 0x240u + 48u * 16u, screen);
         multiply(objectMatrix, screen, toScreen);
+        ObjectScope scope(object, objectMatrix, screen);
         const WaterLook look = waterLookOf(spr, objectMatrix);
         const uint32_t saved = g_textureImage;
         g_textureImage = g_hiWaterImage;
@@ -3136,6 +3220,7 @@ namespace sbc::draw3d
                         {objectPlace ? object[3][0] : origin[0], objectPlace ? object[3][1] : origin[1],
                          objectPlace ? object[3][2] : origin[2], 1}};
         multiply(boneCount > 1 ? place : object, screen, toScreen);
+        ObjectScope scope(prim, boneCount > 1 ? place : object, screen);
         if (static const bool noObject = std::getenv("SBC_3D_SKIN_NO_OBJECT") != nullptr; noObject && boneCount > 1)
             std::memcpy(toScreen, screen, sizeof screen); // a diagnostic
         if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
@@ -3671,6 +3756,7 @@ namespace sbc::draw3d
             while (!effectsLast && next < g_effectCalls.size() && before(g_effectCalls[next], m))
             {
                 const EffectCall &call = g_effectCalls[next++];
+                renderer.setKey(0); // full-screen: nothing to interpolate
                 if (call.shadow)
                     shadowDarkening(renderer, screen, call);
                 else if (call.focus)
@@ -3678,8 +3764,23 @@ namespace sbc::draw3d
                 else
                     screenEffects(renderer, screen, call.object);
             }
-            renderer.draw(m.material, m.matrix, m.vertices.data(), static_cast<uint32_t>(m.vertices.size()), m.texture);
+            const uint32_t count = static_cast<uint32_t>(m.vertices.size());
+            if (m.track && renderer.interpolating())
+            {
+                // Each triangle by the particle and its place in the quad (the failing texels' copy: the same ones).
+                static thread_local std::vector<uint64_t> ids;
+                ids.resize(count / 3u);
+                for (uint32_t t = 0; t < count / 3u; ++t)
+                    ids[t] = mixKey(uint64_t(m.track) << 8 | t) | 1u;
+                renderer.drawTracked(m.material, m.vertices.data(), count, m.texture, ids.data());
+                continue;
+            }
+            renderer.setKey(m.key, m.base);
+            if (m.parts)
+                renderer.setParts(m.camera, m.object);
+            renderer.draw(m.material, m.matrix, m.vertices.data(), count, m.texture);
         }
+        renderer.setKey(0);
         for (; next < g_effectCalls.size(); ++next)
         {
             const EffectCall &call = g_effectCalls[next];
@@ -3697,6 +3798,7 @@ namespace sbc::draw3d
                         static_cast<unsigned long long>(render::frames()), g_meshes.size(),
                         static_cast<unsigned long long>(g_skinned), static_cast<unsigned long long>(g_triangles));
         g_meshes.clear();
+        g_instances.clear();
         g_primitives = g_triangles = g_skinned = 0;
     }
 } // namespace sbc::draw3d
