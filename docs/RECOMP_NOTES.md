@@ -635,7 +635,14 @@ code that uses them:
   way: M_19_01's pier under a clear sky, M_09_01's corner with the Trotmobile beside it). Where each ends depends on
   when its load finished. Without presses after the load (`build/tmp/warp_port_short.txt`, until 2735) the port
   arrives on M_14_02 in the Trotmobile and shows a story message ("Scrap Kid") that waits for Cross. References for
-  those maps need routes that end before the load on both sides. The
+  those maps need routes that end before the load on both sides. They have them now: PCSX2's
+  `build/tmp/warp_pcsx2_short.txt` (Start at 1500 on the title, Cross at 1700 on the menu's Start, Cross at 2050,
+  2110, 2170 and 2230 for the four questions of New Game, nothing after) loads the map at about 2800 (3400 in a slower
+  run) and holds on the nickname message, as the port's short route does; `build/tmp/sweep_one.sh` takes the short
+  route for those three maps and their references are recaptured that way (the old ones in
+  `build/pcsx2_sweep/<map>_long`). The nickname follows the answers: a missed key gives "Sated Kid" instead of "Scrap
+  Kid". M_19_01 and M_14_02 are within 2 and 3.5 levels in every cell; on M_09_01 the street's traffic (trams, a
+  parked truck, walkers) is wherever it is at that moment, on both sides. The
   Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
   is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): it is the particle
   module's (below).
