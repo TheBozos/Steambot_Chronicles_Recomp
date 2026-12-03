@@ -698,7 +698,17 @@ code that uses them:
   call with its object translation and its callers (return addresses on the stack); `SBC_TRACE_MATERIALS` now
   prints the TEXimage's resident TEX0 as well.
   `SBC_TRACE_AT=<kick>:<x>:<y>` prints the triangles over a pixel (primitive, type, TEXimage, screen and object
-  coordinates) for such hunts. Neuhafen's tree and a few of the beach's
+  coordinates) for such hunts.
+  Later frames: at frame 6000 the 25 maps differ from PCSX2 no more than at 4200. A late route (the warp route, then
+  right-stick turns at 4400, 4700, 5000 and 5300 on both sides; the port's frames every 20 from 4300, each PCSX2 frame
+  matched to the closest view) shows lighting and effects that agree wherever the views line up. The large cells are
+  the game's state: where the player stands and how far the camera has turned (the stick's effect grows with the
+  frame-rate differences of a non-exact replay), fires and cannon shots (M_17_01), traffic (M_07_01). M_21_01's warm
+  wash over PCSX2's whole frame at 5500 is a torch's glow, a camera-facing quad 3 units wide (TEX0 ..9930.., ALPHA
+  0x48, the PS2's draw a clipped fan at w 0.47, its texture's middle stretched over the screen): the camera there is
+  next to a torch. The port draws the same quad (primitive 0x69f930, w 5.6 at its own frame 5400, beside another
+  torch) and its clip keeps w down to 0.2. `SBC_TRACE_BOXES` takes a range (`<kick>-<kick>`) and prints the kick;
+  the once-a-second frame line prints the kick count (a deterministic warp run kicks once a frame, 128 behind it). Neuhafen's tree and a few of the beach's
   waterline pixels (one mesh between its two calls) are now drawn after the effect.
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
   keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02

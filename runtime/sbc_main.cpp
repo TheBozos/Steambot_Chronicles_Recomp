@@ -190,7 +190,8 @@ int main(int argc, char **argv)
         sbc::cheats::apply(d.runtime().memory.ram(), f); // the frame boundary: the game thread
         pacer.frameEnd();
         if (f % 60 == 0)
-            std::printf("[sbc] frame=%llu pc=%x cycles=%llu\n", (unsigned long long)f, ctx->pc, (unsigned long long)d.now());
+            std::printf("[sbc] frame=%llu kick=%llu pc=%x cycles=%llu\n", (unsigned long long)f,
+                        (unsigned long long)sbc::render::frames(), ctx->pc, (unsigned long long)d.now());
     };
     bozo::audio::WavWriter recording;
     if (!wav.empty() && !recording.open(wav))
