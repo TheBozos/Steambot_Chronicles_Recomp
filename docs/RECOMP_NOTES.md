@@ -626,6 +626,17 @@ code that uses them:
   Not comparable at that warp: M_03_02 and M_12_01 (PCSX2 at the title screen), M_14_02 (a caption), M_09_01 and
   M_19_01 (the camera elsewhere). The Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
   is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): its drawer is open.
+  M_18_01 (a mine) is laid out by the console clock: past the first room's doorway, PCSX2 showed a narrow corridor of
+  door frames, torches and a hanging lamp where the port showed a wide dark junction with an enemy in its far opening.
+  The port draws what the game builds there (the junction's segments at z 40, 80 and 120, each 40 units square, are
+  all called and lit; nothing covers the dark band). The game reads the clock once through sceCdReadClock and keeps it
+  at 0x5617a0 (year, month, day, hour - 9, minute, second, frames; 0x111890 advances it each frame); the port answers
+  BozoEngine's fixed 2001-06-18 12:00:00, PCSX2 the host's time. The port with its clock's minute set to 42 shows
+  PCSX2's corridor, torches and lamp within a few levels; PCSX2 with its RTC set to the port's date (PCSX2.ini
+  [EmuCore] `ManuallySetRealTimeClock = true`, `RtcYear = 1`, `RtcMonth = 6`, `RtcDay = 18`, `RtcHour = 12`) shows the
+  port's junction. What reads the clock for the layout is open: the game's srand (0x110660, seeded from that clock by
+  0x3434a0) is not called on this route. Left at that clock: PCSX2's far wall is barely lit (9 8 8) where the port's is
+  black, and PCSX2 has no enemy in the far opening. References of clock-dependent maps need PCSX2's RTC set that way.
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
