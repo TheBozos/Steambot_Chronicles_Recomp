@@ -1976,6 +1976,107 @@ namespace sbc::draw3d
         return false; // the instruction runs as it is
     }
 
+    // The particles (dust, smoke: the Trotmobile's and the convoy's feet on M_07_01). 0x10a6c0 opens their bucket
+    // (*(0x55cc80)) and sets the GS: ALPHA 0x48, CLAMP, TEST alpha >= 0x30 and Z GEQUAL, ZBUF writing Z. 0x10abb0 walks
+    // their depth table (*(0x55cc60), 0x1000 heads; each a list of groups: +0 next, +4 the particles, +0xc a texture
+    // id loaded once by TexGetTEXimage and TexLoadImagePacket2), each particle node (+0 next, +4 the particle, +0x10
+    // its screen position: GS x, y, Z and a size factor w) with TEST by the particle's blend (+4): below 2, alpha
+    // GEQUAL 0x40 with FB_ONLY on failure, else NEVER with FB_ONLY (no Z). 0x10aea0 makes the sprite: skipped when the
+    // particle's alpha (+0x3c) is under 0.05; corners (-0.5, -0.5) and (0.5, 0.5) x its size (+0x20) x w x f12 (the
+    // camera's +0x238) about the position, dropped if either is outside the GS's 0..4096 (sceVu0ClipScreen); ST (0, 0)
+    // to (1, 1); RGBA from +0x30 (floats, 0x80 is 1.0); PRIM 0x76 (textured) or, +8 negative, 0x66; ALPHA 0x44, 0x44,
+    // 0x48, 0x42 by +4 (0x3d1a20). The port keeps each as a screen-space mesh in the bucket, where the game made it.
+    uint32_t g_particleImage = 0;
+    bool particleImageSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        g_particleImage = ctx->r[2].uw[0]; // TexGetTEXimage's result, about to be loaded
+        return false;
+    }
+    bool particleSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        static const bool none = SBC_ENV("SBC_3D_NO_PARTICLES") != nullptr; // a diagnostic
+        if (off() || none || ctx->r[5].sw[0] < 7)
+            return false; // the instruction runs as it is
+        const uint32_t particle = ctx->r[6].uw[0], position = ctx->r[7].uw[0];
+        const auto f32 = [](uint32_t a) {
+            float v;
+            std::memcpy(&v, g_ram + (a & 0x1FFFFFFu), 4);
+            return v;
+        };
+        if (f32(particle + 0x3c) < 0.05f)
+            return false;
+        const float scale = f32(position + 0xc) * ctx->f[12];
+        const float sx = f32(particle + 0x20) * scale, sy = f32(particle + 0x24) * scale;
+        const float px = f32(position), py = f32(position + 4), pz = f32(position + 8);
+        // XYZF2 in 12.4 (vftoi4): the corners to 1/16 pixel, Z whole.
+        const float x0 = std::trunc((px - 0.5f * sx) * 16.0f) / 16.0f, y0 = std::trunc((py - 0.5f * sy) * 16.0f) / 16.0f;
+        const float x1 = std::trunc((px + 0.5f * sx) * 16.0f) / 16.0f, y1 = std::trunc((py + 0.5f * sy) * 16.0f) / 16.0f;
+        const auto outside = [](float x, float y) { return !(x > 0 && y > 0 && x < 4096.0f && y < 4096.0f); };
+        if (outside(px - 0.5f * sx, py - 0.5f * sy) || outside(px + 0.5f * sx, py + 0.5f * sy))
+            return false;
+        const float z = std::trunc(pz);
+        uint32_t rgba = 0;
+        for (int k = 0; k < 4; ++k)
+            rgba |= (static_cast<uint32_t>(static_cast<int32_t>(f32(particle + 0x30 + 4u * k))) & 0xFFu) << (8 * k);
+        const uint32_t blend = rd32(particle + 4);
+        const bool textured = static_cast<int32_t>(rd32(particle + 8)) >= 0;
+
+        Mesh mesh;
+        static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::memcpy(mesh.matrix, identity, sizeof identity);
+        mesh.bucket = rd32(ctx->r[28].uw[0] - 0x7e80u);
+        mesh.prim = particle;
+        Material &m = mesh.material;
+        if (textured && g_particleImage)
+        {
+            mesh.texture = draw2d::textureOfImage(g_ram, g_particleImage);
+            const uint64_t tex0 = rd64(g_particleImage + 0x58u);
+            m.textureAlpha = ((tex0 >> 34) & 1u) != 0;
+            m.textureFunction = static_cast<Material::TextureFunction>((tex0 >> 35) & 3u);
+        }
+        m.textured = textured && mesh.texture != nullptr;
+        m.tex0 = mesh.texture ? mesh.texture->key : 0;
+        m.clampU = m.clampV = true;
+        const uint8_t alpha = static_cast<uint8_t>(blend < 4 ? (blend < 2 ? 0x44u : blend == 2 ? 0x48u : 0x42u) : 0x44u);
+        m.gsBlend = true;
+        m.blendA = alpha & 3u;
+        m.blendB = (alpha >> 2) & 3u;
+        m.blendC = (alpha >> 4) & 3u;
+        m.blendD = (alpha >> 6) & 3u;
+        m.depthTest = true;
+        m.depthWrite = false;
+        const auto corner = [&](float x, float y, float u, float v) {
+            Vertex o;
+            o.x = x, o.y = y, o.z = z, o.u = u, o.v = v, o.rgba = rgba;
+            return o;
+        };
+        mesh.vertices = {corner(x0, y0, 0, 0), corner(x1, y0, 1, 0), corner(x0, y1, 0, 1),
+                         corner(x1, y0, 1, 0), corner(x1, y1, 1, 1), corner(x0, y1, 0, 1)};
+        g_triangles += 2;
+        if (blend < 2)
+        {
+            // TEST: alpha GEQUAL 0x40 writes the frame and Z; the rest (FB_ONLY) the frame alone, after them.
+            Mesh failing = mesh;
+            m.alphaTest = true;
+            m.alphaFunc = Material::AlphaFunc::GreaterEqual;
+            m.alphaRef = 0x40;
+            m.depthWrite = true;
+            failing.material.alphaTest = true;
+            failing.material.alphaFunc = Material::AlphaFunc::Less;
+            failing.material.alphaRef = 0x40;
+            g_meshes.push_back(std::move(mesh));
+            g_meshes.push_back(std::move(failing));
+        }
+        else
+            g_meshes.push_back(std::move(mesh));
+        if (static int traced = 0; SBC_ENV("SBC_TRACE_PARTICLES") && traced++ < 16)
+            std::printf("[sbc:particle] %08x blend %u image %08x (%g, %g)-(%g, %g) Z %g rgba %08x bucket %u\n", particle, blend,
+                        textured ? g_particleImage : 0u, x0, y0, x1, y1, z, rgba, g_meshes.back().bucket);
+        return false; // the game's packet is made as well (never sent)
+    }
+
     // DmaBeginPacket (0x25ec40), before it switches the bucket: what the bucket being left wrote goes to its shadow.
     bool bucketSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
     {

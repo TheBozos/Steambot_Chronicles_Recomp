@@ -627,7 +627,8 @@ code that uses them:
   waterline pixels (one mesh between its two calls) are now drawn after the effect.
   Not comparable at that warp: M_03_02 and M_12_01 (PCSX2 at the title screen), M_14_02 (a caption), M_09_01 and
   M_19_01 (the camera elsewhere). The Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
-  is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): its drawer is open.
+  is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): it is the particle
+  module's (below).
   M_18_01 (a mine) is laid out by the console clock: past the first room's doorway, PCSX2 showed a narrow corridor of
   door frames, torches and a hanging lamp where the port showed a wide dark junction with an enemy in its far opening.
   The port draws what the game builds there (the junction's segments at z 40, 80 and 120, each 40 units square, are
@@ -647,6 +648,26 @@ code that uses them:
   on this route). The port took its scene copy after entry 2's Fill, so entry 3 looked the S-curve up at the hazed
   luminance (about 102 at the far wall instead of 62) and lerped toward a lighter grey. With the copy before the
   entries, as the game makes it, M_13_01 is within 2 levels of PCSX2 in every cell (+0.8 over the frame).
+  The particles (the dust at the Trotmobile's and the convoy's feet on M_07_01) are a module of their own, found by
+  the frame's chain (`SBC_TRACE_KICK=1 SBC_TRACE_GIF=<kick>`: PATH2 sprites, PRIM 0x76, RGBA 99 8c 80 with alpha 0x34,
+  Z-tested) and their GIF tag's template in data (0x3d19d0 / 0x3d19e0, read by 0x10aea0). 0x10a6c0 (from the tasks
+  0x10f240 and 0x10f320) opens their bucket (*(0x55cc80)) and sets ALPHA 0x48, CLAMP, TEST and ZBUF (Z written);
+  0x10abb0 walks a depth table of 0x1000 heads (*(0x55cc60)), each a list of groups (+0xc a texture id, loaded once
+  through TexGetTEXimage and TexLoadImagePacket2) of particle nodes (+4 the particle, +0x10 its screen position: GS x,
+  y and Z, and w a size factor), and sets TEST by the particle's blend (+4): below 2, alpha GEQUAL 0x40 with FB_ONLY
+  on failure (the frame and Z where it passes, the frame alone elsewhere), else NEVER with FB_ONLY. 0x10aea0 makes
+  each sprite: none when the particle's alpha (+0x3c) is under 0.05; corners (-0.5, -0.5) and (0.5, 0.5) (0x3d1950 by
+  0x3d1a40) times its size (+0x20) times w times the camera's +0x238 about the position; none if either corner is
+  outside 0..4096 (sceVu0ClipScreen returns the sticky sign and zero flags); ST (0, 0) to (1, 1); RGBA from +0x30
+  (floats, 0x80 for 1.0); PRIM 0x76, or 0x66 untextured when +8 is negative; ALPHA 0x44, 0x44, 0x48 or 0x42 by the
+  blend (0x3d1a20). The port answers 0x10aea0 (a native site at its first instruction; another at 0x10ad48 takes the
+  group's TEXimage) with a screen-space mesh in the current bucket: the game's position and Z as they are (identity
+  matrix), depth-tested, its TEST as two meshes (the passing texels writing Z, the failing ones after them without).
+  `SBC_3D_NO_PARTICLES=1` leaves them out, `SBC_TRACE_PARTICLES=1` prints the first ones. M_07_01's bottom row went
+  from 20 to 79 levels short of PCSX2 to within 9, except one cell (+21) where a puff is at another point of its
+  animation; the frame from -5.0 to +0.6. Eleven of the swept maps draw particles: M_17_01's fireballs now trail their
+  dark smoke as on PCSX2 (worst cell 5.6 levels off, now 2.3), M_02_01 shows the pale smoke left of the road; no map
+  moved more than 0.3 levels away from PCSX2.
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
