@@ -2748,7 +2748,9 @@ namespace sbc::draw3d
         };
 
         // Kinds 1..6 look a palette up by the frame's luminance as the scene left it (0x1af120: R 38, G 75, B 14 in
-        // 128ths, each a FIX pass): its copy in image 1, taken once, before the first such entry.
+        // 128ths, each a FIX pass): its copy in image 1. The game builds it once, before the entries (0x1afec4, when an
+        // enabled entry's kind needs it: byte 0 of the kind's record at 0x3eb770 + kind x 20, kinds 1..6), so the
+        // palettes see the scene without the entries' fills (M_13_01's grey grading after its violet haze).
         bool copied = false;
         constexpr uint8_t kSceneCopy = 1;
         const auto copyScene = [&]() {
@@ -2763,6 +2765,13 @@ namespace sbc::draw3d
             m.nearest = true;
             renderer.draw(m, identity, quad, 6);
         };
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            const uint32_t e = object + 0x632cu + page * 0xe0u + i * 0x38u;
+            const uint32_t kind = rd32(e + 0xc), blend = rd32(e);
+            if (g_ram[e + 8] && kind >= 1 && kind <= 6 && blend != 9 && blend != 10 && blend != 11)
+                copyScene();
+        }
         for (uint32_t i = 0; i < 4; ++i)
         {
             const uint32_t e = object + 0x632cu + page * 0xe0u + i * 0x38u;

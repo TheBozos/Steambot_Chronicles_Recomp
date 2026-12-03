@@ -104,6 +104,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-shadows.png" width="400" alt="The Trotmobile on the hill road at dusk, a soft dark shadow under its feet, the shed's floor and the hillside on the right in shadow">
   <img src="docs/screenshots/2026-12-03-shadows-before.png" width="400" alt="The same view before: no shadow under the Trotmobile, the shed's floor and the hillside evenly lit">
   <br><sub>2026-12-03: the shadows on the hill road (M_02_01; before, right). The map's objects cast hard shadows: the game draws a closed volume for each one and counts its faces behind the scene in a spare colour channel, then darkens wherever the count isn't zero. The Trotmobile's soft shadow is a few nested shells under it, counted the same way and darkened a little more by each shell. The port counts both in the stencil buffer, and the middle of the Trotmobile's shadow matches PCSX2.</sub>
+
+  <img src="docs/screenshots/2026-12-03-yard-grading.png" width="400" alt="The Trotmobile in a walled yard beside a long colonnade, the brick wall and trees in a soft violet-grey grade">
+  <img src="docs/screenshots/2026-12-03-yard-grading-before.png" width="400" alt="The same view before: the wall, the colonnade and the sky washed paler and greyer">
+  <br><sub>2026-12-03: the yard of M_13_01 (before, right). Its screen effect adds a violet haze by distance, then pulls the picture toward a grey S-curve chosen by each pixel's brightness. The game measures that brightness once, before the haze; the port measured it after, so the far wall and trees took a lighter grey. Now within 2 levels of PCSX2 everywhere.</sub>
 </div>
 
 ## Building

@@ -575,8 +575,10 @@ code that uses them:
   table of palettes at 0x3eba80 (entry +0x10 picks one, 0: the identity ramp at +0x2c00); kinds 1-5 from the one
   their set-up built at +0x2c00 + (i + 4) x 0x400 (0x1aeb60). Neuhafen: entry 1 lerps toward palette 3 (0x3ed640, a
   grey S-curve) by the depth's Ad, entry 3 adds palette 101 (0x3efa40: dark blue under luminance 128, dark magenta
-  above) at FIX 51. Natively (sbc_3d.cpp screenEffects): the scene is copied into image 1 before the first such
-  entry; mode 1 writes the depth's Ad into the frame's alpha (the haze's 64 steps of D); then one full-screen pass
+  above) at FIX 51. Natively (sbc_3d.cpp screenEffects): the scene is copied into image 1 before any entry, as the
+  game builds the luminance once before its entry loop (0x1afec4, when an enabled entry's kind needs it: byte 0 of the
+  kind's record at 0x3eb770 + kind x 20, set for kinds 1-6), so a palette after a Fill looks up the scene without that
+  Fill (M_13_01, below); mode 1 writes the depth's Ad into the frame's alpha (the haze's 64 steps of D); then one full-screen pass
   per entry looks the palette (a 256 x 1 texture) up by image 1's luminance and blends it in bytes with the entry's
   ALPHA. Fills in a row are still summed into one draw, kept in entry order with the palette passes. The luminance
   lookup is BozoEngine's `ImageProcessing::paletteSource`. Neuhafen now matches PCSX2 within about 2 levels in each
@@ -637,6 +639,14 @@ code that uses them:
   port's junction. What reads the clock for the layout is open: the game's srand (0x110660, seeded from that clock by
   0x3434a0) is not called on this route. Left at that clock: PCSX2's far wall is barely lit (9 8 8) where the port's is
   black, and PCSX2 has no enemy in the far opening. References of clock-dependent maps need PCSX2's RTC set that way.
+  M_13_01 (a walled yard beside a colonnade) was 7 levels too bright over the frame, up to 17 in the far cells, and
+  grey (the same excess on R, G and B, larger with distance). Its page: entry 2 a violet Fill added by depth (HSV 257
+  0.42 1.0, alpha 0.7, b 2^-3.5), entry 3 a System lerp toward the grey S-curve (palette 3) by depth (alpha 0.41, b
+  2^4); p 13 (the map's record holds one parameter block per time-of-day slot, 0xd4 bytes from *(record + 0x80),
+  indexed by the slot at 0x58bd10, which 0x12f590 hands to 0x1b09a0; p at +0xd0: 13, 16.25, 15.75 and 15 here, slot 0
+  on this route). The port took its scene copy after entry 2's Fill, so entry 3 looked the S-curve up at the hazed
+  luminance (about 102 at the far wall instead of 62) and lerped toward a lighter grey. With the copy before the
+  entries, as the game makes it, M_13_01 is within 2 levels of PCSX2 in every cell (+0.8 over the frame).
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
