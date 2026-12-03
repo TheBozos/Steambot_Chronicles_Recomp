@@ -128,6 +128,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-corridor-beam.png" width="400" alt="A dim corridor under a steel mesh ceiling, two wall lamps beside a door, the ceiling and the far wall in shadow">
   <img src="docs/screenshots/2026-12-03-corridor-beam-before.png" width="400" alt="The same view before: a pale haze of light over the ceiling and the right-hand wall">
   <br><sub>2026-12-03: the corridor (M_24_01, before, right). A beam of light from the ceiling is eight faint layers. On the PS2, the game's VU program cuts each triangle at the screen's edges before shading, and the GS adds each layer in whole levels, so most of them add nothing. The port shaded the whole uncut triangles and added the fractions. It now cuts them the same way and does the GS's integer arithmetic: 3.6 levels brighter than PCSX2 before, half a level now. Most other maps come within half a level too.</sub>
+
+  <img src="docs/screenshots/2026-12-03-pause-dim.png" width="400" alt="The pause menu over the beach, the scene evenly darkened to its left edge">
+  <img src="docs/screenshots/2026-12-03-pause-dim-before.png" width="400" alt="The same menu before: a lighter band down the screen's left edge">
+  <br><sub>2026-12-03: the pause menu (before, right). The game darkens the scene with one tiny black square of a texture, stretched over the whole screen. The PS2 samples it without filtering, but the port filtered it, which blended in the texture's lighter neighbouring pixels at the edge. BozoEngine 0.7.19 now samples such overlays unfiltered, so the left edge is as dark as PCSX2's.</sub>
 </div>
 
 ## Building
