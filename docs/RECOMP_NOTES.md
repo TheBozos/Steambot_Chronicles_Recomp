@@ -628,11 +628,13 @@ code that uses them:
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
   keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02
   the same arena fly-by a little further on). M_09_01, M_14_02 and M_19_01 differ in the game's state, the same in two
-  PCSX2 runs: the port (instant loads) has the map by frame 2760, and the route (`build/tmp/warp_port.txt`) presses
-  Cross every 45 frames until 3275, about twelve presses into the new map, while PCSX2's route ends before its slower
-  load. Without them (`build/tmp/warp_port_short.txt`, presses until 2735) the port arrives on M_14_02 in the
-  Trotmobile as PCSX2 does, but each is at another point of the arrival (PCSX2 the district's caption at 4200, the
-  port a story message): references for those need captures aligned on the game's state, not its frame count. The
+  PCSX2 runs: on both sides the routes press into the loaded map. The port has the map by frame 2760 and
+  `build/tmp/warp_port.txt` presses Cross until 3275; PCSX2's route (`build/tmp/warp_pcsx2.txt`) alternates Left and
+  Cross until 3280, which turns and walks the player there (the port given that route shows the same places along the
+  way: M_19_01's pier under a clear sky, M_09_01's corner with the Trotmobile beside it). Where each ends depends on
+  when its load finished. Without presses after the load (`build/tmp/warp_port_short.txt`, until 2735) the port
+  arrives on M_14_02 in the Trotmobile and shows a story message ("Scrap Kid") that waits for Cross. References for
+  those maps need routes that end before the load on both sides. The
   Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
   is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): it is the particle
   module's (below).
