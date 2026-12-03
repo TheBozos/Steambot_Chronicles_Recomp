@@ -64,6 +64,8 @@ namespace sbc
         // The particles' sprites (0x10aea0, its first instruction) and the TEXimage their group loads (0x10ad48).
         bool particleSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         bool particleImageSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // The depth of field's sprite builder (0x12b400, its first instruction): one sprite per Z plane.
+        bool focusSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-32 material driver's native site: its colours.
         bool colourMaterialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // TexLoadImagePacket2's first instruction (0x261a20): the TEXimage it loads into GS memory, so a draw's TEX0 finds it.

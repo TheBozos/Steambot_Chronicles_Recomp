@@ -1939,8 +1939,12 @@ namespace sbc::draw3d
         uint32_t object, bucket;
         size_t created;
         bool shadow = false;  // the shadow volumes' darkening (shadowSite) instead of a screen effect
+        bool focus = false;   // a depth-of-field sprite (focusSite) instead of a screen effect
         uint32_t colour = 0;  // its RGBAQ (R in the low byte, A 0x80 for 1.0)
-        uint8_t alpha = 0;    // its ALPHA register's low byte
+        uint8_t alpha = 0;    // its ALPHA register's low byte (a focus sprite's: its FIX)
+        uint32_t z = 0;       // a focus sprite's Z plane
+        int32_t offsetX = 0, offsetY = 0, inset = 0; // a focus sprite's position offset (1/16 pixel) and UV inset (pixels)
+        bool nearest = false; // a focus sprite's TEX1: point sampling
     };
     std::vector<EffectCall> g_effectCalls;
     size_t g_hazeAt = 0;
@@ -1973,6 +1977,38 @@ namespace sbc::draw3d
         if (const char *e = SBC_ENV("SBC_TRACE_BUCKETS"); e && render::frames() == std::strtoull(e, nullptr, 0))
             std::printf("[sbc:bucket] shadow darkening %08x ALPHA %02x in bucket %u after %zu meshes\n", call.colour, call.alpha,
                         call.bucket, call.created);
+        return false; // the instruction runs as it is
+    }
+
+    // The depth of field (0x12b7d0, from the late task 0x10fc30 after the particles), when *(0x3d3c18) is set: its
+    // parameters at *(0x57bf50) (+0 mode, +4 planes n, +8 near and +0xc far distances, +0x10 R, G, B, A). Modes 0 and 1
+    // (0x12b260): n distances from near to far, each projected through the screen matrix (*(0x55c720) + 0x40: Z =
+    // 80.6 + 3355000 / d on the warp maps) to a Z plane, and 0x12b400 builds one sprite per plane: the frame being drawn
+    // read back as its texture (TEX0 the draw buffer, CT32, TCC 0, HIGHLIGHT2: texel + Af), over 640 x 448 at that Z,
+    // TEST Z GEQUAL, ZBUF masked, ALPHA 0x64 FIX f: Cd + (Cs - Cd) x f / 128. Mode 0: bilinear, FIX 16, UV (2, 2) to
+    // (638, 446) (a slight zoom); mode 1: point sampled, FIX 48, UV (0, 0) to (640, 448) half a pixel up and left. So
+    // all but the nearest pixels take an eighth of a blurred copy, then each farther plane's pixels another (M_01_01:
+    // 0.1, 10.05 and 20 units, Z 33553350, 333943, 167846). Mode 2 (0x12ace0, tiled sprites) isn't drawn.
+    // A native site at 0x12b400's first instruction: a0 the parameters, a2 / a3 the offset (1/16 pixel), t0 the Z, t1
+    // the FIX, t2 the inset.
+    bool focusSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        const uint32_t params = ctx->r[4].uw[0];
+        EffectCall call{0, rd32(ctx->r[28].uw[0] - 0x7e80u), g_meshes.size()};
+        call.focus = true;
+        call.colour = rd32(params + 0x10);
+        call.offsetX = static_cast<int32_t>(ctx->r[6].uw[0]);
+        call.offsetY = static_cast<int32_t>(ctx->r[7].uw[0]);
+        call.z = ctx->r[8].uw[0];
+        call.alpha = static_cast<uint8_t>(ctx->r[9].uw[0]);
+        call.inset = static_cast<int32_t>(ctx->r[10].uw[0]);
+        call.nearest = rd32(params) == 1u;
+        g_effectCalls.push_back(call);
+        if (static int traced = 0; SBC_ENV("SBC_TRACE_FOCUS") && traced++ < 12)
+            std::printf("[sbc:focus] mode %u plane Z %u FIX %u inset %d offset (%d, %d) colour %08x bucket %u after %zu meshes\n",
+                        rd32(params), call.z, call.alpha, call.inset, call.offsetX, call.offsetY, call.colour, call.bucket,
+                        call.created);
         return false; // the instruction runs as it is
     }
 
@@ -3033,6 +3069,44 @@ namespace sbc::draw3d
         renderer.draw(m, identity, quad, 6);
     }
 
+    // A depth-of-field sprite (focusSite): the frame so far, read back at its UVs, blended by its FIX where the scene is
+    // at or behind its Z plane.
+    void focusSprite(Renderer &renderer, const bozo::render::Screen &screen, const EffectCall &call)
+    {
+        static const bool none = SBC_ENV("SBC_3D_NO_FOCUS") != nullptr; // a diagnostic
+        if (none)
+            return;
+        // The nearest plane's Z can exceed the 24 bits the renderer's depth spans (the game's Z buffer is 32-bit, its
+        // scene within 24): at the top it still passes everywhere the scene is.
+        const float z = std::min(static_cast<float>(call.z), screen.depthMax);
+        const float x0 = screen.originX + call.offsetX / 16.0f, y0 = screen.originY + call.offsetY / 16.0f;
+        const float x1 = x0 + 640.0f, y1 = y0 + 448.0f;
+        const float u0 = static_cast<float>(call.inset), v0 = u0, u1 = 640.0f - u0, v1 = 448.0f - v0;
+        // HIGHLIGHT2 adds the vertex alpha (Af 4) to round the GS's truncating blend; the GPU's blend rounds already.
+        const uint32_t rgba = call.colour & 0x00ffffffu;
+        const auto corner = [&](float x, float y, float u, float v) {
+            Vertex o;
+            o.x = x, o.y = y, o.z = z, o.u = u, o.v = v, o.rgba = rgba;
+            return o;
+        };
+        const Vertex quad[6] = {corner(x0, y0, u0, v0), corner(x1, y0, u1, v0), corner(x0, y1, u0, v1),
+                                corner(x1, y0, u1, v0), corner(x1, y1, u1, v1), corner(x0, y1, u0, v1)};
+        static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        Material m;
+        m.textured = true;
+        m.sampleTarget = true;
+        m.nearest = call.nearest;
+        m.clampU = m.clampV = true;
+        m.textureFunction = Material::TextureFunction::Highlight2;
+        m.textureAlpha = false;
+        m.depthTest = true;
+        m.depthWrite = false;
+        m.gsBlend = true;
+        m.blendA = 0, m.blendB = 1, m.blendC = 2, m.blendD = 1; // ALPHA 0x64
+        m.blendFix = call.alpha;
+        renderer.draw(m, identity, quad, 6);
+    }
+
     void submit(Renderer &renderer, const bozo::render::Screen &screen)
     {
         for (size_t i = 0; i < g_meshes.size(); ++i)
@@ -3066,6 +3140,10 @@ namespace sbc::draw3d
         // The screen effects where the game called them: after the meshes of earlier buckets and of their own bucket made
         // before the call. SBC_SCREEN_EFFECTS_LAST=1: all after the 3D (a diagnostic, the earlier choice).
         static const bool effectsLast = SBC_ENV("SBC_SCREEN_EFFECTS_LAST") != nullptr;
+        // The calls in the meshes' order: by bucket (a later call can go into an earlier bucket: the depth of field
+        // after the particles), in call order within one.
+        std::stable_sort(g_effectCalls.begin(), g_effectCalls.end(),
+                         [](const EffectCall &a, const EffectCall &b) { return a.bucket < b.bucket; });
         size_t next = 0;
         const auto before = [](const EffectCall &e, const Mesh &m) {
             return e.bucket < m.bucket || (e.bucket == m.bucket && e.created <= m.created);
@@ -3077,6 +3155,8 @@ namespace sbc::draw3d
                 const EffectCall &call = g_effectCalls[next++];
                 if (call.shadow)
                     shadowDarkening(renderer, screen, call);
+                else if (call.focus)
+                    focusSprite(renderer, screen, call);
                 else
                     screenEffects(renderer, screen, call.object);
             }
@@ -3087,6 +3167,8 @@ namespace sbc::draw3d
             const EffectCall &call = g_effectCalls[next];
             if (call.shadow)
                 shadowDarkening(renderer, screen, call);
+            else if (call.focus)
+                focusSprite(renderer, screen, call);
             else
                 screenEffects(renderer, screen, call.object);
         }
