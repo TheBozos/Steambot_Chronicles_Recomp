@@ -1328,6 +1328,26 @@ namespace sbc::draw3d
                                 g_currentPrim, rd32(g_currentPrim + 8), g_textureImage, t.alpha ? 1 : 0, triangles[0].rgba,
                                 biggest, triangles.size() / 3);
             }
+            // SBC_TRACE_BOXES=<kick>: every mesh's primitive, TEXimage, triangle count and screen box (its triangles in
+            // front of the camera, 640x448) with its w range (a diagnostic: which draws a part of the view is made of).
+            if (const char *e = SBC_ENV("SBC_TRACE_BOXES"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            {
+                float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, w0 = 1e9f, w1 = -1e9f;
+                for (const Vertex &v : triangles)
+                {
+                    const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                    if (w <= 0)
+                        continue;
+                    const float x = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w - 1728;
+                    const float y = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w - 1824;
+                    x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+                    w0 = std::min(w0, w), w1 = std::max(w1, w);
+                }
+                std::printf("[sbc:box] prim %08x type %u TEXimage %08x TEX0 %016llx %zu triangles x %.0f..%.0f y %.0f..%.0f w %.1f..%.1f\n",
+                            g_currentPrim, rd32(g_currentPrim), g_textureImage,
+                            g_textureImage ? static_cast<unsigned long long>(rd64(g_textureImage + 0x58u)) : 0ull,
+                            triangles.size() / 3, x0, x1, y0, y1, w0, w1);
+            }
             // SBC_3D_FALSE_COLOUR=1: every mesh untextured in a colour made from its TEXimage (which texture draws what).
             if (static const bool falseColour = std::getenv("SBC_3D_FALSE_COLOUR") != nullptr; falseColour)
             {
@@ -1846,6 +1866,24 @@ namespace sbc::draw3d
             matrixAt(spr, 0x240u + 48u * 16u, screen);
             multiply(object, screen, toScreen);
             const bool isVolume = (gsRegister(spr, 0x4c) >> 32) == 0xffff00ffu;
+            // SBC_TRACE_CALLS=<kick>: each call with its primitive, object translation and callers (a diagnostic).
+            if (const char *e = SBC_ENV("SBC_TRACE_CALLS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            {
+                std::printf("[sbc:call] prim %08x type %u ra %08x object t %.2f %.2f %.2f, stack", prim, rd32(prim),
+                            ctx->r[31].uw[0], object[3][0], object[3][1], object[3][2]);
+                // Return addresses on the stack (a word after a jal or jalr): the callers, roughly.
+                const uint32_t sp = ctx->r[29].uw[0];
+                for (uint32_t a = sp, n = 0; a < sp + 0x600u && n < 8; a += 4)
+                {
+                    const uint32_t v = rd32(a);
+                    if (v < 0x100008u || v >= 0x3c0000u || (v & 3u))
+                        continue;
+                    const uint32_t call = rd32(v - 8u);
+                    if ((call >> 26) == 3u || ((call >> 26) == 0u && (call & 0x3Fu) == 9u))
+                        std::printf(" %08x", v), ++n;
+                }
+                std::printf("\n");
+            }
             if (const char *e = SBC_ENV("SBC_TRACE_SHADOW"); e && isVolume && firstKickFrom(std::strtoull(e, nullptr, 0)))
                 std::printf("[sbc:shadow] volume prim %08x object rows %.2f %.2f %.2f / %.2f %.2f %.2f / %.2f %.2f %.2f t %.2f %.2f "
                             "%.2f, VU122 %g %g %g\n",
@@ -2384,13 +2422,40 @@ namespace sbc::draw3d
         return false; // the instruction runs as it is
     }
 
+    // The map objects' loop 0x11d130 (s0 the object), before its distance test: SBC_TRACE_CULL=<kick> prints the object's
+    // position (+0x80), the matrix it is sent through (*(0x55c710) + 0x340), the view z and the object's limit (+0x268).
+    bool objectCullSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
+    {
+        g_ram = rdram;
+        if (const char *e = SBC_ENV("SBC_TRACE_CULL"); e && render::frames() == std::strtoull(e, nullptr, 0))
+        {
+            const uint8_t *spr = bozo::port::scratchpad(rt);
+            const auto f = [&](uint32_t a) {
+                float v;
+                std::memcpy(&v, (a >> 28) == 7u ? spr + (a & 0x3FFCu) : rdram + (a & 0x1FFFFFCu), 4);
+                return v;
+            };
+            const uint32_t o = ctx->r[16].uw[0], m = rd32(0x55c710u) + 0x340u;
+            float z = f(m + 56u);
+            for (int k = 0; k < 3; ++k)
+                z += f(m + 16u * k + 8u) * f(o + 0x80u + 4u * k);
+            std::printf("[sbc:cull] %08x pos %.2f %.2f %.2f view z %.2f limit %.2f, matrix at %08x:", o, f(o + 0x80u),
+                        f(o + 0x84u), f(o + 0x88u), z, f(o + 0x268u), m);
+            for (int k = 0; k < 16; ++k)
+                std::printf(" %.3f", f(m + 4u * k));
+            std::printf("\n");
+        }
+        return false; // the instruction runs as it is
+    }
+
     // The type-33 material driver at 0x2390fc, after its TexGetTEXimage: s1 is the material's TEXimage (0: none).
     bool materialSite(uint8_t *, R5900Context *ctx, Runtime *, uint32_t)
     {
         g_textureImage = ctx->r[17].uw[0];
         // SBC_TRACE_MATERIALS=<kick>: each TEXimage the type-33 driver selects in that kick, with its primitive (a diagnostic).
         if (const char *e = SBC_ENV("SBC_TRACE_MATERIALS"); e && render::frames() == std::strtoull(e, nullptr, 0))
-            std::printf("[sbc:material] prim %08x TEXimage %08x\n", ctx->r[16].uw[0], g_textureImage);
+            std::printf("[sbc:material] prim %08x TEXimage %08x TEX0 %016llx\n", ctx->r[16].uw[0], g_textureImage,
+                        g_textureImage ? static_cast<unsigned long long>(rd64(g_textureImage + 0x58u)) : 0ull);
         return false; // the instruction runs as it is
     }
 

@@ -110,6 +110,8 @@ namespace sbc
                 return draw3d::bucketSite(rdram, ctx, rt, pc);
             case 0x00238d80u: // native site: lw v0,-0x7c60(gp) in the IMD type-32 material driver (s0 the primitive)
                 return draw3d::colourMaterialSite(rdram, ctx, rt, pc);
+            case 0x0011d1ecu: // native site: lqc2 vf8,0x80(s0) in the map objects' loop 0x11d130, before its distance test (a trace)
+                return draw3d::objectCullSite(rdram, ctx, rt, pc);
             case 0x002390fcu: // native site: lw v0,-0x7c60(gp) in the IMD type-33 material driver: its TEXimage (s1)
                 return draw3d::materialSite(rdram, ctx, rt, pc);
             case 0x0023a898u: // native site: lw a0,-0x7d5c(gp) in the IMD type-88 driver, after its bone matrices (0x23aea0)
