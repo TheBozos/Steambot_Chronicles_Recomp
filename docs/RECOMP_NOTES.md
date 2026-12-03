@@ -739,9 +739,11 @@ code that uses them:
   and the four outline passes tag their own) and its matrix as the screen's (VU 48-51) times the object's (VU 0-3), so
   the renderer can turn the object along an arc and blend the camera. The particles (screen-space quads) are tracked
   by their own address, corner by corner. Turning and walking in Nefroburg, 99% of the keyed draws are drawn in
-  between (the rest new that frame), and the game still steps 30 frames a second. Two limits: the skinned characters'
-  poses still change 30 times a second (the game poses the vertices; only their placement moves in between), and the
-  2D is the newest frame's. The VU program's clip at the screen's edges is pushed out by half the screen while
+  between (the rest new that frame), and the game still steps 30 frames a second. The skinned and morphed meshes
+  (their vertices posed by the game each frame) number their triangles by list and place before the cull, carried
+  through the clip (its pieces unnumbered), and are drawn with BozoEngine's keyed `drawTracked`: each corner between
+  the two poses in the object's space, under the matrix between the two (95-98% of the characters' triangles while
+  running; the rest faces turned toward the camera that frame). The 2D is the newest frame's. The VU program's clip at the screen's edges is pushed out by half the screen while
   interpolating: cut at the newer frame's edges, a picture drawn toward the older camera showed the sky down the
   screen's edge when turning.
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted

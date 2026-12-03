@@ -105,6 +105,10 @@ namespace sbc::draw3d
             uint64_t key = 0, base = 0;
             bool parts = false;
             uint32_t track = 0; // a screen-space particle's own address: its corners between the frames (drawTracked)
+            // A posed mesh's triangles (skinned, morphed: their vertices move in the object's space), each its place in
+            // the draw's lists before culling (0: a clip's piece), so the renderer can draw each corner between the
+            // frames' poses (drawTracked with the matrix).
+            std::vector<uint32_t> pose;
             float camera[16], object[16];
         };
         std::vector<Mesh> g_meshes;
@@ -139,6 +143,17 @@ namespace sbc::draw3d
         };
         Parts g_parts;
         std::unordered_map<uint32_t, uint32_t> g_instances;
+        // A posed draw (PoseScope: the skinned and morphed sites): keepAll numbers its triangles, and keep() carries the
+        // numbers (g_keepPose, parallel to the triangles it is given) through its clip into the meshes.
+        bool g_posed = false;
+        std::vector<uint32_t> *g_keepPose = nullptr;
+        struct PoseScope
+        {
+            PoseScope() { g_posed = Renderer::instance().interpolating(); }
+            ~PoseScope() { g_posed = false; }
+            PoseScope(const PoseScope &) = delete;
+            PoseScope &operator=(const PoseScope &) = delete;
+        };
         uint64_t mixKey(uint64_t x)
         {
             x += 0x9e3779b97f4a7c15ull;
@@ -992,9 +1007,16 @@ namespace sbc::draw3d
         void keep(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> &&triangles, bool textured,
                   const uint8_t *spr, bool fogged, bool lit = false)
         {
-            // The meshes this call makes keyed for interpolation (ObjectScope), on every way out.
+            // The pose numbers keepAll gave these triangles (one a triangle), if any; taken here, so a nested keep() has none.
+            std::vector<uint32_t> pose;
+            if (g_keepPose && g_keepPose->size() * 3u == triangles.size())
+                pose = std::move(*g_keepPose);
+            g_keepPose = nullptr;
+            // The meshes this call makes keyed for interpolation (ObjectScope), on every way out; a posed one's triangles
+            // numbered when the mesh has them all (its clip's pieces 0).
             struct Keyed
             {
+                const std::vector<uint32_t> &pose;
                 size_t before = g_meshes.size();
                 uint32_t tag = g_parts.tag++;
                 ~Keyed()
@@ -1010,9 +1032,11 @@ namespace sbc::draw3d
                         m.parts = true;
                         std::memcpy(m.camera, g_parts.camera, sizeof m.camera);
                         std::memcpy(m.object, g_parts.object, sizeof m.object);
+                        if (!pose.empty() && pose.size() * 3u == m.vertices.size())
+                            m.pose = pose;
                     }
                 }
-            } keyed;
+            } keyed{pose};
             // PRIM without TME: no texture; the colour is the material's (VU 56, 128 = 1.0), its alpha too (the blob
             // shadows under the characters, the dark sheets). A lit mesh's colours have VU 56 in them already (the
             // kernels' colour does not depend on TME); a baked one's are the vertex's own (L_29f0: VU 56's alpha only). SBC_3D_UNTEXTURED_MATERIAL_TWICE=1: again (a diagnostic).
@@ -1276,6 +1300,8 @@ namespace sbc::draw3d
                     if (kept != i)
                         for (size_t k = 0; k < 3; ++k)
                             triangles[kept + k] = tri[k];
+                    if (!pose.empty())
+                        pose[kept / 3] = pose[i / 3];
                     kept += 3;
                     continue;
                 }
@@ -1316,6 +1342,11 @@ namespace sbc::draw3d
             }
             triangles.resize(kept);
             triangles.insert(triangles.end(), pieces.begin(), pieces.end());
+            if (!pose.empty())
+            {
+                pose.resize(kept / 3);
+                pose.insert(pose.end(), pieces.size() / 3, 0u);
+            }
             if (triangles.empty())
                 return;
             // SBC_3D_PICK=<kick>:<x>:<y>: in the first frame from that kick on, each mesh with a triangle over the screen
@@ -1829,19 +1860,34 @@ namespace sbc::draw3d
         void keepAll(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> (&lists)[4], const uint8_t *spr,
                      const Outline &outline = Outline{}, bool lit = false)
         {
+            // A posed draw: each triangle numbered by its list and place (the same triangle in every frame's draw).
+            std::vector<uint32_t> pose[4];
+            if (g_posed)
+                for (uint32_t k = 0; k < 4; ++k)
+                {
+                    pose[k].resize(lists[k].size() / 3);
+                    for (size_t i = 0; i < pose[k].size(); ++i)
+                        pose[k][i] = (k << 28) | static_cast<uint32_t>(i + 1);
+                }
             if (outline.on)
             {
                 // The back faces only (the VU program flips its culling for the outline, VU 109.y = -1): an inverted hull.
                 static const float side = std::getenv("SBC_3D_OUTLINE_FRONT") ? -1.0f : 1.0f; // a diagnostic
                 std::vector<Vertex> all;
-                for (const auto &list : lists)
+                std::vector<uint32_t> allPose;
+                for (uint32_t k = 0; k < 4; ++k)
+                {
+                    const auto &list = lists[k];
                     for (size_t i = 0; i + 2 < list.size(); i += 3)
                     {
                         if (facing(matrix, &list[i]) * side > 0)
                             continue;
                         all.insert(all.end(), list.begin() + static_cast<std::ptrdiff_t>(i),
                                    list.begin() + static_cast<std::ptrdiff_t>(i + 3));
+                        if (g_posed)
+                            allPose.push_back(pose[k][i / 3]);
                     }
+                }
                 for (Vertex &v : all)
                 {
                     v.rgba = outline.rgba;
@@ -1864,7 +1910,9 @@ namespace sbc::draw3d
                         g_parts.camera[4 * i + 1] = camera[4 * i + 1] + sign[1] * outline.pixels * camera[4 * i + 3];
                     }
                     std::vector<Vertex> copy = all;
+                    std::vector<uint32_t> copyPose = allPose;
                     g_parts.tag = 16u + static_cast<uint32_t>(s);
+                    g_keepPose = g_posed ? &copyPose : nullptr;
                     keep(shifted, t, std::move(copy), false, nullptr, false);
                 }
                 std::memcpy(g_parts.camera, camera, sizeof camera);
@@ -1908,9 +1956,13 @@ namespace sbc::draw3d
                         continue;
                     for (int c = 0; c < 3; ++c)
                         list[kept + c] = list[i + c];
+                    if (g_posed)
+                        pose[k][kept / 3] = pose[k][i / 3];
                     kept += 3;
                 }
                 list.resize(kept);
+                if (g_posed)
+                    pose[k].resize(kept / 3);
             }
             g_slab = slab;
             g_slabFresh = true;
@@ -1918,6 +1970,7 @@ namespace sbc::draw3d
                 if (!lists[k].empty())
                 {
                     g_parts.tag = k;
+                    g_keepPose = g_posed ? &pose[k] : nullptr;
                     keep(matrix, t, std::move(lists[k]), (k & 1u) != 0, spr, (k & 2u) != 0, lit);
                 }
             if (slab)
@@ -2626,6 +2679,7 @@ namespace sbc::draw3d
                 },
                 16u * targets);
         });
+        PoseScope posed;
         keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x70, spr), lights.on);
         return false; // the driver goes on (its VU packets are not drawn)
     }
@@ -3310,6 +3364,7 @@ namespace sbc::draw3d
             std::printf("[sbc:skin]   object x %.2f %.2f %.2f  y %.2f %.2f %.2f  z %.2f %.2f %.2f\n", object[0][0], object[0][1],
                         object[0][2], object[1][0], object[1][1], object[1][2], object[2][0], object[2][1], object[2][2]);
         }
+        PoseScope posed;
         keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x30, spr), lights.on && !lights.toon);
         return false; // the driver goes on (its VU packets are not drawn)
     }
@@ -3778,6 +3833,16 @@ namespace sbc::draw3d
             renderer.setKey(m.key, m.base);
             if (m.parts)
                 renderer.setParts(m.camera, m.object);
+            if (m.key && !m.pose.empty() && renderer.interpolating())
+            {
+                // A posed mesh: each triangle by the mesh (its key) and its number (clip pieces: none).
+                static thread_local std::vector<uint64_t> ids;
+                ids.resize(m.pose.size());
+                for (size_t t = 0; t < ids.size(); ++t)
+                    ids[t] = m.pose[t] ? mixKey(m.key ^ (uint64_t(m.pose[t]) << 1)) | 1u : 0u;
+                renderer.drawTracked(m.material, m.matrix, m.vertices.data(), count, m.texture, ids.data());
+                continue;
+            }
             renderer.draw(m.material, m.matrix, m.vertices.data(), count, m.texture);
         }
         renderer.setKey(0);
