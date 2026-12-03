@@ -100,6 +100,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-sunset-sky.png" width="400" alt="The Trotmobile on a hill road at dusk under a salmon-pink sky, dark trees and a fenced field">
   <img src="docs/screenshots/2026-12-03-sunset-sky-before.png" width="400" alt="The same view before: the sky a flat white">
   <br><sub>2026-12-03: the hill road (M_02_01) under its dusk sky (left; it was white, right). The game draws its screen effects in the middle of the frame: the sky dome and the glows come after, so the haze never reaches them. The port now puts each effect where the game called it.</sub>
+
+  <img src="docs/screenshots/2026-12-03-shadows.png" width="400" alt="The Trotmobile on the hill road at dusk, a soft dark shadow under its feet, the shed's floor and the hillside on the right in shadow">
+  <img src="docs/screenshots/2026-12-03-shadows-before.png" width="400" alt="The same view before: no shadow under the Trotmobile, the shed's floor and the hillside evenly lit">
+  <br><sub>2026-12-03: the shadows on the hill road (M_02_01; before, right). The map's objects cast hard shadows: the game draws a closed volume for each one and counts its faces behind the scene in a spare colour channel, then darkens wherever the count isn't zero. The Trotmobile's soft shadow is a few nested shells under it, counted the same way and darkened a little more by each shell. The port counts both in the stencil buffer, and the middle of the Trotmobile's shadow matches PCSX2.</sub>
 </div>
 
 ## Building

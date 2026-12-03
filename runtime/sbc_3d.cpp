@@ -47,6 +47,15 @@ namespace sbc::draw3d
             return render::frames() == chosen;
         }
 
+        // A trace's frame: the first kick from the given one on (a load can skip the exact kick).
+        bool firstKickFrom(unsigned long long kick)
+        {
+            static unsigned long long chosen = ~0ull;
+            if (chosen == ~0ull && render::frames() >= kick)
+                chosen = render::frames();
+            return render::frames() == chosen;
+        }
+
         using bozo::render::Material;
         using bozo::render::Renderer;
         using bozo::render::Texture;
@@ -96,6 +105,10 @@ namespace sbc::draw3d
         uint32_t g_gp = 0;     // the game's gp, for its IMD globals
         uint32_t g_material = 0; // the last type-32 material primitive (+0x10 diffuse, +0x20 emission: VU 56, 57)
         uint64_t g_primitives = 0, g_triangles = 0, g_skinned = 0;
+        bool g_stencilFresh = true; // the next shadow volume empties the stencil first (a frame's first, or after a darkening)
+        // A shadow slab being kept (a geometry primitive with flags 0x10000000: 0x2379d0's draw), and whether its first part
+        // empties the stencil.
+        bool g_slab = false, g_slabFresh = false;
 
         using Matrix = float[4][4];
 
@@ -402,7 +415,8 @@ namespace sbc::draw3d
         void unlitMode(Lights &l, uint32_t prim)
         {
             static const bool lit = std::getenv("SBC_3D_MODE1_LIT") != nullptr;
-            if (lit || !l.on || !(modeBits(prim) & 8u))
+            // A shadow slab's colour pass is (flags | 8): mode 1 (0x2379d0's a1).
+            if (lit || !l.on || !((modeBits(prim) & 8u) || (rd32(prim + 8) & 0x10000000u)))
                 return;
             for (int i = 0; i < 3; ++i)
                 for (int j = 0; j < 3; ++j)
@@ -527,6 +541,7 @@ namespace sbc::draw3d
             bool alpha = true; // TEX0.TCC
         };
         uint64_t gsRegister(const uint8_t *spr, uint32_t reg);
+        float facing(const float matrix[4][4], const Vertex *v);
         std::vector<uint32_t> g_loadedImages; // every TEXimage TexLoadImagePacket2 loaded (textureLoadSite)
         bool g_ownTexture = false;            // the draw names its TEXimage itself (the water plane): no TEX0 lookup
         uint64_t rd64(uint32_t a)
@@ -1119,6 +1134,147 @@ namespace sbc::draw3d
             // (0xffff00ff: green only, the shadow masks), not a picture.
             static const bool noFrameMask = std::getenv("SBC_3D_NO_FRAME_MASK") != nullptr; // a diagnostic
             static const bool showMasked = std::getenv("SBC_3D_SHOW_MASKED") != nullptr; // a diagnostic: in red
+            // A shadow slab (0x2379d0, for a geometry primitive with flags 0x10000000 while the IMD state's byte +0x724
+            // is set: the Trotmobile's and the characters' soft shadows, a few nested closed meshes under them): the
+            // primitive's faces toward the camera, alpha only, with Z ALWAYS (alpha 0) then the draw's own Z test
+            // with FBA 1 (bit 7 set where they are in front of the scene); the faces away (VU 109.y -1), FBA 0 (bit 7
+            // cleared where they are in front too); then the faces toward the camera again in the primitive's own
+            // state, through the unlit program ((flags | 8) & 0x3f: VU56 x w + VU57, the (8, 8, 8) of the soft
+            // shadows) with the destination alpha test: what lies inside the mesh. Here the stencil counts the faces
+            // that pass the depth test, toward up, away down, and the colour pass draws where the count is not 0.
+            bool slabColour = false;
+            if (g_slab)
+            {
+                std::vector<Vertex> toward, away;
+                for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+                {
+                    std::vector<Vertex> &side = facing(matrix, &triangles[i]) > 0 ? toward : away;
+                    side.insert(side.end(), triangles.begin() + static_cast<std::ptrdiff_t>(i),
+                                triangles.begin() + static_cast<std::ptrdiff_t>(i) + 3);
+                }
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    const std::vector<Vertex> &faces = pass == 0 ? toward : away;
+                    if (faces.empty())
+                        continue;
+                    Mesh count;
+                    count.bucket = mesh.bucket;
+                    count.prim = mesh.prim;
+                    std::memcpy(count.matrix, mesh.matrix, sizeof count.matrix);
+                    Material &c = count.material;
+                    c.textured = false;
+                    c.directColour = true;
+                    c.blend = Material::Blend::Opaque;
+                    c.alphaTest = false;
+                    c.depthTest = true;
+                    c.depthWrite = false;
+                    c.colourMask = 0;
+                    c.stencilOp = pass == 0 ? Material::StencilOp::IncrementWrap : Material::StencilOp::DecrementWrap;
+                    c.stencilClear = g_slabFresh;
+                    g_slabFresh = false;
+                    g_triangles += faces.size() / 3;
+                    count.vertices = faces;
+                    g_meshes.push_back(std::move(count));
+                }
+                triangles = std::move(toward);
+                slabColour = true;
+                if (triangles.empty())
+                    return;
+            }
+            static const bool noShadowVolumes = SBC_ENV("SBC_3D_NO_SHADOW_VOLUMES") != nullptr; // a diagnostic
+            if (!noFrameMask && !showMasked && !noShadowVolumes && spr && (gsRegister(spr, 0x4c) >> 32) == 0xffff00ffu)
+            {
+                // The shadow volumes (0x11c8a0, its loop's 0x229210 per caster: the map's sheds, fences, rocks). The
+                // game inverts the Z buffer first (0x264c50: Z drawn as a PSMCT32 frame, 0xff - Cd per byte, so Z
+                // becomes 0xffffff - Z) and draws the volumes through a screen matrix whose z is inverted alike (VU 48-51's
+                // z column 0xffffff w - the scene's), so their GEQUAL passes where a face lies behind the scene: a z-fail
+                // count. The frame's green counts, from 0x7f: the faces toward the camera down (ALPHA 0x62, drawn first),
+                // those away up (0x68), Cs (0, 1, 0); a pixel inside a volume ends at 0x80 (bit 7, which two PSMCT16S
+                // copies move into the alpha for the darkening's destination alpha test). Here the target's stencil
+                // counts on the depth test's failure, through the matrix with the scene's depth back, the face's side its
+                // winding on the screen (facing(): right with a corner behind the camera too); the darkening draws
+                // where the count is not 0 (the PS2's bit 7 is a count of 1 to 128). The first volume after a darkening
+                // empties the count again (the game's 0x265290 green fill to 0x7f).
+                std::vector<Vertex> toward, away;
+                // SBC_TRACE_SHADOW=<kick>: each volume of that kick, its screen extent and depth (a diagnostic).
+                if (const char *e = SBC_ENV("SBC_TRACE_SHADOW"); e && firstKickFrom(std::strtoull(e, nullptr, 0)))
+                {
+                    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, z0 = 1e30f, z1 = -1e30f;
+                    size_t behind = 0;
+                    for (const Vertex &v : triangles)
+                    {
+                        float c[4];
+                        for (int j = 0; j < 4; ++j)
+                            c[j] = v.x * matrix[0][j] + v.y * matrix[1][j] + v.z * matrix[2][j] + matrix[3][j];
+                        if (c[3] <= 0)
+                        {
+                            ++behind;
+                            continue;
+                        }
+                        x0 = std::min(x0, c[0] / c[3] - 1728), x1 = std::max(x1, c[0] / c[3] - 1728);
+                        y0 = std::min(y0, c[1] / c[3] - 1824), y1 = std::max(y1, c[1] / c[3] - 1824);
+                        z0 = std::min(z0, c[2] / c[3]), z1 = std::max(z1, c[2] / c[3]);
+                    }
+                    std::printf("[sbc:shadow] volume prim %08x type %u flags %08x bucket %u: %zu triangles, x %.0f..%.0f y %.0f..%.0f "
+                                "z %.0f..%.0f, %zu corners behind\n",
+                                g_currentPrim, rd32(g_currentPrim), rd32(g_currentPrim + 8), mesh.bucket, triangles.size() / 3, x0,
+                                x1, y0, y1, z0, z1, behind);
+                }
+                for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+                {
+                    std::vector<Vertex> &side = facing(matrix, &triangles[i]) > 0 ? toward : away;
+                    side.insert(side.end(), triangles.begin() + static_cast<std::ptrdiff_t>(i),
+                                triangles.begin() + static_cast<std::ptrdiff_t>(i) + 3);
+                }
+                if (const char *e = SBC_ENV("SBC_TRACE_SHADOW"); e && firstKickFrom(std::strtoull(e, nullptr, 0)))
+                    std::printf("[sbc:shadow]   %zu toward, %zu away\n", toward.size() / 3, away.size() / 3);
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    std::vector<Vertex> &faces = pass == 0 ? toward : away;
+                    if (faces.empty())
+                        continue;
+                    Mesh volume;
+                    volume.bucket = mesh.bucket;
+                    volume.prim = mesh.prim;
+                    // The volumes' depth is the inverted buffer's (0x264c50 before them: the Z buffer drawn as a
+                    // PSMCT32 frame, Cs 0xff - Cd per byte, FBMSK the top byte: Z becomes 0xffffff - Z): back to the
+                    // scene's, z / w = 0xffffff - Z.
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        for (int j = 0; j < 4; ++j)
+                            volume.matrix[4 * i + j] = matrix[i][j];
+                        volume.matrix[4 * i + 2] = 16777215.0f * matrix[i][3] - matrix[i][2];
+                    }
+                    Material &s = volume.material;
+                    s.textured = false;
+                    s.directColour = true;
+                    s.blend = Material::Blend::Opaque;
+                    s.alphaTest = false;
+                    s.depthTest = true;
+                    s.depthWrite = false;
+                    s.colourMask = 0;
+                    // GEQUAL against the inverted depth passes where the face lies behind the scene: a z-fail count,
+                    // the faces away from the camera up (ALPHA 0x68), those toward it down (0x62).
+                    s.stencilOp = pass == 0 ? Material::StencilOp::DecrementWrap : Material::StencilOp::IncrementWrap;
+                    s.stencilDepthFail = true;
+                    s.stencilClear = g_stencilFresh;
+                    g_stencilFresh = false;
+                    // SBC_3D_SHADOW_DIAG=3: the volumes' faces where they pass the depth test, toward the camera red,
+                    // away blue (a diagnostic).
+                    if (const char *diag = SBC_ENV("SBC_3D_SHADOW_DIAG"); diag && diag[0] == '3')
+                    {
+                        s.colourMask = 0xFu;
+                        s.blend = Material::Blend::Additive;
+                        s.depthTest = diag[1] != 'a'; // 3a: all of them, the depth test off
+                        for (Vertex &v : faces)
+                            v.rgba = pass == 0 ? 0x80000030u : 0x80300000u;
+                    }
+                    g_triangles += faces.size() / 3;
+                    volume.vertices = std::move(faces);
+                    g_meshes.push_back(std::move(volume));
+                }
+                return;
+            }
             if (!noFrameMask && spr && (gsRegister(spr, 0x4c) >> 32) != 0)
             {
                 if (!showMasked)
@@ -1191,7 +1347,7 @@ namespace sbc::draw3d
                 m.fog = true;
                 m.fogColour = static_cast<uint32_t>(gsRegister(spr, 0x3d)) & 0xFFFFFFu;
             }
-            if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && firstKickFrom(std::strtoull(e, nullptr, 0)))
                 std::printf("[sbc:blend] %08x flags %08x FRAME %016llx TEST %llx ALPHA %02x ZMSK %d fog %d textured %d "
                             "TEXimage %08x colour %08x, %zu triangles\n",
                             g_currentPrim, rd32(g_currentPrim + 8), static_cast<unsigned long long>(gsRegister(spr, 0x4c)),
@@ -1199,7 +1355,7 @@ namespace sbc::draw3d
                             static_cast<unsigned>(alphaRegister & 0xFFu), static_cast<int>((zbuf >> 32) & 1u),
                             fog ? 1 : 0, m.textured ? 1 : 0, g_textureImage, triangles.empty() ? 0u : triangles[0].rgba,
                             triangles.size() / 3);
-            if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            if (static const char *e = std::getenv("SBC_TRACE_BLEND"); e && firstKickFrom(std::strtoull(e, nullptr, 0)))
                 std::printf("[sbc:blend]   %08x TEX0_1 %016llx TEX1_1 %016llx CLAMP_1 %016llx PRMODE %llx\n", g_currentPrim,
                             static_cast<unsigned long long>(gsRegister(spr, 0x06)),
                             static_cast<unsigned long long>(gsRegister(spr, 0x14)),
@@ -1207,6 +1363,7 @@ namespace sbc::draw3d
                             static_cast<unsigned long long>(gsRegister(spr, 0x1b)));
             m.tex0 = t.texture ? t.texture->key : 0;
             m.textureAlpha = t.alpha;
+            m.stencilNotZero = slabColour;
             // The failing texels' draw, only when some can fail: a texel or a vertex alpha under AREF.
             if (failPass && m.alphaTest && m.alphaFunc != Material::AlphaFunc::Always)
             {
@@ -1401,7 +1558,19 @@ namespace sbc::draw3d
                 std::snprintf(hex, sizeof hex, "%08x", g_currentPrim);
                 return std::strstr(e, hex) != nullptr;
             }();
-            for (uint32_t k = 0; k < 4 && !noCull && !primBothSides; ++k)
+            // A shadow slab (keep()): nothing while the IMD state's +0x724 is 0 (0x2379d0 returns), else both sides.
+            static const bool noSlabs = SBC_ENV("SBC_3D_NO_SHADOW_SLABS") != nullptr; // a diagnostic: drawn as meshes
+            const bool slab = !noSlabs && (rd32(g_currentPrim + 8) & 0x10000000u) != 0;
+            if (slab)
+            {
+                const uint32_t state = g_gp ? rd32(g_gp - 0x7d5cu) : 0;
+                const uint8_t *on = state ? bytesAt(state + 0x724u, 1) : nullptr;
+                if (!on || !on[0])
+                    return;
+            }
+            // The shadow volumes (FRAME FBMSK 0xffff00ff, keep()): both sides, one counting up, the other down.
+            const bool volume = slab || (spr && (gsRegister(spr, 0x4c) >> 32) == 0xffff00ffu);
+            for (uint32_t k = 0; k < 4 && !noCull && !primBothSides && !volume; ++k)
             {
                 std::vector<Vertex> &list = lists[k];
                 size_t kept = 0;
@@ -1415,9 +1584,14 @@ namespace sbc::draw3d
                 }
                 list.resize(kept);
             }
+            g_slab = slab;
+            g_slabFresh = true;
             for (uint32_t k = 0; k < 4; ++k)
                 if (!lists[k].empty())
                     keep(matrix, t, std::move(lists[k]), (k & 1u) != 0, spr, (k & 2u) != 0, lit);
+            if (slab)
+                g_stencilFresh = true; // the next shadow volume empties the count the slab left
+            g_slab = false;
         }
         // Untextured batches (PRIM without TME): the material's colour, drawn with the GS state like the rest (the blob
         // shadows; the far sea's dark sheets, which the fog turns to the horizon's colour).
@@ -1446,6 +1620,15 @@ namespace sbc::draw3d
             matrixAt(spr, 0x240u, object);
             matrixAt(spr, 0x240u + 48u * 16u, screen);
             multiply(object, screen, toScreen);
+            const bool isVolume = (gsRegister(spr, 0x4c) >> 32) == 0xffff00ffu;
+            if (const char *e = SBC_ENV("SBC_TRACE_SHADOW"); e && isVolume && firstKickFrom(std::strtoull(e, nullptr, 0)))
+                std::printf("[sbc:shadow] volume prim %08x object rows %.2f %.2f %.2f / %.2f %.2f %.2f / %.2f %.2f %.2f t %.2f %.2f "
+                            "%.2f, VU122 %g %g %g\n",
+                            prim, object[0][0], object[0][1], object[0][2], object[1][0], object[1][1], object[1][2], object[2][0],
+                            object[2][1], object[2][2], object[3][0], object[3][1], object[3][2],
+                            reinterpret_cast<const float *>(spr + 0x240u + 122u * 16u)[0],
+                            reinterpret_cast<const float *>(spr + 0x240u + 122u * 16u)[1],
+                            reinterpret_cast<const float *>(spr + 0x240u + 122u * 16u)[2]);
             if (const char *e = SBC_ENV("SBC_TRACE_DARK"); e && render::frames() == std::strtoull(e, nullptr, 0))
                 if (const MaterialTexture d = materialTexture(); d.texture)
                 {
@@ -1755,6 +1938,9 @@ namespace sbc::draw3d
     {
         uint32_t object, bucket;
         size_t created;
+        bool shadow = false;  // the shadow volumes' darkening (shadowSite) instead of a screen effect
+        uint32_t colour = 0;  // its RGBAQ (R in the low byte, A 0x80 for 1.0)
+        uint8_t alpha = 0;    // its ALPHA register's low byte
     };
     std::vector<EffectCall> g_effectCalls;
     size_t g_hazeAt = 0;
@@ -1768,6 +1954,25 @@ namespace sbc::draw3d
             std::printf("[sbc:bucket] ScrnEffHueAdd(%08x) in bucket %u after %zu meshes, from %08x\n", ctx->r[4].uw[0],
                         g_hazeBucket, g_hazeAt, ctx->r[31].uw[0]);
         g_hazePacket = rd32(ctx->r[28].uw[0] - 0x7d10u);
+        return false; // the instruction runs as it is
+    }
+
+    // 0x11c8a0's darkening, before its 0x265290 call (0x11ce20): full-screen sprites in a2's colour (0x11c820's the shadows,
+    // 0x3d33e0 R, G, B, A: (10, 0, 10, 0x23) on M_02_01; 0x11c7a0's 0x3d33f0) blended by the ALPHA its caller gave (sp
+    // +0xe0: 0x44, 0x48), where the destination alpha test passes: where the volumes' count says shadow.
+    bool shadowSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        const uint32_t sp = ctx->r[29].uw[0];
+        EffectCall call{0, rd32(ctx->r[28].uw[0] - 0x7e80u), g_meshes.size()};
+        call.shadow = true;
+        call.colour = ctx->r[6].uw[0];
+        call.alpha = static_cast<uint8_t>(rd32(sp + 0xe0u));
+        g_effectCalls.push_back(call);
+        g_stencilFresh = true;
+        if (const char *e = SBC_ENV("SBC_TRACE_BUCKETS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            std::printf("[sbc:bucket] shadow darkening %08x ALPHA %02x in bucket %u after %zu meshes\n", call.colour, call.alpha,
+                        call.bucket, call.created);
         return false; // the instruction runs as it is
     }
 
@@ -2670,6 +2875,54 @@ namespace sbc::draw3d
         drawFills();
     }
 
+    // The shadow volumes' darkening (shadowSite): the whole screen in its colour, by its ALPHA, where the stencil counts.
+    void shadowDarkening(Renderer &renderer, const bozo::render::Screen &screen, const EffectCall &call)
+    {
+        static const bool none = SBC_ENV("SBC_3D_NO_SHADOW_VOLUMES") != nullptr; // a diagnostic
+        if (none)
+            return;
+        if (static int traced = 0; SBC_ENV("SBC_TRACE_SHADOW") && traced++ < 8)
+        {
+            size_t volumes = 0;
+            for (const Mesh &m : g_meshes)
+                volumes += m.material.stencilOp != Material::StencilOp::None;
+            std::printf("[sbc:shadow] darkening %08x ALPHA %02x bucket %u after %zu meshes; %zu volume meshes this frame\n",
+                        call.colour, call.alpha, call.bucket, call.created, volumes);
+        }
+        const auto corner = [&](float x, float y) {
+            Vertex o;
+            o.x = x, o.y = y, o.z = 0, o.u = 0, o.v = 0, o.rgba = call.colour;
+            return o;
+        };
+        const float x0 = screen.originX, y0 = screen.originY, x1 = x0 + screen.width, y1 = y0 + screen.height;
+        const Vertex quad[6] = {corner(x0, y0), corner(x1, y0), corner(x0, y1), corner(x1, y0), corner(x1, y1), corner(x0, y1)};
+        static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        Material m;
+        m.textured = false;
+        m.directColour = true;
+        m.alphaTest = false;
+        m.depthTest = false;
+        m.depthWrite = false;
+        m.gsBlend = true;
+        m.blendA = call.alpha & 3u;
+        m.blendB = (call.alpha >> 2) & 3u;
+        m.blendC = (call.alpha >> 4) & 3u;
+        m.blendD = (call.alpha >> 6) & 3u;
+        m.colourMask = 7; // FRAME 0x8c: the frame's alpha (the count's copy) kept
+        m.stencilNotZero = true;
+        // SBC_3D_SHADOW_DIAG=1: the darkening in opaque red (where the count is); 2: without the count (everywhere).
+        if (const char *diag = SBC_ENV("SBC_3D_SHADOW_DIAG"); diag && (diag[0] == '1' || diag[0] == '2'))
+        {
+            m.gsBlend = false;
+            m.blend = Material::Blend::Opaque;
+            m.stencilNotZero = diag[0] == '1';
+            Vertex *v = const_cast<Vertex *>(quad);
+            for (int i = 0; i < 6; ++i)
+                v[i].rgba = 0x800000ffu;
+        }
+        renderer.draw(m, identity, quad, 6);
+    }
+
     void submit(Renderer &renderer, const bozo::render::Screen &screen)
     {
         for (size_t i = 0; i < g_meshes.size(); ++i)
@@ -2710,12 +2963,25 @@ namespace sbc::draw3d
         for (const Mesh &m : g_meshes)
         {
             while (!effectsLast && next < g_effectCalls.size() && before(g_effectCalls[next], m))
-                screenEffects(renderer, screen, g_effectCalls[next++].object);
+            {
+                const EffectCall &call = g_effectCalls[next++];
+                if (call.shadow)
+                    shadowDarkening(renderer, screen, call);
+                else
+                    screenEffects(renderer, screen, call.object);
+            }
             renderer.draw(m.material, m.matrix, m.vertices.data(), static_cast<uint32_t>(m.vertices.size()), m.texture);
         }
         for (; next < g_effectCalls.size(); ++next)
-            screenEffects(renderer, screen, g_effectCalls[next].object);
+        {
+            const EffectCall &call = g_effectCalls[next];
+            if (call.shadow)
+                shadowDarkening(renderer, screen, call);
+            else
+                screenEffects(renderer, screen, call.object);
+        }
         g_effectCalls.clear();
+        g_stencilFresh = true;
         if (trace() && !g_meshes.empty())
             std::printf("[sbc:3d] kick %llu: %zu meshes (%llu skinned), %llu triangles\n",
                         static_cast<unsigned long long>(render::frames()), g_meshes.size(),
