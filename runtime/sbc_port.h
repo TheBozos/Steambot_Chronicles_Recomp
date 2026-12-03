@@ -36,6 +36,9 @@ namespace sbc
         bool registerSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frames the kick has ended so far.
         uint64_t frames();
+        // The fields the game's last frame waits for (its vblank handler's target, 2 everywhere: 30 frames a second),
+        // 1 before the game has set it.
+        uint32_t fieldsPerFrame();
     } // namespace render
 
     namespace draw2d

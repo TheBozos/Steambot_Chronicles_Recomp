@@ -121,7 +121,7 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
 - 0x221870: a matrix (VU0 macro) from the sprite's position (+0/+2, shorts), pivot (+0xc/+0xe), scale
   (+0x10/+0x14), rotations (+0x20/+0x24/+0x28, 0x222010/0x222150/0x2222a0) and screen terms at `gp-0x7fe4/-0x7fe0`
   and `gp-0x7fec/-0x7fe8`; the corners (0,0), (0,h), (w,0), (w,h) through it. Flags (+8) & 3: a 4-vertex
-  triangle strip (rotated), else a GS sprite; & 4 point sampling (UV + 8 half texel vs + 1); & 0x100 another
+  triangle strip (rotated), else a GS sprite; & 4 bilinear (TEX1 MMAG / MMIN 1, UV + 8: half a texel), else point sampling (UV + 1); & 0x100 another
   blend.
 - The title screen and the main menu are four sprites a frame (`SBC_PROBE=<kick>` counts the g2d and texture calls):
   the town's 896 x 180 strip (two 448 x 180 halves at twice their size), the 640 x 448 frame image over it (its
@@ -698,7 +698,8 @@ code that uses them:
   call with its object translation and its callers (return addresses on the stack); `SBC_TRACE_MATERIALS` now
   prints the TEXimage's resident TEX0 as well.
   `SBC_TRACE_AT=<kick>:<x>:<y>` prints the triangles over a pixel (primitive, type, TEXimage, screen and object
-  coordinates) for such hunts.
+  coordinates) for such hunts. Neuhafen's tree and a few of the beach's waterline pixels (one mesh between its two
+  calls) are now drawn after the effect.
   Later frames: at frame 6000 the 25 maps differ from PCSX2 no more than at 4200. A late route (the warp route, then
   right-stick turns at 4400, 4700, 5000 and 5300 on both sides; the port's frames every 20 from 4300, each PCSX2 frame
   matched to the closest view) shows lighting and effects that agree wherever the views line up. The large cells are
@@ -708,8 +709,27 @@ code that uses them:
   0x48, the PS2's draw a clipped fan at w 0.47, its texture's middle stretched over the screen): the camera there is
   next to a torch. The port draws the same quad (primitive 0x69f930, w 5.6 at its own frame 5400, beside another
   torch) and its clip keeps w down to 0.2. `SBC_TRACE_BOXES` takes a range (`<kick>-<kick>`) and prints the kick;
-  the once-a-second frame line prints the kick count (a deterministic warp run kicks once a frame, 128 behind it). Neuhafen's tree and a few of the beach's
-  waterline pixels (one mesh between its two calls) are now drawn after the effect.
+  the once-a-second frame line prints the kick count (a deterministic warp run kicks once a frame, 128 behind it).
+  The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
+  PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
+  closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
+  differences are its slideshow (pictures crossfading at other moments), the cutscene's (5-15 in the worst cell) its
+  shots caught at other moments. Two findings:
+  - The game's frame waits for two fields (the vblank handler 0x2644c0 counts them at graphics +0x254 against its
+    target at +0x24c, 2 from the title on): 30 frames a second on the console, its logic a step per frame. A port
+    frame is two fields of the game's clock (9.84M EE cycles), and the window held frames to 60 a second: the paced
+    port played twice as fast. The kick now keeps the target (`render::fieldsPerFrame`) and the frame cap follows it
+    (60 / n: 30 game frames a second, a picture every 33.3 ms); `PS2X_FRAME_CAP`, when set, is kept. Frame numbers in
+    the port therefore count 30ths of a second where PCSX2's (wall time) count 60ths: the cutscene from "Ugh... Too
+    bright" to the beach's gameplay is 1,900 port frames and 3,860 PCSX2 ones. (The narration's lines come by
+    themselves: 1,840 fields in the port, 2,070 on PCSX2, most of it one longer pause, likely its disc.)
+  - The pause menu dims the scene with one sprite: a 16 x 16 block of texture 15099 (u 240-256, black, alpha 81)
+    stretched over 640 x 448, 40 pixels a texel. Its flags are 0: point sampling on the console (0x262b50's TEX1 is
+    LCM | MXL << 2 | MMAG << 5 | MMIN << 6; flag 4 gives MMAG = MMIN = 1, else 0) with the UVs 1/16 texel on (flag 4:
+    half a texel). The engine's overlays were all sampled bilinear, so the dim's first half texel took in the
+    transparent texel beside the block: a band down the left edge at 54 where PCSX2 has 26. Sprites now ask for
+    point sampling unless flag 4, with the game's UV offsets; with the engine honouring it (BozoEngine PR 222) the
+    edge is 27.6 and the pause's worst cell 2.3 (5.8 before). `SBC_WATCH` and `SBC_DUMP_RAM` read the field counts.
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
   keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02
   the same arena fly-by a little further on). M_09_01, M_14_02 and M_19_01 differ in the game's state, the same in two
