@@ -112,6 +112,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-convoy-dust.png" width="400" alt="The Trotmobile walking beside the convoy, tan dust clouds kicked up around its feet and the walkers' feet">
   <img src="docs/screenshots/2026-12-03-convoy-dust-before.png" width="400" alt="The same view before: no dust, the ground clear under the feet">
   <br><sub>2026-12-03: the convoy road (M_07_01) with its dust (before, right). The dust is the game's particle system: a list of soft sprites, each with a screen position, a depth, a size and a colour. The port now draws each particle where the game makes it, tested against the scene's depth as the PS2 does.</sub>
+
+  <img src="docs/screenshots/2026-12-03-convoy-focus.png" width="400" alt="Far mountain ridges on the convoy road, their edges slightly soft, enlarged two times">
+  <img src="docs/screenshots/2026-12-03-convoy-focus-before.png" width="400" alt="The same ridges before, their edges hard and stepped">
+  <br><sub>2026-12-03: the far ridges on M_07_01, enlarged two times (before, right). The game's depth of field reads the frame back as a texture, slightly zoomed and filtered, and lays an eighth of it over every pixel behind each of three depth planes, so distant edges soften the most. The port now draws those three sprites where the game sends them.</sub>
 </div>
 
 ## Building

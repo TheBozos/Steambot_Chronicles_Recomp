@@ -316,14 +316,15 @@ the PS2's (a darker wet band by the water there). The capture's game picture is 
 view of PCSX2's 8400 (the player standing on the board).
 The haze, checked per pixel on that pair: far surfaces match within 1-2 levels; the palette ScrnEffHueAdd builds
 (0x1acf60: alpha (128 - v / 2) x the entry's alpha, the colour bytes 0) is the formula above; its hue passes go out
-through a list (0x58bd20, count at 0x58bde0) a VU1 program sends, not through the bucket. In the bucket the function
-puts three depth-of-field sprites and a Z clear. Each sprite reads the frame back (TEX0 TBP 0x1180 = FBP 0x8c,
+through a list (0x58bd20, count at 0x58bde0) a VU1 program sends, not through the bucket. The same bucket then takes
+three depth-of-field sprites (from 0x12b7d0, see the particles below). Each sprite reads the frame back (TEX0 TBP 0x1180 = FBP 0x8c,
 bilinear, UV 2..638 x 2..446 stretched over 640 x 448), TFX 3 (HIGHLIGHT2: the texel + Af, vertex (128, 128, 128, 4)),
 ALPHA 0x64 FIX 16 ((Cs - Cd) x 16 >> 7 + Cd: an eighth, floored; the +4 makes it round), depth tested GEQUAL without
 writing at Z 33553350, 333943 and 167846 (all but the nearest pixels, then the far ones twice more). The packets sit in
 RAM as the game builds them (beside ScrnEffHueAdd's bucket writes). Measured on a PCSX2 GS dump replayed in the
 software renderer with their FIX set to 0: they soften far edges and darken slightly (sky -0.2, the far scene and the
-open water -0.5, the shore -0.3, the near sand 0; 96 % of pixels within 7 levels, most within 2). Not drawn by the port.
+open water -0.5, the shore -0.3, the near sand 0; 96 % of pixels within 7 levels, most within 2). Drawn by the port
+since the depth-of-field paragraph below.
 The port's sky matches the software replay within a level; PCSX2's hardware-renderer captures read about 2 brighter. `SBC_TRACE_HAZE` prints the
 haze table, `SBC_TRACE_HAZE_ORDER=<kick>` the meshes around the haze (a probe at 0x1af6a0), `SBC_TRACE_WATER=<kick>`
 a water plane's material, texture (to build/water_texture.pam), packet pointer, depth and texture coordinates by
@@ -677,6 +678,26 @@ code that uses them:
   animation; the frame from -5.0 to +0.6. Eleven of the swept maps draw particles: M_17_01's fireballs now trail their
   dark smoke as on PCSX2 (worst cell 5.6 levels off, now 2.3), M_02_01 shows the pale smoke left of the road; no map
   moved more than 0.3 levels away from PCSX2.
+  The depth of field is 0x12b7d0, from the same late task (0x10fc30) after the particles, when *(0x3d3c18) is set (and
+  0x14e2d0 / 0x14e2c0 allow it). Its parameters are at *(0x57bf50) (0x57c040 on the warp maps): +0 the mode, +4 the
+  planes n, +8 and +0xc the near and far distances, +0x10 R, G, B, A (0.1, 20, three planes, (128, 128, 128, 4)).
+  Modes 0 and 1 (0x12b260) take n distances from near to far, project (0, 0, d) through the screen matrix (*(0x55c720)
+  + 0x40: Z = 80.6 + 3355000 / d) and give each Z to 0x12b400, which builds one GIF packet: CLAMP to the frame, TEX0
+  the draw buffer (CT32, TCC 0, HIGHLIGHT2), RGBAQ the colour, ZBUF masked (the game's Z buffer is PSMZ32), TEST Z
+  GEQUAL (mode 1 adds alpha LESS 0x80), ALPHA 0x64 with the FIX it was given, and a SPRITE over 640 x 448 at the
+  plane's Z, UV (i, i) to (640 - i, 448 - i). Mode 0 (M_07_01, Neuhafen): TEX1 bilinear, FIX 16, inset 2; mode 1:
+  point sampled, FIX 48, no inset and half a pixel up and left. Mode 2 (0x12ace0) tiles the screen in sprites from
+  0x12af60; not drawn. The port answers 0x12b400 (a native site at its first instruction: a0 the parameters, a2 / a3
+  the offset in 1/16 pixel, t0 the Z, t1 the FIX, t2 the inset) with an effect call at that place among the meshes: a
+  full-screen mesh reading the frame drawn so far (Material::sampleTarget, its UVs in GS pixels), HIGHLIGHT2, the GS
+  blend at the FIX, depth tested without writing. The nearest plane's Z (33553350 at d 0.1) is past the 24 bits the
+  renderer's depth spans; the scene is within them, so it is clamped there and still passes everywhere. The vertex
+  alpha (Af 4) is left out: on the GS it rounds the truncating blend, and the GPU's blend rounds already. The effect
+  calls are now sorted by bucket before the meshes are walked (this one comes after the particles but goes into an
+  earlier bucket). `SBC_3D_NO_FOCUS=1` leaves the sprites out, `SBC_TRACE_FOCUS=1` prints the first ones. On M_07_01
+  every edge softens a little and the far ridges the most (edge energy 10 % lower, the frame's mean unchanged). Over
+  the 29 swept maps against PCSX2 no worst cell or whole-frame mean moved more than 0.4 levels (the sprites move
+  edges, not averages).
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's

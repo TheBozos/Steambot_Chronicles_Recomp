@@ -104,6 +104,8 @@ namespace sbc
                 return draw3d::particleSite(rdram, ctx, rt, pc);
             case 0x0010ad48u: // native site: move a0,v0 in the particle list 0x10abb0: the group's TEXimage (v0)
                 return draw3d::particleImageSite(rdram, ctx, rt, pc);
+            case 0x0012b400u: // native site: addiu sp,sp,-0x150, the depth of field's sprite (a0 its parameters, t0 the Z plane)
+                return draw3d::focusSite(rdram, ctx, rt, pc);
             case 0x0025ec40u: // native site: addiu sp,sp,-0x10, DmaBeginPacket's first instruction (a bucket switch)
                 return draw3d::bucketSite(rdram, ctx, rt, pc);
             case 0x00238d80u: // native site: lw v0,-0x7c60(gp) in the IMD type-32 material driver (s0 the primitive)
