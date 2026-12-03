@@ -625,8 +625,15 @@ code that uses them:
   has no such triangle. Matching it would mean reproducing that clipper's handling of triangles across the camera
   plane: not done. Neuhafen's tree and a few of the beach's
   waterline pixels (one mesh between its two calls) are now drawn after the effect.
-  Not comparable at that warp: M_03_02 and M_12_01 (PCSX2 at the title screen), M_14_02 (a caption), M_09_01 and
-  M_19_01 (the camera elsewhere). The Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
+  Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
+  keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02
+  the same arena fly-by a little further on). M_09_01, M_14_02 and M_19_01 differ in the game's state, the same in two
+  PCSX2 runs: the port (instant loads) has the map by frame 2760, and the route (`build/tmp/warp_port.txt`) presses
+  Cross every 45 frames until 3275, about twelve presses into the new map, while PCSX2's route ends before its slower
+  load. Without them (`build/tmp/warp_port_short.txt`, presses until 2735) the port arrives on M_14_02 in the
+  Trotmobile as PCSX2 does, but each is at another point of the arrival (PCSX2 the district's caption at 4200, the
+  port a story message): references for those need captures aligned on the game's state, not its frame count. The
+  Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
   is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): it is the particle
   module's (below).
   M_18_01 (a mine) is laid out by the console clock: past the first room's doorway, PCSX2 showed a narrow corridor of
