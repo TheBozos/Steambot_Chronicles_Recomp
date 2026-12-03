@@ -2786,7 +2786,7 @@ namespace sbc::draw3d
     // alpha (+4) x the global alpha (+0x64fc); flags +0x2c bit 0 takes v / 2, bit 1 reverses D) and fills the screen in
     // the entry's HSV colour (+0x14..+0x1c) blended by it (FillSys 0x1aee00): blend 2 adds, rgb += C Ad / 128. On the
     // beach two entries add a warm and a violet haze by distance (the lavender far scene and sky). Natively: one
-    // additive full-screen draw whose colour comes from the depth (the renderer's depth lookup, 64 steps of D). Kinds
+    // additive full-screen draw per channel whose colour comes from the depth (the renderer's depth lookup, every D). Kinds
     // 1..6 (Sepia, GrayScale, Metalic, System; Neuhafen's grading) draw a palette by the scene's luminance instead, a
     // pass of their own each, in entry order (docs/RECOMP_NOTES.md).
     void screenEffects(Renderer &renderer, const bozo::render::Screen &screen, uint32_t object)
@@ -2823,19 +2823,20 @@ namespace sbc::draw3d
                             static_cast<unsigned long long>(render::frames()));
             }
         }
-        // The entry's Ad by D, 64 steps of four (DAlphaSys's CLUT from 0x1acf60), each a whole number as the GS has it.
-        const auto destinationAlpha = [&](uint32_t e, float ad[64]) {
+        // The entry's Ad at D (DAlphaSys's CLUT from 0x1acf60, one entry per D), a whole number as the GS has it.
+        const auto alphaAt = [&](uint32_t e, int d) {
             const float alpha = f32(e + 4), b = std::pow(2.0f, f32(e + 0x30));
             const uint32_t flags = rd32(e + 0x2c);
+            if (flags & 2u)
+                d = 255 - d;
+            const int curve = std::min(256, static_cast<int>(256.0f * std::log(1.0f + d / b) / std::log(1.0f + 256.0f / b)));
+            const float base = (flags & 1u) ? static_cast<float>(curve >> 1) : 128.0f - static_cast<float>(curve >> 1);
+            return std::floor(base * alpha * global);
+        };
+        // The same in 64 steps of four (the renderer's colour depth lookup, which the alpha passes below go through).
+        const auto destinationAlpha = [&](uint32_t e, float ad[64]) {
             for (int bucket = 0; bucket < 64; ++bucket)
-            {
-                int d = bucket * 4 + 2;
-                if (flags & 2u)
-                    d = 255 - d;
-                const int curve = std::min(256, static_cast<int>(256.0f * std::log(1.0f + d / b) / std::log(1.0f + 256.0f / b)));
-                const float base = (flags & 1u) ? static_cast<float>(curve >> 1) : 128.0f - static_cast<float>(curve >> 1);
-                ad[bucket] = std::floor(base * alpha * global);
-            }
+                ad[bucket] = alphaAt(e, bucket * 4 + 2);
         };
         const auto corner = [](float x, float y, float u, float v) {
             Vertex o;
@@ -2863,25 +2864,35 @@ namespace sbc::draw3d
             return m;
         };
 
-        // The fills (kind 0) in a row add up: one additive draw of their sum, drawn before the next kind's entry.
-        float added[64][3] = {};
+        // The fills (kind 0) in a row add up: their sum, drawn before the next kind's entry, one additive draw per
+        // channel through the renderer's grey depth lookup (256 steps: every D, as the GS's CLUT has it; the empty
+        // sky's D 0 takes Ad at 0, which a steep curve puts well above D 1..3's, M_03_03's b 2^1.25: 130 against 114).
+        float added[256][3] = {};
         bool pending = false;
         const auto drawFills = [&]() {
             if (!pending)
                 return;
             pending = false;
-            auto processing = depthProcessing();
-            for (int bucket = 0; bucket < 64; ++bucket)
+            for (int k = 0; k < 3; ++k)
             {
-                for (int k = 0; k < 3; ++k)
-                    processing->depthWeights[4 * bucket + k] = std::min(1.0f, added[bucket][k]);
-                processing->depthWeights[4 * bucket + 3] = 1.0f;
-                added[bucket][0] = added[bucket][1] = added[bucket][2] = 0;
+                auto processing = std::make_shared<Material::ImageProcessing>();
+                processing->depthLookup = true;
+                processing->depthScale = screen.depthMax / std::pow(2.0f, 24.0f - shift); // index D
+                bool any = false;
+                for (int d = 0; d < 256; ++d)
+                {
+                    processing->depthWeights[d] = std::min(1.0f, added[d][k]);
+                    any = any || added[d][k] > 0;
+                    added[d][k] = 0;
+                }
+                if (!any)
+                    continue;
+                Material m = fullScreen();
+                m.blend = Material::Blend::Additive;
+                m.colourMask = static_cast<uint8_t>(1u << k);
+                m.imageProcessing = processing;
+                renderer.draw(m, identity, quad, 6);
             }
-            Material m = fullScreen();
-            m.blend = Material::Blend::Additive;
-            m.imageProcessing = processing;
-            renderer.draw(m, identity, quad, 6);
         };
 
         // Kinds 1..6 look a palette up by the frame's luminance as the scene left it (0x1af120: R 38, G 75, B 14 in
@@ -2935,19 +2946,17 @@ namespace sbc::draw3d
             }
             if (kind == 0 && blend == 2 && mode == 1)
             {
-                float ad[64];
-                destinationAlpha(e, ad);
-                for (int bucket = 0; bucket < 64; ++bucket)
+                for (int d = 0; d < 256; ++d)
                 {
                     // Each entry is a fill of its own on the GS: an integer colour (the RGBAQ bytes), blended by
                     // (Cs x Ad) >> 7 + Cd, so every entry adds a whole number of levels, rounded down.
                     // SBC_HAZE_FLOAT=1 adds them unrounded (a diagnostic).
                     static const bool unrounded = std::getenv("SBC_HAZE_FLOAT") != nullptr;
+                    const float ad = alphaAt(e, d);
                     for (int k = 0; k < 3; ++k)
                     {
                         const float colour = std::round(std::clamp(rgb[k] + lift, 0.0f, 1.0f) * 255.0f);
-                        added[bucket][k] +=
-                            unrounded ? (rgb[k] + lift) * ad[bucket] / 128.0f : std::floor(colour * ad[bucket] / 128.0f) / 255.0f;
+                        added[d][k] += unrounded ? (rgb[k] + lift) * ad / 128.0f : std::floor(colour * ad / 128.0f) / 255.0f;
                     }
                 }
                 pending = true;
