@@ -181,6 +181,14 @@ namespace sbc::cheats
             requestSavePosition(0);
         if (loadAt && frame == loadAt)
             requestLoadPosition(0);
+        // SBC_RAND_SEED=<hex>: rand()'s state (newlib's 64-bit next, *(0x4844c0) + 0xa8 = 0x484278) set to that value at
+        // every frame end, as a PCSX2 cheat can (patch=1 writes it each vsync): M_21_01's vault draws its rooms with
+        // rand() the frame the map is built, so the two sides build the same vault only from the same state.
+        if (static const char *e = std::getenv("SBC_RAND_SEED"); e)
+        {
+            const uint64_t seed = std::strtoull(e, nullptr, 16);
+            std::memcpy(ram + 0x484278, &seed, 8);
+        }
         // SBC_TRACE_ENTRANCES=1: a map's entrances (the 0x40-byte records at *(0x57c1a8) the stage matches its
         // entrance against, 0x12fac0; +0xa negative ends them) each time the stage changes.
         if (static const bool entrances = std::getenv("SBC_TRACE_ENTRANCES") != nullptr; entrances)

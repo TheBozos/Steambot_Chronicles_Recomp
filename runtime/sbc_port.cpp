@@ -118,6 +118,10 @@ namespace sbc
                 return draw3d::waterImageSite(rdram, ctx, rt, pc);
             case 0x0013f1fcu: // native site: lw v0,0x44c(sp) in 0x13ed10, its material and lights staged
                 return draw3d::waterSite(rdram, ctx, rt, pc);
+            case 0x0038badcu: // native site: after the HiWater draw 0x38b8f0's TexGetTEXimage / TexLoadImagePacket (s5)
+                return draw3d::hiWaterImageSite(rdram, ctx, rt, pc);
+            case 0x0038bf44u: // native site: lw v0,(s0) in 0x38b8f0, the HiWater sheet's matrix, material and lights staged
+                return draw3d::hiWaterSite(rdram, ctx, rt, pc);
             case 0x0023bc28u: // native site: lw v1,-0x7d5c(gp) in the IMD type-100 driver, after its morph set-up (0x23c0b0)
                 return draw3d::morphSite(rdram, ctx, rt, pc);
             case 0x00301e70u: // native site: addiu sp,sp,-0x110, the town minimap's build (its sprites into textures 27, 28)

@@ -621,14 +621,35 @@ code that uses them:
   the calls) and draws each object's effects at that place among the frame's meshes; `SBC_SCREEN_EFFECTS_LAST=1` draws
   them after all the 3D (the earlier choice). M_02_01, M_08_01 and M_16_02 now match PCSX2 within about 5 levels in
   every cell (worst 52-57 before); M_21_01's wall lamps stay orange as on PCSX2 (what is left there is a pool of light
-  on the floor and a halo around the Trotmobile). That band is no light: a GS dump of M_21_01 (`gsdump_zat.py`, the Z
-  at a pixel from the triangles in a colour) shows the floor (baked 49 49 53, type 72 flags 0x404) drawn twice there:
-  its true triangle (Z about 121000 at row 260; the port's too) and a stray one whose vertices lie far off screen (rows
-  -893 and 1726) with Z about 14.1 million, off the floor's plane (which reaches negative Z at row -893: behind the
-  camera). It is the floor behind the camera as the VU program clips it, projected with a bogus near Z; its depth wins,
-  so ScrnEffHueAdd's D saturates there (near: no haze) and that band of floor stays bright. The port clips at w 0.5 and
-  has no such triangle. Matching it would mean reproducing that clipper's handling of triangles across the camera
-  plane: not done. Neuhafen's tree and a few of the beach's
+  on the floor and a halo around the Trotmobile). That pool is a water sheet the port did not draw. (An earlier reading
+  here, a stray floor triangle with a bogus near Z, was a parser's mistake: it ignored the vertices' ADC bit.) M_21_01
+  is a random maze: the frame its map is built, the vault's tiles (0x60-byte records, the model id at +0x20 among
+  0x90-0xd5, the place at +0x30 on a 40-unit grid) are drawn with 85 rand() calls (the game's own debug print, "MAZE:
+  X = %d, Y = %d" at 0x312c54, names it). rand is newlib's 64-bit LCG, its state at 0x484278 (*(0x4844c0) + 0xa8):
+  srand(0x12) at frame 85, then one call a frame, so the two sides build different vaults unless that state is
+  pinned. `SBC_RAND_SEED=<hex>` writes it at every frame end; the same 64 bits written by a PCSX2 cheat each vsync
+  (`patch=1,EE,20484278,extended,<low>` and `2048427C` for the high word) give both the same vault (the same
+  corridor, lamps and minimap). With seed 13579bdf2468ace1 the frames then differed only in the floor's lower half:
+  PCSX2's 11-20 levels brighter. The GS dump shows there a sheet of 3304 triangles (rgba 143 145 174, alpha 38, PRIM
+  0x7c, ALPHA 0x44, Z written) over the floor, sent by VU1 (the water's microcode 0x3c6e20, its 128 x 128 PSMT8
+  texture uploaded per draw). It is the "HiWater" module (0x389000-0x38d000): the stage's water entries (0x141d90,
+  0x70 bytes each) whose +0x10 has 0x10000 go to it (0x389b10) and not to the water planes (0x57faf0, empty in that
+  map). Its 20 slots (0x63e640, 0x1a0 bytes) draw each frame with 0x38b8f0 (the object at +0x194): a 600 x 666-cell
+  sheet (cell 0.75: 450 x 499.5 units, at y -1.5 in the vault), rippling in a 70 x 70-cell window (heights at
+  *(mesh + 0x30) + 0x3c, the border's 0; 0x38b380 sends each vertex's height and its neighbours' differences) and flat
+  in the eight blocks around it (0x38c260; a block past the sheet's edge is not drawn). The port now answers it
+  (0x38badc keeps its TEXimage, 0x38bf44 draws it, once its matrix, material and lights are staged), shaded as the
+  water planes (`shadeWater`: the texture by the reflected eye vector, diffuse x VU56 + VU57 + specular x VU58, alpha
+  VU56.w): its colour comes out 143 145 174, alpha 38, as on the PS2, and the floor's lower half matches PCSX2 within
+  2.4 levels in every cell (20.5 darker before). Back faces are dropped as the VU program does (0x2260 on: the screen
+  cross product's z not positive sets the ADC bit). Six more maps have a sheet: M_11_01's tunnel (a 20-unit channel
+  down its middle, alpha 121: its cells there within 2.3 levels of PCSX2, 5 darker before), M_05_01, M_13_01,
+  M_19_01, M_20_01 and M_23_01 (unchanged at that warp; M_20_01's sea, seen from 6.5 above, changes 14 pixels, and
+  PCSX2 sends no sheet triangle there either). M_20_01 sometimes loads misty in the port (the cliffs and sky washed
+  violet, the same at frames 4200 and 6000, with or without the sheet): a state picked at load, not compared here. `SBC_3D_NO_HIWATER=1` leaves it out (`HiWaterInitCoord : can't find
+  layer. (0)`, printed when the stage loads, is harmless: the slot is made all the same).
+  `SBC_TRACE_AT=<kick>:<x>:<y>` prints the triangles over a pixel (primitive, type, TEXimage, screen and object
+  coordinates) for such hunts. Neuhafen's tree and a few of the beach's
   waterline pixels (one mesh between its two calls) are now drawn after the effect.
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
   keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02

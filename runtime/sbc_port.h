@@ -75,6 +75,8 @@ namespace sbc
         // The water module's plane: its TEXimage (0x13eec0), then the plane drawn natively (0x13f1fc).
         bool waterImageSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         bool waterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        bool hiWaterImageSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        bool hiWaterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // Type 100's driver after its morph set-up: the morphed mesh drawn natively.
         bool morphSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // Type 88's driver after its bone matrices: the skinned mesh drawn natively.
