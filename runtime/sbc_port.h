@@ -74,9 +74,10 @@ namespace sbc
         // Type 88's driver after its bone matrices: the skinned mesh drawn natively.
         bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frame's meshes to the renderer (inside the frame publish opens).
-        void submit(bozo::render::Renderer &renderer);
-        // The game's full-screen effects (ScrnEffHueAdd: the distance haze, the palette grading), after the 3D, before the 2D.
-        void screenEffects(bozo::render::Renderer &renderer, const bozo::render::Screen &screen);
+        void submit(bozo::render::Renderer &renderer, const bozo::render::Screen &screen);
+        // The game's full-screen effects (ScrnEffHueAdd(object): the distance haze, the palette grading), drawn by submit
+        // where the game called them among the frame's meshes.
+        void screenEffects(bozo::render::Renderer &renderer, const bozo::render::Screen &screen, uint32_t object);
     } // namespace draw3d
 
     namespace movie

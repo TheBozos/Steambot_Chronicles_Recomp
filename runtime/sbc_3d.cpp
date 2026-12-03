@@ -89,6 +89,7 @@ namespace sbc::draw3d
             uint32_t bucket = 0; // the packet bucket its driver wrote into (gp-0x7e80): the kick sends them in order
             uint32_t prim = 0;   // the primitive (traces)
             size_t order = 0;    // its place in the drivers' order
+            size_t created = 0;  // its place among the frame's meshes as they were made (the drivers' call order)
         };
         std::vector<Mesh> g_meshes;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
@@ -1747,12 +1748,25 @@ namespace sbc::draw3d
 
     // ScrnEffHueAdd (0x1af6a0) as the game calls it: the bucket its packets go into and the meshes before it.
     uint32_t g_hazeBucket = ~0u, g_hazePacket = 0;
+    // Each ScrnEffHueAdd call of the frame: its object (a0), its bucket and the meshes made before it. The effect's
+    // packets go out where it is called: the meshes made after it (in its bucket or a later one) are drawn over it
+    // (M_02_01: the sky dome and the glows come after the call, so the haze never reaches them).
+    struct EffectCall
+    {
+        uint32_t object, bucket;
+        size_t created;
+    };
+    std::vector<EffectCall> g_effectCalls;
     size_t g_hazeAt = 0;
     bool hazeSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
     {
         g_ram = rdram;
         g_hazeBucket = rd32(ctx->r[28].uw[0] - 0x7e80u);
         g_hazeAt = g_meshes.size();
+        g_effectCalls.push_back({ctx->r[4].uw[0], g_hazeBucket, g_meshes.size()});
+        if (const char *e = SBC_ENV("SBC_TRACE_BUCKETS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            std::printf("[sbc:bucket] ScrnEffHueAdd(%08x) in bucket %u after %zu meshes, from %08x\n", ctx->r[4].uw[0],
+                        g_hazeBucket, g_hazeAt, ctx->r[31].uw[0]);
         g_hazePacket = rd32(ctx->r[28].uw[0] - 0x7d10u);
         return false; // the instruction runs as it is
     }
@@ -1765,6 +1779,10 @@ namespace sbc::draw3d
         g_spr = bozo::port::scratchpad(rt);
         if (!chainLinear())
             followChain();
+        // SBC_TRACE_BUCKETS=<kick>: each bucket switch of that kick, with the meshes so far and the caller (a diagnostic).
+        if (const char *e = SBC_ENV("SBC_TRACE_BUCKETS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            std::printf("[sbc:bucket] begin %u (was %u) after %zu meshes, from %08x\n", ctx->r[4].uw[0], rd32(g_gp - 0x7e80u),
+                        g_meshes.size(), ctx->r[31].uw[0]);
         return false; // the instruction runs as it is
     }
 
@@ -2429,7 +2447,7 @@ namespace sbc::draw3d
     // additive full-screen draw whose colour comes from the depth (the renderer's depth lookup, 64 steps of D). Kinds
     // 1..6 (Sepia, GrayScale, Metalic, System; Neuhafen's grading) draw a palette by the scene's luminance instead, a
     // pass of their own each, in entry order (docs/RECOMP_NOTES.md).
-    void screenEffects(Renderer &renderer, const bozo::render::Screen &screen)
+    void screenEffects(Renderer &renderer, const bozo::render::Screen &screen, uint32_t object)
     {
         static const bool none = std::getenv("SBC_NO_SCREEN_EFFECTS") != nullptr; // a diagnostic
         if (none || !g_ram)
@@ -2439,7 +2457,6 @@ namespace sbc::draw3d
             std::memcpy(&v, g_ram + (a & 0x1FFFFFFu), 4);
             return v;
         };
-        const uint32_t object = rd32(0x58bdf0u);
         if (object < 0x100000u || object >= 0x2000000u)
             return;
         const uint32_t page = rd32(object + 0x6328u);
@@ -2651,8 +2668,10 @@ namespace sbc::draw3d
         drawFills();
     }
 
-    void submit(Renderer &renderer)
+    void submit(Renderer &renderer, const bozo::render::Screen &screen)
     {
+        for (size_t i = 0; i < g_meshes.size(); ++i)
+            g_meshes[i].created = i;
         // The game's order: its packets go out bucket by bucket (the sky and the opaque world before the translucent
         // layers that blend over them), each bucket in the order its drivers wrote it.
         static const bool callOrder = std::getenv("SBC_3D_CALL_ORDER") != nullptr; // a diagnostic: the drivers' order
@@ -2679,8 +2698,22 @@ namespace sbc::draw3d
                 std::printf(" %u:%u", b, n);
             std::printf("\n");
         }
+        // The screen effects where the game called them: after the meshes of earlier buckets and of their own bucket made
+        // before the call. SBC_SCREEN_EFFECTS_LAST=1: all after the 3D (a diagnostic, the earlier choice).
+        static const bool effectsLast = SBC_ENV("SBC_SCREEN_EFFECTS_LAST") != nullptr;
+        size_t next = 0;
+        const auto before = [](const EffectCall &e, const Mesh &m) {
+            return e.bucket < m.bucket || (e.bucket == m.bucket && e.created <= m.created);
+        };
         for (const Mesh &m : g_meshes)
+        {
+            while (!effectsLast && next < g_effectCalls.size() && before(g_effectCalls[next], m))
+                screenEffects(renderer, screen, g_effectCalls[next++].object);
             renderer.draw(m.material, m.matrix, m.vertices.data(), static_cast<uint32_t>(m.vertices.size()), m.texture);
+        }
+        for (; next < g_effectCalls.size(); ++next)
+            screenEffects(renderer, screen, g_effectCalls[next].object);
+        g_effectCalls.clear();
         if (trace() && !g_meshes.empty())
             std::printf("[sbc:3d] kick %llu: %zu meshes (%llu skinned), %llu triangles\n",
                         static_cast<unsigned long long>(render::frames()), g_meshes.size(),
