@@ -49,8 +49,12 @@ namespace sbc::render
             uint32_t finishState() const { return gp - 0x7ca8u; } // 2 already signalled; 1 / 3 the vblank watchdog signalled (a missed FINISH)
             uint32_t graphics() const { return gp - 0x7c70u; }  // the graphics state (its +0x240: woken)
         };
+        // In the graphics state: +0x254 the fields since the frame began (the vblank handler counts them), +0x24c how many
+        // the frame waits for before the handler clears pending bit 0.
+        constexpr uint32_t kFieldTarget = 0x24cu;
 
         uint64_t g_frames = 0;
+        uint32_t g_fields = 1;
 
         // The GS's privileged registers the game writes (PMODE 0x00 ... BGCOLOR 0xe0), by index (address bits 4-7):
         // the display for the native picture.
@@ -233,6 +237,7 @@ namespace sbc::render
     } // namespace
 
     uint64_t frames() { return g_frames; }
+    uint32_t fieldsPerFrame() { return g_fields; }
 
     bool registerSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc)
     {
@@ -320,6 +325,11 @@ namespace sbc::render
             const int32_t main = static_cast<int32_t>(rd32(w.mainThread()));
             k.cancelWakeupThread(main, true);
             k.wakeupThread(main, true);
+        }
+        if (const uint32_t graphics = rd32(w.graphics()); graphics)
+        {
+            const uint32_t fields = rd32(graphics + kFieldTarget);
+            g_fields = fields >= 1u && fields <= 4u ? fields : 1u;
         }
         ++g_frames;
         draw2d::publish();

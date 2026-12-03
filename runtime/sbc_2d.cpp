@@ -2,7 +2,7 @@
 // from the game's own TIM2 data in EE memory. No GIF packet is read and no GS memory is kept.
 //
 // g2dSpriteSetPkt (0x222780) takes a 0x50-byte sprite record (docs/RECOMP_NOTES.md, "Drawing"):
-//   +0x00 x, +0x02 y (shorts), +0x04 Z, +0x08 flags (& 1 a colour per corner, & 2 rotated, & 4 point sampling),
+//   +0x00 x, +0x02 y (shorts), +0x04 Z, +0x08 flags (& 1 a colour per corner, & 2 rotated, & 4 bilinear),
 //   +0x0c / +0x0e the pivot (shorts), +0x10 / +0x14 the scale, +0x20 / +0x24 / +0x28 the rotations, +0x30 RGBA (four
 //   corners from +0x30 with flags & 1), +0x40 the texture descriptor {id, w, h, u0, v0, u1, v1} (shorts).
 // The game builds a matrix from them (0x221870, VU0 macro code): the corner less the pivot, scaled, rotated, moved to the
@@ -410,6 +410,10 @@ namespace sbc::draw2d
             const float x = rd16s(sprite), y = rd16s(sprite + 2);
             const float rx = rdf(sprite + 0x20), ry = rdf(sprite + 0x24), rz = rdf(sprite + 0x28);
             const bool rotated = (flags & 2u) != 0;
+            // Flag 4: bilinear (0x262b50's TEX1 MMAG / MMIN 1), the UVs half a texel on (0x221870: texel x 16 | 8);
+            // otherwise point sampling (MMAG / MMIN 0), the UVs 1/16 texel on (| 1).
+            const bool bilinear = (flags & 4u) != 0;
+            const float uvOffset = bilinear ? 0.5f : 1.0f / 16.0f;
 
             // The corners in the game's order: (0,0), (0,h), (w,0), (w,h), each with its UV and colour.
             const float cx[4] = {0, 0, w, w}, cy[4] = {0, h, 0, h};
@@ -440,8 +444,8 @@ namespace sbc::draw2d
                 v.z = 0;
                 const float tw = texture ? static_cast<float>(texture->width) : 1.0f;
                 const float th = texture ? static_cast<float>(texture->height) : 1.0f;
-                v.u = cu[i] / tw;
-                v.v = cv[i] / th;
+                v.u = (cu[i] + uvOffset) / tw;
+                v.v = (cv[i] + uvOffset) / th;
                 v.rgba = rd32(sprite + 0x30 + ((flags & 1u) ? 4u * static_cast<uint32_t>(i) : 0u));
             }
 
@@ -474,7 +478,7 @@ namespace sbc::draw2d
             m.blend = Material::Blend::Alpha;
             m.depthTest = false;
             m.depthWrite = false;
-            m.nearest = true;
+            m.nearest = !bilinear;
             m.clampU = m.clampV = true;
             m.textureAlpha = true;
             m.tex0 = texture ? texture->key : 0;

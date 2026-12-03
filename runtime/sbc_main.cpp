@@ -157,6 +157,10 @@ int main(int argc, char **argv)
 
     bozo::app::FramePacer pacer;
     pacer.setPaced(window && !std::getenv("SBC_UNPACED"));
+    // The game's frame waits for two fields (its vblank handler's target): 30 frames a second on the console, its logic a
+    // step per frame. Held to 60 a second the port played twice as fast. The cap follows the fields the last frame
+    // waited for (60 / n); PS2X_FRAME_CAP, when set, is kept as the player's choice.
+    const bool capChosen = std::getenv("PS2X_FRAME_CAP") && *std::getenv("PS2X_FRAME_CAP");
     // SBC_THREADS_AT=<frame>: every thread's state and pc at that frame (where a loop spins).
     const uint64_t threadsAt = std::getenv("SBC_THREADS_AT") ? std::strtoull(std::getenv("SBC_THREADS_AT"), nullptr, 0) : 0;
     host.onFrame = [&](uint64_t f, const R5900Context *ctx)
@@ -188,6 +192,8 @@ int main(int argc, char **argv)
             }
         }
         sbc::cheats::apply(d.runtime().memory.ram(), f); // the frame boundary: the game thread
+        if (!capChosen)
+            pacer.setCap(60u / sbc::render::fieldsPerFrame());
         pacer.frameEnd();
         if (f % 60 == 0)
             std::printf("[sbc] frame=%llu kick=%llu pc=%x cycles=%llu\n", (unsigned long long)f,
