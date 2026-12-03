@@ -2125,6 +2125,21 @@ namespace sbc::draw3d
         if (const char *e = SBC_ENV("SBC_TRACE_BUCKETS"); e && render::frames() == std::strtoull(e, nullptr, 0))
             std::printf("[sbc:bucket] begin %u (was %u) after %zu meshes, from %08x\n", ctx->r[4].uw[0], rd32(g_gp - 0x7e80u),
                         g_meshes.size(), ctx->r[31].uw[0]);
+        // SBC_TRACE_FOCUS=1: the depth of field's parameters (*(0x57bf50), set by 0x12bcd0) each time they change.
+        if (static const bool trace = SBC_ENV("SBC_TRACE_FOCUS") != nullptr; trace)
+        {
+            static uint32_t last[6] = {~0u};
+            const uint32_t p = rd32(0x57bf50u);
+            const uint32_t now[6] = {p, p ? rd32(p) : 0, p ? rd32(p + 4) : 0, rd32(0x3d3c18u), p ? rd32(p + 0x10) : 0,
+                                     p ? rd32(p + 0x14) : 0};
+            if (std::memcmp(now, last, sizeof now))
+            {
+                std::memcpy(last, now, sizeof now);
+                std::printf("[sbc:focus] frame %llu parameters %08x mode %u planes %u enabled %u rgba %08x +14 %08x %08x %08x %08x\n",
+                            static_cast<unsigned long long>(render::frames()), p, now[1], now[2], now[3], now[4], now[5],
+                            p ? rd32(p + 0x18) : 0, p ? rd32(p + 0x1c) : 0, p ? rd32(p + 0x20) : 0);
+            }
+        }
         return false; // the instruction runs as it is
     }
 
