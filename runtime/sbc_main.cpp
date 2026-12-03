@@ -122,10 +122,14 @@ int main(int argc, char **argv)
     // The GS's colour arithmetic (Renderer::setGsArithmetic): texel x colour / 128 truncated, as the GS computes it, and
     // the image passes' results stored as truncated bytes. M_24_01's light beam (eight faint additive layers, a texel of
     // 48 under a colour of 8 is 3 on the GS): 1.6 levels darker with it, closer to PCSX2, and every map of the sweep a
-    // level closer (docs/RECOMP_NOTES.md). SBC_GS_ARITHMETIC=0: exact.
+    // level closer (docs/RECOMP_NOTES.md). And the additive blend (ALPHA 0x48) a layer at a time in bytes
+    // (Renderer::setGsAdditiveArithmetic: floor(Cs x As / 128)): Cs 3 x As 38 adds nothing, as on the GS, where the
+    // GPU's blender rounded it up a level; the beam's eight layers then match PCSX2's. SBC_GS_ARITHMETIC=0: both exact.
     {
         const char *e = std::getenv("SBC_GS_ARITHMETIC");
-        bozo::render::Renderer::instance().setGsArithmetic(!(e && *e == '0'));
+        const bool gs = !(e && *e == '0');
+        bozo::render::Renderer::instance().setGsArithmetic(gs);
+        bozo::render::Renderer::instance().setGsAdditiveArithmetic(gs);
     }
     options.gameTag = "SLUS-21344"; // a save state loads only into Steambot Chronicles
     bozo::host::FreeHost host(options);
