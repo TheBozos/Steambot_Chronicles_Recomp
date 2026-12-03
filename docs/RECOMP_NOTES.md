@@ -574,14 +574,19 @@ code that uses them:
   (A fractional p is the GS's too: 0x1ad150 builds each Z byte's CLUT from (int) 2^p >> 16 / 8 / 0, so D = Z x 2^p >> 24
   within a step; M_03_02 and M_17_01 gave no PCSX2 frame at that warp.)
   All maps against PCSX2 (`build/tmp/cmp_all.py`; the same warp on both, frame 4200): most within a few levels. Where
-  not: M_02_01, M_08_01 and M_16_02 have a pink sky (the sky dome's vertex colour, 227 183 177; type 72 flags 0x408,
-  PRIM 0x4c untextured) that the port washes white with the haze. A GS dump of M_02_01 (`D:\BozoScratch\gsdump_*.py`)
-  shows why: the frame's last few meshes (the sky, the additive glows, some dark parts; about 700 vertices) reach the
-  GS after the screen effect's tile passes, so the effect never touches them; also in the PCSX2 software replay. In the
-  game's own order those meshes are drawn into the same bucket and chain before ScrnEffHueAdd runs (the effect is a
-  task, 0x1b2400, after the scene); the depth-of-field sprites at the start of the effect's packets also arrive after
-  the tiles. So the tiles reach the GS by another path than the chain order (likely the GIF channel alongside the VIF1
-  chain, whose landing point is a matter of timing): open. M_21_01's orange lamps (additive flares) are probably the same.
+  not: M_02_01, M_08_01 and M_16_02 had a pink sky (the sky dome's vertex colour, 227 183 177; type 72 flags 0x408,
+  PRIM 0x4c untextured) that the port washed white with the haze. A GS dump of M_02_01 (`D:/BozoScratch/gsdump_*.py`)
+  shows the frame's last meshes (the sky, the additive glows, some dark parts) reaching the GS after the screen effect's
+  tile passes. The reason: ScrnEffHueAdd is called twice a frame (the task 0x1b2400, once for each of two objects:
+  M_02_01's 0x1d908c0 after 1428 meshes, 0x1d96e00 after 1434; the beach's after 609 and 610), and the effect goes
+  out where it is called (its templates UNPACKed into VU1 memory, then per tile 0x1b26c0 UNPACKs the page patches and
+  MSCNTs the effect's microcode, in the VIF1 chain). The meshes made after a call are drawn over it. The port now
+  records each call (object, bucket, meshes made before it: `SBC_TRACE_BUCKETS=<kick>` prints the bucket switches and
+  the calls) and draws each object's effects at that place among the frame's meshes; `SBC_SCREEN_EFFECTS_LAST=1` draws
+  them after all the 3D (the earlier choice). M_02_01, M_08_01 and M_16_02 now match PCSX2 within about 5 levels in
+  every cell (worst 52-57 before); M_21_01's wall lamps stay orange as on PCSX2 (what is left there is a pool of light
+  on the floor and a halo around the Trotmobile the port does not draw). Neuhafen's tree and a few of the beach's
+  waterline pixels (one mesh between its two calls) are now drawn after the effect.
   Not comparable at that warp: M_03_02 and M_12_01 (PCSX2 at the title screen), M_14_02 (a caption), M_09_01 and
   M_19_01 (the camera elsewhere). The Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type
   is answered; type 38 is a state material) nor g2d (g2dFixBegin draws from the frame buffer): its drawer is open.

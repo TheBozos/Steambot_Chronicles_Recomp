@@ -632,8 +632,7 @@ namespace sbc::draw2d
         Renderer &renderer = Renderer::instance();
         const bozo::render::Screen screen = rendererScreen();
         renderer.beginFrame(screen); // the frame's quads are kept until here (a movie's frames come between)
-        draw3d::submit(renderer); // the frame's 3D first, the 2D over it
-        draw3d::screenEffects(renderer, screen);
+        draw3d::submit(renderer, screen); // the frame's 3D (with the screen effects where the game called them), the 2D over it
         std::stable_sort(g_quads.begin(), g_quads.end(),
                          [](const Quad &a, const Quad &b) { return a.bucket != b.bucket ? a.bucket < b.bucket : a.order < b.order; });
         for (const Quad &q : g_quads)
