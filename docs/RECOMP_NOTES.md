@@ -665,8 +665,8 @@ code that uses them:
   space); `SBC_3D_CLIP_NEAR_ONLY=1` keeps the earlier near plane alone. (2) The GS adds each layer in bytes: a texel of
   48 under a colour of 8 is 3, times As 38 / 128 is 0, so most of the beam's eight layers add nothing, where the GPU
   blender added each exactly and rounded once. Steambot now turns the engine's GS arithmetic on (texel x colour / 128
-  truncated, `SBC_GS_ARITHMETIC=0` exact) and, from BozoEngine's `setGsAdditiveArithmetic` (TheBozos/BozoEngine#218, not
-  in the 0.7.6 this builds on yet), the additive term will be truncated too. A per-layer integer model of the dump's
+  truncated) and, since BozoEngine 0.7.17, its `setGsAdditiveArithmetic` (TheBozos/BozoEngine#218): the additive term
+  floor(Cs x As / 128) a layer (`SBC_GS_ARITHMETIC=0`: both exact). A per-layer integer model of the dump's
   beam (`gs_sim`: its RGBAQ, STQ and the texture through floor(T x C / 128), floor(Cs x As / 128)) gives the replay's
   adds pixel for pixel (4 4 4 where PCSX2 adds 4 6 6, 0 0 1 where it adds 0 0 2). M_24_01 against PCSX2 (frame 4200,
   `PS2X_DETERMINISTIC=1`): 3.57 levels brighter before, 2.07 with the clip and the GS arithmetic, 0.46 with the
@@ -675,6 +675,8 @@ code that uses them:
   mean offsets from +0.4..+1.7 levels to -0.1..+0.6 (M_24_01 3.6 to 2.1, M_11_01's worst cell 4.6 to 1.8, M_08_01's
   4.4 to 1.7); M_25_01's centre cell, 2.8 darker than PCSX2 before, is 3.9 darker (the frame a level darker everywhere,
   that cell's own gap left). Not slower: M_24_01 unpaced, 169 and 210 game frames a second against 142 and 187 before.
+  On BozoEngine 0.7.17, with the additive truncation as well: M_24_01 0.43 (its worst cell 3.3, 11.1 before), every
+  other map as with the clip and the GS arithmetic alone (the engine's changes since 0.7.6 change no frame there).
   For such hunts: `SBC_TRACE_CLIP=<kick>:<prim>` prints the object, clip and screen matrices and each triangle's corners
   (rgba, uv), `SBC_TRACE_COLOURS=<kick>:<prim>` a primitive's vertex colours, `SBC_DUMP_TEXTURE_KICK=<kick>` delays
   `SBC_DUMP_TEXTURE` to that kick (a TEXimage holds another texture once a map loads), `SBC_TRACE_TEX0=1` each TEX0 and
