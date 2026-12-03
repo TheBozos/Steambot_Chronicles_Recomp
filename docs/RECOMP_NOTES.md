@@ -301,7 +301,7 @@ ScrnEffHueAdd turns the depth into D = min(255, Z >> (24 - p)) (p at +0x64f0, 14
 entry of the active page (+0x6328; entries of 0x38 bytes from +0x632c), adds the entry's HSV colour times
 Ad = (128 - v / 2) x alpha x the global alpha, v = min(256, 256 ln(1 + D / 2^k) / ln(1 + 256 / 2^k)). On the beach a
 warm (255,202,175) and a violet (79,70,91) haze: the far scene and the sky go lavender. Natively one additive
-full-screen draw after the 3D takes its colour from the depth (the renderer's depth lookup, 64 steps of D);
+full-screen draw after the 3D takes its colour from the depth (the renderer's depth lookup, every D; one draw per channel);
 `SBC_NO_SCREEN_EFFECTS` turns it off, `SBC_3D_GS_FOG` brings the FOGCOL fog back as a diagnostic. Draws whose FRAME
 FBMSK masks the colour (0xffff00ff: the shadow masks written into green for a later pass) are not drawn
 (`SBC_3D_NO_FRAME_MASK`); untextured batches take the lights (the Trotmobile's metal; `SBC_3D_UNTEXTURED_UNLIT`).
@@ -592,10 +592,14 @@ code that uses them:
   then two FIX adds: the cream sky and the haze over the ground, which was black with a blue sky), M_02_01 and M_23_01
   (a lerp at FIX 3); M_07_01 now matches PCSX2 (mean 114 against 120, the rest the Trotmobile's dust; it was 60).
   Checked against PCSX2 at the same warp: M_16_01 at entrance 0 is black with Vanilla in her bind pose on the PS2 too
-  (within half a level), and M_03_03's canals show the sky there too. M_03_03's upper-right sky is about 30 levels less
-  red than PCSX2's: a glow (a 64 x 64 dim red radial texture on a 34-unit quad 2.76 in front of the camera, ALPHA 0x48,
-  type 72 flags 0x408) whose screen corners lie far outside the GS's 4096-pixel range (-4070, 4264); the GS wraps such
-  coordinates, so its coverage differs from the quad's true shape. Not matched: it would mean imitating that wrap.
+  (within half a level), and M_03_03's canals show the sky there too. M_03_03's sky was 22 levels less red
+  (and 19 less green) than PCSX2's. Not its glow (a 64 x 64 dim red radial texture on a 34-unit quad 2.76 in front of
+  the camera, ALPHA 0x48, type 72 flags 0x408: it adds the same 31 15 11 over the whole frame on both sides). The sky is
+  empty: its colour is all the haze's (entry 2, a Fill of 178 148 255 added by Ad, b 2^1.25), at D 0. The port looked
+  Ad up in 64 steps of four D (each step's middle, D 2: Ad 114), where the GS's CLUT has one entry per D (D 0: 130; a
+  steep curve, 121 108 at D 1 and 3). The Fills now go through the renderer's grey depth lookup, which has 256 steps:
+  one additive draw per channel (colour mask) of their summed, floored levels. The sky matches within a level (211 170
+  255 against 210 169 255). The mode 1 palette entries still write Ad in 64 steps (the colour lookup's alpha).
   The Fills checked on more maps against PCSX2 (same warp): M_11_01 (a tunnel) comes closer (frame mean 30.6 against
   PCSX2's 29.3, 32.4 without its Fill). M_21_01 (a vault: entry 0 a System add, palette 114 at FIX 64; entry 1 a System
   lerp toward the grey S-curve by depth, alpha 1.0, b 2^8.5; entry 2 a black Fill lerp by depth, alpha 1.0, b 2^7.25;

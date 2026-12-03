@@ -116,6 +116,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-convoy-focus.png" width="400" alt="Far mountain ridges on the convoy road, their edges slightly soft, enlarged two times">
   <img src="docs/screenshots/2026-12-03-convoy-focus-before.png" width="400" alt="The same ridges before, their edges hard and stepped">
   <br><sub>2026-12-03: the far ridges on M_07_01, enlarged two times (before, right). The game's depth of field reads the frame back as a texture, slightly zoomed and filtered, and lays an eighth of it over every pixel behind each of three depth planes, so distant edges soften the most. The port now draws those three sprites where the game sends them.</sub>
+
+  <img src="docs/screenshots/2026-12-03-canal-sky.png" width="400" alt="The canal district under a pale lilac sky, the far hills and the water hazed">
+  <img src="docs/screenshots/2026-12-03-canal-sky-before.png" width="400" alt="The same view before: the sky a cooler, bluer violet">
+  <br><sub>2026-12-03: the canal district (M_03_03, before, right). The sky here is empty: its colour is all the game's distance haze, which the GS looks up per depth step. The port read that curve in coarse steps and missed its steep start, where the sky lies; it now reads every step, and the sky matches PCSX2 within a level.</sub>
 </div>
 
 ## Building
