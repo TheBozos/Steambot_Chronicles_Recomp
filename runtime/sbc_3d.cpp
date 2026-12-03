@@ -1328,9 +1328,15 @@ namespace sbc::draw3d
                                 g_currentPrim, rd32(g_currentPrim + 8), g_textureImage, t.alpha ? 1 : 0, triangles[0].rgba,
                                 biggest, triangles.size() / 3);
             }
-            // SBC_TRACE_BOXES=<kick>: every mesh's primitive, TEXimage, triangle count and screen box (its triangles in
-            // front of the camera, 640x448) with its w range (a diagnostic: which draws a part of the view is made of).
-            if (const char *e = SBC_ENV("SBC_TRACE_BOXES"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            // SBC_TRACE_BOXES=<kick>[-<last kick>]: every mesh's primitive, TEXimage, triangle count and screen box (its
+            // triangles in front of the camera, 640x448) with its w range (a diagnostic: which draws a part of the view is
+            // made of).
+            if (const char *e = SBC_ENV("SBC_TRACE_BOXES"); e && [&] {
+                    char *end = nullptr;
+                    const unsigned long long from = std::strtoull(e, &end, 0);
+                    const unsigned long long to = end && *end == '-' ? std::strtoull(end + 1, nullptr, 0) : from;
+                    return render::frames() >= from && render::frames() <= to;
+                }())
             {
                 float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, w0 = 1e9f, w1 = -1e9f;
                 for (const Vertex &v : triangles)
@@ -1343,8 +1349,9 @@ namespace sbc::draw3d
                     x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
                     w0 = std::min(w0, w), w1 = std::max(w1, w);
                 }
-                std::printf("[sbc:box] prim %08x type %u TEXimage %08x TEX0 %016llx %zu triangles x %.0f..%.0f y %.0f..%.0f w %.1f..%.1f\n",
-                            g_currentPrim, rd32(g_currentPrim), g_textureImage,
+                std::printf("[sbc:box] kick %llu prim %08x type %u TEXimage %08x TEX0 %016llx %zu triangles x %.0f..%.0f y "
+                            "%.0f..%.0f w %.1f..%.1f\n",
+                            static_cast<unsigned long long>(render::frames()), g_currentPrim, rd32(g_currentPrim), g_textureImage,
                             g_textureImage ? static_cast<unsigned long long>(rd64(g_textureImage + 0x58u)) : 0ull,
                             triangles.size() / 3, x0, x1, y0, y1, w0, w1);
             }
