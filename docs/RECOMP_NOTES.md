@@ -670,7 +670,11 @@ code that uses them:
   beam (`gs_sim`: its RGBAQ, STQ and the texture through floor(T x C / 128), floor(Cs x As / 128)) gives the replay's
   adds pixel for pixel (4 4 4 where PCSX2 adds 4 6 6, 0 0 1 where it adds 0 0 2). M_24_01 against PCSX2 (frame 4200,
   `PS2X_DETERMINISTIC=1`): 3.57 levels brighter before, 2.07 with the clip and the GS arithmetic, 0.46 with the
-  additive truncation as well (its cells within 1.4). Left there: the lamp's round halo on the wall, smaller in the port.
+  additive truncation as well (its cells within 1.4). The lamp's halo, which looked smaller in the port, is not a gap:
+  its glow is three camera-facing quads (TEX0 2007d4059930be80, ALPHA 0x48, Z not written) at the same screen places
+  as the port's primitive 0x74cfd0, and the light they add (the dump replayed with their alpha 0 against the port
+  with `SBC_3D_SKIP_PRIMS=74cfd0`) is the same within a level at every pixel. Left of the lamp the fence wins the
+  depth test on both sides.
   The whole sweep (frame 4200, every map against PCSX2) moves closer with the clip and the GS arithmetic: the frames'
   mean offsets from +0.4..+1.7 levels to -0.1..+0.6 (M_24_01 3.6 to 2.1, M_11_01's worst cell 4.6 to 1.8, M_08_01's
   4.4 to 1.7); M_25_01's centre cell, 2.8 darker than PCSX2 before, is 3.9 darker (the frame a level darker everywhere,
@@ -681,6 +685,18 @@ code that uses them:
   (rgba, uv), `SBC_TRACE_COLOURS=<kick>:<prim>` a primitive's vertex colours, `SBC_DUMP_TEXTURE_KICK=<kick>` delays
   `SBC_DUMP_TEXTURE` to that kick (a TEXimage holds another texture once a map loads), `SBC_TRACE_TEX0=1` each TEX0 and
   the TEXimage it resolves to once.
+  M_25_01's centre cell (the corridor beyond the arch black in the port, walls, floor and two more torches on PCSX2)
+  is the game's state, not the drawing. The map's pieces are objects (list 0x573ad0, count 0x573a10) that 0x11d130
+  walks each frame: with flag 2 (+0x260) an object is drawn only if its position (+0x80) through the camera matrix
+  (*(0x55c710) + 0x340, VU 52-55 of the staging area) has z at most its limit (+0x268, 160 there); the result is kept
+  at +0x265 (a0 0 reuses it). A PCSX2 savestate at the same frame has the same matrix, limits and test (z 172 for
+  the pieces at z 160: not drawn on either side), but a different list: the pieces' places differ between the port
+  and PCSX2 and between two PCSX2 runs (one run shows the long lit corridor, the other a dark one like the port's).
+  `SBC_TRACE_CULL=<kick>` (a native site at 0x11d1ec) prints each object, its view z, limit and the matrix;
+  `SBC_TRACE_BOXES=<kick>` every mesh's primitive, TEXimage, resident TEX0, screen box and w range (matched to a
+  dump's TEX0 runs, which draws a part of the view is made of); `SBC_TRACE_CALLS=<kick>` each type-72/73/64/65
+  call with its object translation and its callers (return addresses on the stack); `SBC_TRACE_MATERIALS` now
+  prints the TEXimage's resident TEX0 as well.
   `SBC_TRACE_AT=<kick>:<x>:<y>` prints the triangles over a pixel (primitive, type, TEXimage, screen and object
   coordinates) for such hunts. Neuhafen's tree and a few of the beach's
   waterline pixels (one mesh between its two calls) are now drawn after the effect.

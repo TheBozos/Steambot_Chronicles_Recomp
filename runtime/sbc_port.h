@@ -72,6 +72,7 @@ namespace sbc
         bool textureLoadSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The type-33 material driver's native site: the TEXimage it took.
         bool materialSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        bool objectCullSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The water module's plane: its TEXimage (0x13eec0), then the plane drawn natively (0x13f1fc).
         bool waterImageSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         bool waterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
