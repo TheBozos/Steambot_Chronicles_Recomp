@@ -585,7 +585,14 @@ code that uses them:
   the calls) and draws each object's effects at that place among the frame's meshes; `SBC_SCREEN_EFFECTS_LAST=1` draws
   them after all the 3D (the earlier choice). M_02_01, M_08_01 and M_16_02 now match PCSX2 within about 5 levels in
   every cell (worst 52-57 before); M_21_01's wall lamps stay orange as on PCSX2 (what is left there is a pool of light
-  on the floor and a halo around the Trotmobile the port does not draw). Neuhafen's tree and a few of the beach's
+  on the floor and a halo around the Trotmobile). That band is no light: a GS dump of M_21_01 (`gsdump_zat.py`, the Z
+  at a pixel from the triangles in a colour) shows the floor (baked 49 49 53, type 72 flags 0x404) drawn twice there:
+  its true triangle (Z about 121000 at row 260; the port's too) and a stray one whose vertices lie far off screen (rows
+  -893 and 1726) with Z about 14.1 million, off the floor's plane (which reaches negative Z at row -893: behind the
+  camera). It is the floor behind the camera as the VU program clips it, projected with a bogus near Z; its depth wins,
+  so ScrnEffHueAdd's D saturates there (near: no haze) and that band of floor stays bright. The port clips at w 0.5 and
+  has no such triangle. Matching it would mean reproducing that clipper's handling of triangles across the camera
+  plane: not done. Neuhafen's tree and a few of the beach's
   waterline pixels (one mesh between its two calls) are now drawn after the effect.
   Not comparable at that warp: M_03_02 and M_12_01 (PCSX2 at the title screen), M_14_02 (a caption), M_09_01 and
   M_19_01 (the camera elsewhere). The Trotmobile's dust on M_07_01 is no IMD type the port misses (every geometry type

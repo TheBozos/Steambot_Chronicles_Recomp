@@ -2465,11 +2465,13 @@ namespace sbc::draw3d
         const float shift = f32(object + 0x64f0u + page * 8u), global = f32(object + 0x64fcu + page * 4u);
         if (!(shift >= 0 && shift <= 24))
             return;
-        static bool dumped = false;
-        if (const char *at = SBC_ENV("SBC_DUMP_SCREFF"); at && !dumped && render::frames() >= std::strtoull(at, nullptr, 10))
+        static std::map<uint32_t, bool> dumped; // SBC_DUMP_SCREFF=<kick>: each object once, build/tmp/screff_<object>.bin
+        if (const char *at = SBC_ENV("SBC_DUMP_SCREFF"); at && !dumped[object] && render::frames() >= std::strtoull(at, nullptr, 10))
         {
-            dumped = true;
-            if (FILE *f = std::fopen("build/tmp/screff_obj.bin", "wb"))
+            dumped[object] = true;
+            char name[64];
+            std::snprintf(name, sizeof name, "build/tmp/screff_%08x.bin", object);
+            if (FILE *f = std::fopen(name, "wb"))
             {
                 std::fwrite(&object, 4, 1, f);
                 std::fwrite(g_ram + object, 1, 0x6600, f);
