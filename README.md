@@ -120,6 +120,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-canal-sky.png" width="400" alt="The canal district under a pale lilac sky, the far hills and the water hazed">
   <img src="docs/screenshots/2026-12-03-canal-sky-before.png" width="400" alt="The same view before: the sky a cooler, bluer violet">
   <br><sub>2026-12-03: the canal district (M_03_03, before, right). The sky here is empty: its colour is all the game's distance haze, which the GS looks up per depth step. The port read that curve in coarse steps and missed its steep start, where the sky lies; it now reads every step, and the sky matches PCSX2 within a level.</sub>
+
+  <img src="docs/screenshots/2026-12-03-vault-water.png" width="400" alt="The Trotmobile in a dark stone vault lit by wall lamps, the floor behind it softly brightened by a faint blue-grey sheen">
+  <img src="docs/screenshots/2026-12-03-vault-water-before.png" width="400" alt="The same view before: the floor's lower half darker, no sheen">
+  <br><sub>2026-12-03: the vault (M_21_01, before, right). A faint, slightly rippling water sheet lies over its floor, drawn by a game module the port didn't handle yet. The port now builds that sheet natively and shades it like the game's other water, so the floor matches PCSX2 within 2.4 levels. The vault is a random maze, so both sides had to use the same random seed to compare it.</sub>
 </div>
 
 ## Building

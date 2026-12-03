@@ -985,6 +985,104 @@ namespace sbc::draw3d
                 }
                 return o;
             };
+            // SBC_TRACE_RGB=<kick>:<rrggbb hex>: the meshes of that kick with a vertex of that colour (each channel within 2),
+            // before the near clip: primitive, type, flags, TEXimage, triangles and their screen extent (a diagnostic).
+            if (static const char *e = std::getenv("SBC_TRACE_RGB"); e)
+            {
+                unsigned long long at = 0;
+                unsigned rgb = 0;
+                if (std::sscanf(e, "%llu:%x", &at, &rgb) == 2 && pickKick(at))
+                {
+                    bool match = false;
+                    for (const Vertex &v : triangles)
+                    {
+                        bool near = true;
+                        for (int c = 0; c < 3; ++c)
+                            near = near && std::abs(static_cast<int>((v.rgba >> (8 * c)) & 0xFFu) -
+                                                    static_cast<int>((rgb >> (16 - 8 * c)) & 0xFFu)) <= 2;
+                        match = match || near;
+                    }
+                    if (match)
+                    {
+                        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, wMin = 1e9f;
+                        for (const Vertex &v : triangles)
+                        {
+                            const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                            wMin = std::min(wMin, w);
+                            if (w <= 0)
+                                continue;
+                            const float sx = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w - 1728;
+                            const float sy = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w - 1824;
+                            x0 = std::min(x0, sx), y0 = std::min(y0, sy), x1 = std::max(x1, sx), y1 = std::max(y1, sy);
+                        }
+                        std::printf("[sbc:rgb] prim %08x type %u flags %08x TEXimage %08x textured %d lit %d bucket %u: %zu triangles, "
+                                    "rgba %08x, screen (%.0f,%.0f)-(%.0f,%.0f), w min %.2f\n",
+                                    g_currentPrim, rd32(g_currentPrim), rd32(g_currentPrim + 8), g_textureImage, textured ? 1 : 0,
+                                    lit ? 1 : 0, g_bucket, triangles.size() / 3, triangles[0].rgba, x0, y0, x1, y1, wMin);
+                    }
+                }
+            }
+            // SBC_TRACE_AT=<kick>:<x>:<y>: the meshes of that kick with a triangle in front of the camera over that pixel
+            // (640-wide frame), whatever the depth test later keeps: primitive, type, TEXimage and the triangle's w (a diagnostic).
+            if (static const char *e = std::getenv("SBC_TRACE_AT"); e)
+            {
+                unsigned long long at = 0;
+                float px = 0, py = 0;
+                if (std::sscanf(e, "%llu:%f:%f", &at, &px, &py) == 3 && pickKick(at))
+                    for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+                    {
+                        float s[3][3];
+                        bool front = true;
+                        for (int k = 0; k < 3; ++k)
+                        {
+                            const Vertex &v = triangles[i + k];
+                            const float w = v.x * matrix[0][3] + v.y * matrix[1][3] + v.z * matrix[2][3] + matrix[3][3];
+                            front = front && w > 0;
+                            s[k][0] = (v.x * matrix[0][0] + v.y * matrix[1][0] + v.z * matrix[2][0] + matrix[3][0]) / w - 1728;
+                            s[k][1] = (v.x * matrix[0][1] + v.y * matrix[1][1] + v.z * matrix[2][1] + matrix[3][1]) / w - 1824;
+                            s[k][2] = w;
+                        }
+                        if (!front)
+                            continue;
+                        const float d = (s[1][1] - s[2][1]) * (s[0][0] - s[2][0]) + (s[2][0] - s[1][0]) * (s[0][1] - s[2][1]);
+                        if (d == 0)
+                            continue;
+                        const float a = ((s[1][1] - s[2][1]) * (px - s[2][0]) + (s[2][0] - s[1][0]) * (py - s[2][1])) / d;
+                        const float b = ((s[2][1] - s[0][1]) * (px - s[2][0]) + (s[0][0] - s[2][0]) * (py - s[2][1])) / d;
+                        if (a < 0 || b < 0 || a + b > 1)
+                            continue;
+                        std::printf("[sbc:at] prim %08x type %u flags %08x TEXimage %08x bucket %u triangle %zu: (%.1f,%.1f w %.2f) "
+                                    "(%.1f,%.1f w %.2f) (%.1f,%.1f w %.2f) rgba %08x object (%.2f %.2f %.2f)\n",
+                                    g_currentPrim, rd32(g_currentPrim), rd32(g_currentPrim + 8), g_textureImage, g_bucket, i / 3,
+                                    s[0][0], s[0][1], s[0][2], s[1][0], s[1][1], s[1][2], s[2][0], s[2][1], s[2][2],
+                                    triangles[i].rgba, triangles[i].x, triangles[i].y, triangles[i].z);
+                    }
+            }
+            // SBC_TRACE_CLIP=<kick>:<prim hex>: that primitive's triangles reaching the near plane, before the clip, each
+            // vertex's screen x / w, y / w (from 1728 / 1824), z / w and w (a diagnostic).
+            if (static const char *e = std::getenv("SBC_TRACE_CLIP"); e)
+            {
+                unsigned long long at = 0;
+                unsigned primWanted = 0;
+                if (std::sscanf(e, "%llu:%x", &at, &primWanted) == 2 && g_currentPrim == primWanted && pickKick(at))
+                    for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+                    {
+                        float c[3][4];
+                        bool near = false;
+                        for (int k = 0; k < 3; ++k)
+                        {
+                            const Vertex &v = triangles[i + k];
+                            for (int j = 0; j < 4; ++j)
+                                c[k][j] = v.x * matrix[0][j] + v.y * matrix[1][j] + v.z * matrix[2][j] + matrix[3][j];
+                            near = near || c[k][3] <= nearW;
+                        }
+                        std::printf("[sbc:clip] triangle %zu%s:", i / 3, near ? " near" : "");
+                        for (int k = 0; k < 3; ++k)
+                            std::printf(" (x %.1f y %.1f z %.1f w %.3f | %.1f %.1f %.0f)", c[k][0], c[k][1], c[k][2], c[k][3],
+                                        c[k][0] / c[k][3] - 1728, c[k][1] / c[k][3] - 1824, c[k][2] / c[k][3]);
+                        std::printf("\n");
+                    }
+            }
             std::vector<Vertex> pieces;
             size_t kept = 0;
             for (size_t i = 0; i + 2 < triangles.size(); i += 3)
@@ -1685,9 +1783,10 @@ namespace sbc::draw3d
                     std::printf("[sbc:obj] camera %.3f %.3f %.3f\n", c[0], c[1], c[2]);
                 }
             if (const char *e = SBC_ENV("SBC_TRACE_OBJECTS"); e && render::frames() == std::strtoull(e, nullptr, 0))
-                std::printf("[sbc:obj] rigid %08x flags %08x texture %08x object t %.3f %.3f %.3f rows %.2f %.2f %.2f / %.2f %.2f "
-                            "%.2f / %.2f %.2f %.2f\n",
-                            prim, rd32(prim + 8), g_textureImage, object[3][0], object[3][1], object[3][2], object[0][0],
+                std::printf("[sbc:obj] rigid %08x type %u flags %08x texture %08x TEX0 %08x%08x object t %.3f %.3f %.3f rows %.2f "
+                            "%.2f %.2f / %.2f %.2f %.2f / %.2f %.2f %.2f\n",
+                            prim, rd32(prim), rd32(prim + 8), g_textureImage, g_textureImage ? rd32(g_textureImage + 0x5c) : 0u,
+                            g_textureImage ? rd32(g_textureImage + 0x58) : 0u, object[3][0], object[3][1], object[3][2], object[0][0],
                             object[0][1], object[0][2], object[1][0], object[1][1], object[1][2], object[2][0], object[2][1],
                             object[2][2]);
             const MaterialTexture t = materialTexture();
@@ -2162,6 +2261,9 @@ namespace sbc::draw3d
     bool materialSite(uint8_t *, R5900Context *ctx, Runtime *, uint32_t)
     {
         g_textureImage = ctx->r[17].uw[0];
+        // SBC_TRACE_MATERIALS=<kick>: each TEXimage the type-33 driver selects in that kick, with its primitive (a diagnostic).
+        if (const char *e = SBC_ENV("SBC_TRACE_MATERIALS"); e && render::frames() == std::strtoull(e, nullptr, 0))
+            std::printf("[sbc:material] prim %08x TEXimage %08x\n", ctx->r[16].uw[0], g_textureImage);
         return false; // the instruction runs as it is
     }
 
@@ -2180,6 +2282,27 @@ namespace sbc::draw3d
         const uint32_t skip = (state & 0xF0000000u) == 0x70000000u
                                   ? *reinterpret_cast<const uint32_t *>(spr + ((state + 0x528u) & 0x3FFCu))
                                   : rd32(state + 0x528u);
+        // SBC_TRACE_MORPH=<kick>: each type-100 call of that kick: the primitive, its flags, the skip word, its targets
+        // and its batches (vertices, vector stride, GS PRIM) (a diagnostic).
+        const bool traceMorph = [] {
+            const char *e = SBC_ENV("SBC_TRACE_MORPH");
+            return e && render::frames() == std::strtoull(e, nullptr, 0);
+        }();
+        if (traceMorph)
+        {
+            {
+                float w[8], pw[8];
+                std::memcpy(w, spr + 0x240u + 92u * 16u, sizeof w);
+                std::memcpy(pw, g_ram + prim + 0x30, sizeof pw);
+                std::printf("[sbc:morph] weights VU92 %g %g %g %g %g %g %g %g prim+0x30 %g %g %g %g %g %g %g %g\n", w[0], w[1], w[2], w[3],
+                            w[4], w[5], w[6], w[7], pw[0], pw[1], pw[2], pw[3], pw[4], pw[5], pw[6], pw[7]);
+            }
+            std::printf("[sbc:morph] prim %08x flags %08x skip %08x targets %u TEXimage %08x\n", prim, rd32(prim + 8), skip,
+                        rd32(prim + 0x50), g_textureImage);
+            batches(prim + 0x70, [&](uint32_t count, uint32_t stride, uint32_t, uint32_t gsPrim) {
+                std::printf("[sbc:morph]   batch %u vertices, stride %u, PRIM %03x\n", count, stride, gsPrim);
+            });
+        }
         if (skip) // the driver draws nothing then
             return false;
         g_currentPrim = prim;
@@ -2224,6 +2347,74 @@ namespace sbc::draw3d
         });
         keepAll(toScreen, t, lists, spr, outlineOf(prim, prim + 0x70, spr), lights.on);
         return false; // the driver goes on (its VU packets are not drawn)
+    }
+
+    namespace
+    {
+        // What the water's VU program (0x3c6e20) shades a vertex with: the eye in the object's space (the camera at VU
+        // 112; the object's rows orthonormal), the material (VU 56-58) and the lights (VU 64-75), from the staging.
+        struct WaterLook
+        {
+            float eyeWorld[3], eye[3], diffuse[4], add[4], specular[4];
+            Lights lights;
+        };
+        WaterLook waterLookOf(const uint8_t *spr, const Matrix objectMatrix)
+        {
+            WaterLook w;
+            std::memcpy(w.eyeWorld, spr + 0x240u + 112u * 16u, 12);
+            for (int j = 0; j < 3; ++j)
+            {
+                w.eye[j] = 0;
+                for (int i = 0; i < 3; ++i)
+                    w.eye[j] += (w.eyeWorld[i] - objectMatrix[3][i]) * objectMatrix[j][i];
+            }
+            std::memcpy(w.diffuse, spr + 0x240u + 56u * 16u, 16);
+            std::memcpy(w.add, spr + 0x240u + 57u * 16u, 16);
+            std::memcpy(w.specular, spr + 0x240u + 58u * 16u, 16);
+            w.lights = lightsOf(spr, objectMatrix);
+            return w;
+        }
+        // A vertex at (o.x, o.y, o.z) with the normal n (any length): the texture by the reflected eye vector,
+        // R = 2 (N.V) N - V: s, t = 0.5 + 0.5 (Rx, Rz) (Rx^2 + Rz^2); colour = diffuse x VU56 + VU57 + specular x VU58
+        // (specular = light 0's colour x max(0, (1 - k) + k L0.R), k = VU58.w), alpha VU56.w.
+        void shadeWater(Vertex &o, const float (&normal)[3], const WaterLook &w, const MaterialTexture &tex)
+        {
+            float n[3] = {normal[0], normal[1], normal[2]};
+            float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            for (float &c : n)
+                c /= length > 0 ? length : 1.0f;
+            float v[3] = {w.eye[0] - o.x, w.eye[1] - o.y, w.eye[2] - o.z};
+            length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            for (float &c : v)
+                c /= length > 0 ? length : 1.0f;
+            const float nv = n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
+            const float reflected[3] = {2 * nv * n[0] - v[0], 2 * nv * n[1] - v[1], 2 * nv * n[2] - v[2]};
+            const float spread = reflected[0] * reflected[0] + reflected[2] * reflected[2];
+            o.u = (0.5f + 0.5f * reflected[0] * spread) * tex.uScale;
+            o.v = (0.5f + 0.5f * reflected[2] * spread) * tex.vScale;
+            const Lights &lights = w.lights;
+            float diffuse[3] = {lights.ambient[0], lights.ambient[1], lights.ambient[2]};
+            for (int j = 0; j < 3; ++j)
+            {
+                const float dot = n[0] * lights.direction[0][j] + n[1] * lights.direction[1][j] + n[2] * lights.direction[2][j];
+                if (dot > 0)
+                    for (int c = 0; c < 3; ++c)
+                        diffuse[c] += dot * lights.colour[j][c];
+            }
+            const float l0r = reflected[0] * lights.direction[0][0] + reflected[1] * lights.direction[1][0] +
+                              reflected[2] * lights.direction[2][0];
+            const float sharpness = w.specular[3];
+            float specular = (1 - sharpness) + sharpness * l0r;
+            specular = specular > 0 ? specular : 0;
+            o.rgba = 0;
+            for (int c = 0; c < 3; ++c)
+            {
+                const float value = diffuse[c] * w.diffuse[c] + w.add[c] + specular * lights.colour[0][c] * w.specular[c];
+                o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
+            }
+            const float alpha = w.diffuse[3];
+            o.rgba |= static_cast<uint32_t>(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha) << 24;
+        }
     }
 
     // The water module (0x13e000-0x143000) draws its planes with its own VU1 program (not IMD): 0x13ed10 for each of
@@ -2273,20 +2464,10 @@ namespace sbc::draw3d
         matrixAt(spr, 0x240u, objectMatrix);
         matrixAt(spr, 0x240u + 48u * 16u, screen);
         multiply(objectMatrix, screen, toScreen);
-        // The eye in the object's space (the camera at VU 112; the object's rows orthonormal).
-        float eyeWorld[3], eye[3];
-        std::memcpy(eyeWorld, spr + 0x240u + 112u * 16u, 12);
-        for (int j = 0; j < 3; ++j)
-        {
-            eye[j] = 0;
-            for (int i = 0; i < 3; ++i)
-                eye[j] += (eyeWorld[i] - objectMatrix[3][i]) * objectMatrix[j][i];
-        }
-        float diffuseColour[4], addColour[4], specularColour[4];
-        std::memcpy(diffuseColour, spr + 0x240u + 56u * 16u, 16);
-        std::memcpy(addColour, spr + 0x240u + 57u * 16u, 16);
-        std::memcpy(specularColour, spr + 0x240u + 58u * 16u, 16);
-        const Lights lights = lightsOf(spr, objectMatrix);
+        const WaterLook look = waterLookOf(spr, objectMatrix);
+        const float(&eyeWorld)[3] = look.eyeWorld, (&eye)[3] = look.eye, (&diffuseColour)[4] = look.diffuse,
+                   (&addColour)[4] = look.add, (&specularColour)[4] = look.specular;
+        const Lights &lights = look.lights;
         const uint32_t saved = g_textureImage;
         g_textureImage = g_waterImage;
         g_ownTexture = true; // the water module sets its TEXimage itself: the register shadow's TEX0 is another draw's
@@ -2309,41 +2490,8 @@ namespace sbc::draw3d
                 o.z = z0 + r * cell;
                 // The normal from the neighbours (0x140940): (dx + d, -cell, dz - d), d along the diagonal.
                 const float d = 0.7071f * (h(r - 1, k + 1) - h(r + 1, k - 1));
-                float n[3] = {h(r, k + 1) - h(r, k - 1) + d, -cell, h(r + 1, k) - h(r - 1, k) - d};
-                float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-                for (float &c : n)
-                    c /= length > 0 ? length : 1.0f;
-                float v[3] = {eye[0] - o.x, eye[1] - o.y, eye[2] - o.z};
-                length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-                for (float &c : v)
-                    c /= length > 0 ? length : 1.0f;
-                const float nv = n[0] * v[0] + n[1] * v[1] + n[2] * v[2];
-                const float reflected[3] = {2 * nv * n[0] - v[0], 2 * nv * n[1] - v[1], 2 * nv * n[2] - v[2]};
-                const float spread = reflected[0] * reflected[0] + reflected[2] * reflected[2];
-                o.u = (0.5f + 0.5f * reflected[0] * spread) * tex.uScale;
-                o.v = (0.5f + 0.5f * reflected[2] * spread) * tex.vScale;
-                float diffuse[3] = {lights.ambient[0], lights.ambient[1], lights.ambient[2]};
-                for (int j = 0; j < 3; ++j)
-                {
-                    const float dot = n[0] * lights.direction[0][j] + n[1] * lights.direction[1][j] + n[2] * lights.direction[2][j];
-                    if (dot > 0)
-                        for (int c = 0; c < 3; ++c)
-                            diffuse[c] += dot * lights.colour[j][c];
-                }
-                const float l0r = reflected[0] * lights.direction[0][0] + reflected[1] * lights.direction[1][0] +
-                                  reflected[2] * lights.direction[2][0];
-                const float sharpness = specularColour[3];
-                float specular = (1 - sharpness) + sharpness * l0r;
-                specular = specular > 0 ? specular : 0;
-                o.rgba = 0;
-                for (int c = 0; c < 3; ++c)
-                {
-                    const float value = diffuse[c] * diffuseColour[c] + addColour[c] +
-                                        specular * lights.colour[0][c] * specularColour[c];
-                    o.rgba |= static_cast<uint32_t>(value < 0 ? 0 : value > 255 ? 255 : value) << (8 * c);
-                }
-                const float alpha = diffuseColour[3];
-                o.rgba |= static_cast<uint32_t>(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha) << 24;
+                const float n[3] = {h(r, k + 1) - h(r, k - 1) + d, -cell, h(r + 1, k) - h(r - 1, k) - d};
+                shadeWater(o, n, look, tex);
             }
         std::vector<Vertex> triangles;
         triangles.reserve(static_cast<size_t>(width - 1) * (height - 1) * 6);
@@ -2597,6 +2745,153 @@ namespace sbc::draw3d
                 m.colourMask = 0x7u;
             }
         }
+        return false;
+    }
+
+    // The "HiWater" module (0x389000-0x38d000; the stage's water entries whose +0x10 has 0x10000, 0x141de0 -> 0x389b10)
+    // draws a rippling sheet with the water's VU1 program (0x3c6e20), 0x38b8f0 for each of the 20 slots at 0x63e640
+    // (0x1a0 bytes; the object at +0x194). 0x38badc, after its TexGetTEXimage(*(object + 0x50)): s5 the TEXimage.
+    namespace
+    {
+        uint32_t g_hiWaterImage = 0;
+    }
+    bool hiWaterImageSite(uint8_t *, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_hiWaterImage = ctx->r[21].uw[0];
+        return false;
+    }
+
+    // 0x38bf44, the object's matrix (*(object + 0x14) + 0x40) in VU 0-3, its material (VU 56-58, 0x22a830(object +
+    // 0x54)) and lights staged, before 0x38b550 sends the surface: s0 the object, *(object) its mesh, *(mesh + 0x30) the
+    // grid ("mWTR": +0, +4 the window's first cell in x, z; +8 the cell; +0xc, +0x10 the window's cells; +0x14, +0x18 the
+    // whole sheet's cells; +0x3c the window's heights, (+0xc + 1) x (+0x10 + 1) floats, x fastest). The window is a
+    // rippling mesh (0x38b380: y the height, the border's 0; the normal from the neighbours' differences); the eight
+    // blocks around it (0x38c260, the flags at object + 0x60, those past the sheet's edge cleared) are flat (normal
+    // (0, -1, 0)) out to the sheet's edges. Shaded as the water plane (shadeWater): M_21_01's vault, a faint blue sheet
+    // (alpha 38) over the floor, ALPHA 0x44, depth written. SBC_3D_NO_HIWATER=1 leaves it out (a diagnostic).
+    bool hiWaterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
+    {
+        g_ram = rdram;
+        static const bool noHiWater = std::getenv("SBC_3D_NO_HIWATER") != nullptr;
+        if (off() || noHiWater)
+            return false;
+        const uint32_t object = ctx->r[16].uw[0];
+        const uint32_t mesh = object ? rd32(object) : 0, grid = mesh ? rd32(mesh + 0x30) : 0;
+        if (!grid)
+            return false;
+        const auto f32 = [](uint32_t a) {
+            float v;
+            std::memcpy(&v, g_ram + (a & 0x1FFFFFFu), 4);
+            return v;
+        };
+        const int32_t x0 = static_cast<int32_t>(rd32(grid)), z0 = static_cast<int32_t>(rd32(grid + 4));
+        const int32_t width = static_cast<int32_t>(rd32(grid + 0xc)), height = static_cast<int32_t>(rd32(grid + 0x10));
+        const int32_t totalX = static_cast<int32_t>(rd32(grid + 0x14)), totalZ = static_cast<int32_t>(rd32(grid + 0x18));
+        const float cell = f32(grid + 8);
+        const uint32_t heights = rd32(grid + 0x3c);
+        if (!heights || width < 1 || height < 1 || width > 1024 || height > 1024 || totalX < 1 || totalZ < 1 ||
+            totalX > 100000 || totalZ > 100000 || !(cell > 0))
+            return false;
+        g_currentPrim = object;
+        g_gp = ctx->r[28].uw[0];
+        g_bucket = rd32(g_gp - 0x7e80u);
+        const uint8_t *spr = bozo::port::scratchpad(rt);
+        Matrix objectMatrix, screen, toScreen;
+        matrixAt(spr, 0x240u, objectMatrix);
+        matrixAt(spr, 0x240u + 48u * 16u, screen);
+        multiply(objectMatrix, screen, toScreen);
+        const WaterLook look = waterLookOf(spr, objectMatrix);
+        const uint32_t saved = g_textureImage;
+        g_textureImage = g_hiWaterImage;
+        g_ownTexture = true; // the module uploads its texture itself (TexLoadImagePacket): the register shadow is another draw's
+        const MaterialTexture tex = materialTexture();
+        g_ownTexture = false;
+        g_textureImage = saved;
+        // The window: heights at the vertices, 0 on its border (0x38b380), the normal (dx, -2 cell, dz) by the central
+        // differences.
+        const auto h = [&](int32_t r, int32_t k) {
+            if (r <= 0 || k <= 0 || r >= height || k >= width)
+                return 0.0f;
+            return f32(heights + static_cast<uint32_t>(r * (width + 1) + k) * 4u);
+        };
+        std::vector<Vertex> triangles;
+        std::vector<Vertex> row0, row1;
+        const auto quadRows = [&](const std::vector<Vertex> &a, const std::vector<Vertex> &b) {
+            for (size_t k = 0; k + 1 < a.size(); ++k)
+                triangles.insert(triangles.end(), {a[k], b[k], a[k + 1], b[k], b[k + 1], a[k + 1]});
+        };
+        for (int32_t r = 0; r <= height; ++r)
+        {
+            row1.assign(static_cast<size_t>(width) + 1, Vertex{});
+            for (int32_t k = 0; k <= width; ++k)
+            {
+                Vertex &o = row1[static_cast<size_t>(k)];
+                o.x = static_cast<float>(x0 + k) * cell;
+                o.y = h(r, k);
+                o.z = static_cast<float>(z0 + r) * cell;
+                const float n[3] = {h(r, k + 1) - h(r, k - 1), -2.0f * cell, h(r + 1, k) - h(r - 1, k)};
+                shadeWater(o, n, look, tex);
+            }
+            if (r)
+                quadRows(row0, row1);
+            row0.swap(row1);
+        }
+        // The eight flat blocks around it, out to the sheet's edges (a block past an edge is not drawn), cut in steps of
+        // at most ten cells (the texture follows the reflected eye vector, interpolated between the vertices).
+        const float xs[4] = {0.0f, static_cast<float>(x0) * cell, static_cast<float>(x0 + width) * cell, static_cast<float>(totalX) * cell};
+        const float zs[4] = {0.0f, static_cast<float>(z0) * cell, static_cast<float>(z0 + height) * cell, static_cast<float>(totalZ) * cell};
+        const float up[3] = {0.0f, -1.0f, 0.0f};
+        for (int bz = 0; bz < 3; ++bz)
+            for (int bx = 0; bx < 3; ++bx)
+            {
+                if ((bx == 1 && bz == 1) || !(xs[bx + 1] > xs[bx]) || !(zs[bz + 1] > zs[bz]))
+                    continue;
+                const int nx = std::max(1, static_cast<int>(std::ceil((xs[bx + 1] - xs[bx]) / (10.0f * cell))));
+                const int nz = std::max(1, static_cast<int>(std::ceil((zs[bz + 1] - zs[bz]) / (10.0f * cell))));
+                for (int r = 0; r <= nz; ++r)
+                {
+                    row1.assign(static_cast<size_t>(nx) + 1, Vertex{});
+                    for (int k = 0; k <= nx; ++k)
+                    {
+                        Vertex &o = row1[static_cast<size_t>(k)];
+                        o.x = xs[bx] + (xs[bx + 1] - xs[bx]) * static_cast<float>(k) / static_cast<float>(nx);
+                        o.y = 0.0f;
+                        o.z = zs[bz] + (zs[bz + 1] - zs[bz]) * static_cast<float>(r) / static_cast<float>(nz);
+                        shadeWater(o, up, look, tex);
+                    }
+                    if (r)
+                        quadRows(row0, row1);
+                    row0.swap(row1);
+                }
+            }
+        if (static int traced = 0; trace() && traced++ < 2)
+            std::printf("[sbc:3d] hiwater %08x: window %d,%d %dx%d of %dx%d, cell %g, TEXimage %08x, colour %08x, %zu triangles\n",
+                        object, x0, z0, width, height, totalX, totalZ, cell, g_hiWaterImage, triangles.empty() ? 0u : triangles[0].rgba,
+                        triangles.size() / 3);
+        // The VU program culls the back faces (0x2260 on: the screen cross product's z, times the winding's sign, not
+        // positive sets the ADC bit): the sheet seen from below (M_20_01's sea) is not drawn. SBC_3D_HIWATER_CULL=-1
+        // keeps the other side instead (a diagnostic).
+        static const float cullSign = [] {
+            const char *e = std::getenv("SBC_3D_HIWATER_CULL");
+            return e ? static_cast<float>(std::atof(e)) : 1.0f;
+        }();
+        if (cullSign != 0)
+        {
+            size_t kept = 0;
+            for (size_t i = 0; i + 2 < triangles.size(); i += 3)
+            {
+                if (cullSign * facing(toScreen, &triangles[i]) <= 0)
+                    continue;
+                for (int c = 0; c < 3; ++c)
+                    triangles[kept + c] = triangles[i + c];
+                kept += 3;
+            }
+            triangles.resize(kept);
+        }
+        if (static int traced = 0; trace() && traced++ < 2)
+            std::printf("[sbc:3d] hiwater %08x: %zu triangles facing the camera\n", object, triangles.size() / 3);
+        ++g_primitives;
+        keep(toScreen, tex, std::move(triangles), tex.texture != nullptr, nullptr, false);
         return false;
     }
 
