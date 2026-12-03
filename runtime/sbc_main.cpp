@@ -7,6 +7,7 @@
 #include "bozo/ee/dispatcher.h"
 #include "bozo/host/free_host.h"
 #include "bozo/port.h"
+#include "bozo/render/renderer.h"
 #include "sbc_cheats.h"
 #include "sbc_functions.h"
 #include "sbc_port.h"
@@ -118,6 +119,14 @@ int main(int argc, char **argv)
         }
     }
     options.realTime = window;
+    // The GS's colour arithmetic (Renderer::setGsArithmetic): texel x colour / 128 truncated, as the GS computes it, and
+    // the image passes' results stored as truncated bytes. M_24_01's light beam (eight faint additive layers, a texel of
+    // 48 under a colour of 8 is 3 on the GS): 1.6 levels darker with it, closer to PCSX2, and every map of the sweep a
+    // level closer (docs/RECOMP_NOTES.md). SBC_GS_ARITHMETIC=0: exact.
+    {
+        const char *e = std::getenv("SBC_GS_ARITHMETIC");
+        bozo::render::Renderer::instance().setGsArithmetic(!(e && *e == '0'));
+    }
     options.gameTag = "SLUS-21344"; // a save state loads only into Steambot Chronicles
     bozo::host::FreeHost host(options);
     bozo::ee::Dispatcher d(host);

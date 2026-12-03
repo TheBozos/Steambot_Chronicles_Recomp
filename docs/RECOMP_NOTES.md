@@ -648,6 +648,37 @@ code that uses them:
   PCSX2 sends no sheet triangle there either). M_20_01 sometimes loads misty in the port (the cliffs and sky washed
   violet, the same at frames 4200 and 6000, with or without the sheet): a state picked at load, not compared here. `SBC_3D_NO_HIWATER=1` leaves it out (`HiWaterInitCoord : can't find
   layer. (0)`, printed when the stage loads, is harmless: the slot is made all the same).
+  M_24_01 (a corridor under a mesh ceiling) was 3.6 levels brighter than PCSX2, 6-9 toward the top right: all of it
+  from one mesh, a light beam (prim 0x7305c0, type 72, ALPHA 0x48: Cs x As + Cd, Z not written, its 64 x 64 PSMT4 grey
+  ramp 32-50 at alpha 0x80, vertex colours 5-53 at alpha 0x26): without it on both sides (the port's
+  `SBC_3D_SKIP_PRIMS`, the GS dump's RGBAQ alpha zeroed after its TEX0 and replayed in PCSX2) the frames agree within
+  0.6. Its geometry, depth test, colours and texture matched; the GS added 0-6 levels where the port added 5-11, for
+  two reasons. (1) The VU program clips (L_3888, a polygon clipped plane by plane, CLIP.xyz against w) in the clip
+  matrix's space (VU 32-35 after the object's): its x and y planes are the screen's edges (x 0 to 640, y -1.6 to
+  449.6 here: x = 2048 + 320 x/w, y = 2048 + 225.6 y/w in Screen's terms, where the dump's cut vertices sit), its z
+  planes w 0.2 and far beyond (z = 1.00005 w - 0.4). A triangle reaching outside goes to the GS as the pieces inside,
+  their new corners' colours taken in 3D where its edges cross the planes; the GS shades each piece across the screen
+  (Gouraud is not perspective-corrected). The port clipped against the near plane alone (w 0.5), so the beam's
+  triangles, from w 0.2 to 20 and thousands of pixels across, spread their corners' colours over the screen: a third
+  brighter where they were on it. Every mesh drawn from the scratchpad's state now goes through the same six planes
+  (the draw's matrix x Screen^-1 x Clip: the cut vertices interpolate in the object's space as the VU's do in clip
+  space); `SBC_3D_CLIP_NEAR_ONLY=1` keeps the earlier near plane alone. (2) The GS adds each layer in bytes: a texel of
+  48 under a colour of 8 is 3, times As 38 / 128 is 0, so most of the beam's eight layers add nothing, where the GPU
+  blender added each exactly and rounded once. Steambot now turns the engine's GS arithmetic on (texel x colour / 128
+  truncated, `SBC_GS_ARITHMETIC=0` exact) and, from BozoEngine's `setGsAdditiveArithmetic` (TheBozos/BozoEngine#218, not
+  in the 0.7.6 this builds on yet), the additive term will be truncated too. A per-layer integer model of the dump's
+  beam (`gs_sim`: its RGBAQ, STQ and the texture through floor(T x C / 128), floor(Cs x As / 128)) gives the replay's
+  adds pixel for pixel (4 4 4 where PCSX2 adds 4 6 6, 0 0 1 where it adds 0 0 2). M_24_01 against PCSX2 (frame 4200,
+  `PS2X_DETERMINISTIC=1`): 3.57 levels brighter before, 2.07 with the clip and the GS arithmetic, 0.46 with the
+  additive truncation as well (its cells within 1.4). Left there: the lamp's round halo on the wall, smaller in the port.
+  The whole sweep (frame 4200, every map against PCSX2) moves closer with the clip and the GS arithmetic: the frames'
+  mean offsets from +0.4..+1.7 levels to -0.1..+0.6 (M_24_01 3.6 to 2.1, M_11_01's worst cell 4.6 to 1.8, M_08_01's
+  4.4 to 1.7); M_25_01's centre cell, 2.8 darker than PCSX2 before, is 3.9 darker (the frame a level darker everywhere,
+  that cell's own gap left). Not slower: M_24_01 unpaced, 169 and 210 game frames a second against 142 and 187 before.
+  For such hunts: `SBC_TRACE_CLIP=<kick>:<prim>` prints the object, clip and screen matrices and each triangle's corners
+  (rgba, uv), `SBC_TRACE_COLOURS=<kick>:<prim>` a primitive's vertex colours, `SBC_DUMP_TEXTURE_KICK=<kick>` delays
+  `SBC_DUMP_TEXTURE` to that kick (a TEXimage holds another texture once a map loads), `SBC_TRACE_TEX0=1` each TEX0 and
+  the TEXimage it resolves to once.
   `SBC_TRACE_AT=<kick>:<x>:<y>` prints the triangles over a pixel (primitive, type, TEXimage, screen and object
   coordinates) for such hunts. Neuhafen's tree and a few of the beach's
   waterline pixels (one mesh between its two calls) are now drawn after the effect.

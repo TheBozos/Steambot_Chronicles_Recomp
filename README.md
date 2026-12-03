@@ -124,6 +124,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-vault-water.png" width="400" alt="The Trotmobile in a dark stone vault lit by wall lamps, the floor behind it softly brightened by a faint blue-grey sheen">
   <img src="docs/screenshots/2026-12-03-vault-water-before.png" width="400" alt="The same view before: the floor's lower half darker, no sheen">
   <br><sub>2026-12-03: the vault (M_21_01, before, right). A faint, slightly rippling water sheet lies over its floor, drawn by a game module the port didn't handle yet. The port now builds that sheet natively and shades it like the game's other water, so the floor matches PCSX2 within 2.4 levels. The vault is a random maze, so both sides had to use the same random seed to compare it.</sub>
+
+  <img src="docs/screenshots/2026-12-03-corridor-beam.png" width="400" alt="A dim corridor under a steel mesh ceiling, two wall lamps beside a door, the ceiling and the far wall in shadow">
+  <img src="docs/screenshots/2026-12-03-corridor-beam-before.png" width="400" alt="The same view before: a pale haze of light over the ceiling and the right-hand wall">
+  <br><sub>2026-12-03: the corridor (M_24_01, before, right). A beam of light from the ceiling is eight faint layers. On the PS2, the game's VU program cuts each triangle at the screen's edges before shading, and the GS adds each layer in whole levels, so most of them add nothing. The port shaded the whole uncut triangles and added the fractions. It now cuts them the same way and does the GS's integer arithmetic: 3.6 levels brighter than PCSX2 before, 2.1 now (0.5 once the engine's additive arithmetic is in the build). Most other maps come within half a level too.</sub>
 </div>
 
 ## Building
