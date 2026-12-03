@@ -698,7 +698,12 @@ code that uses them:
   GEQUAL (mode 1 adds alpha LESS 0x80), ALPHA 0x64 with the FIX it was given, and a SPRITE over 640 x 448 at the
   plane's Z, UV (i, i) to (640 - i, 448 - i). Mode 0 (M_07_01, Neuhafen): TEX1 bilinear, FIX 16, inset 2; mode 1:
   point sampled, FIX 48, no inset and half a pixel up and left. Mode 2 (0x12ace0) tiles the screen in sprites from
-  0x12af60; not drawn. The port answers 0x12b400 (a native site at its first instruction: a0 the parameters, a2 / a3
+  0x12af60 (tiles of +0x14 x +0x18 pixels, each reading the frame back with its UV shifted by a sine table at 0x5d95d0,
+  the phase advancing by +0x1c a frame: a wobble). Nothing selects it: 0x12bcd0 (copies a block into 0x57c040 and
+  points *(0x57bf50) at it) is given the map overlay's block (*(map + 0x64)) or the resident one at 0x3d3cc0 (mode 1,
+  two planes: 0x133cc8, 0x134074, 0x1341cc), and every map overlay on the disc (MAP00/10/20 and ETC, 35 blocks) holds
+  the same mode 0, three planes, 0.1 to 20; the blend toward another block (0x12a5f0, its task 0x12a050) has no caller
+  on the disc. So mode 2 is not drawn and need not be. `SBC_TRACE_FOCUS=1` also prints the parameters when they change. The port answers 0x12b400 (a native site at its first instruction: a0 the parameters, a2 / a3
   the offset in 1/16 pixel, t0 the Z, t1 the FIX, t2 the inset) with an effect call at that place among the meshes: a
   full-screen mesh reading the frame drawn so far (Material::sampleTarget, its UVs in GS pixels), HIGHLIGHT2, the GS
   blend at the FIX, depth tested without writing. The nearest plane's Z (33553350 at d 0.1) is past the 24 bits the
