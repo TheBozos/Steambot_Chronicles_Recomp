@@ -16,8 +16,9 @@ Everything written is local game-derived data (never committed).
 
   python -I tools/sbc_prepare.py <game dir> <out dir>
 
-Writes <out>/sbc.elf, <out>/<module>.elf, <out>/<module>.identity, <out>/sbc_modules.txt (one line per module: name
-load end) and <out>/sbc_modules.cmake (the list CMake generates code for).
+Writes <out>/sbc.elf, <out>/<module>.elf, <out>/<module>.identity, <out>/<module>_entries.txt (resident calls into
+functions the recompiler would fold into a neighbour), <out>/sbc_modules.txt (one line per module: name load end) and
+<out>/sbc_modules.cmake (the list CMake generates code for).
 """
 from pathlib import Path
 import hashlib
@@ -70,6 +71,46 @@ def find_modules(game):
     return found
 
 
+def resident_targets(elf, main_sec):
+    """Every address past the first slot that the resident code's jal / j instructions name."""
+    code = elf[main_sec[4]:main_sec[4] + MAIN_CODE[1] - MAIN_CODE[0]]
+    found = set()
+    for off in range(0, len(code) - 3, 4):
+        word = struct.unpack_from('<I', code, off)[0]
+        if word >> 26 in (2, 3):
+            target = ((MAIN_CODE[0] + off + 4) & 0xF0000000) | ((word & 0x3FFFFFF) << 2)
+            if 0x642B00 <= target < 0x2000000:
+                found.add(target)
+    return found
+
+
+def module_entries(raw, targets):
+    """The resident calls that land on a function start in this module: CodeWarrior gives small functions one shared
+    return (MN_PITEM's 0x6504d0 ends with `j 0x6504c0`, the jr ra of the function before it), so the recompiler folds
+    them into their neighbour unless named. A start here: a real instruction, 8-aligned, after nop padding that follows
+    a function's end (jr ra or j, with its delay slot). The slots are shared, so a call meant for another module that
+    lands mid-function here fails the test and is left out."""
+    load, text = struct.unpack_from('<2I', raw, 8)
+    lo, hi = load + 0x40, load + 0x40 + text
+
+    def word(address):
+        return struct.unpack_from('<I', raw, address - load)[0]
+
+    def ends(w):
+        return w == 0x03E00008 or w >> 26 == 2
+
+    entries = []
+    for target in sorted(targets):
+        if not lo + 8 <= target < hi or target % 8 or word(target) == 0 or word(target - 4) != 0:
+            continue
+        address = target - 4
+        while address > lo and word(address) == 0:
+            address -= 4
+        if ends(word(address)) or (address > lo and ends(word(address - 4))):
+            entries.append(target)
+    return entries
+
+
 def main(game, out):
     game = Path(game)
     out = Path(out)
@@ -101,6 +142,7 @@ def main(game, out):
 
     identities = {}
     listing = []
+    targets = resident_targets(elf, main_sec)
     for name, raw, source, mid in find_modules(game):
         image_name = name.split('.')[0].lower()  # inst_ac, mn_pitem, m_01_01, e_00_00
         identity = raw[:IDENTITY_BYTES]
@@ -110,6 +152,10 @@ def main(game, out):
         load, text, data, bss = struct.unpack_from('<4I', raw, 8)
         (out / f'{image_name}.elf').write_bytes(wrap(raw, flags))
         (out / f'{image_name}.identity').write_bytes(identity)
+        entries = module_entries(raw, targets)
+        (out / f'{image_name}_entries.txt').write_text(''.join(f'{e:#x}\n' for e in entries))
+        if entries:
+            print(f'{image_name}: resident calls into folded functions at {", ".join(f"{e:#x}" for e in entries)}')
         end = load + len(raw) + bss
         listing.append((image_name, load, end))
         print(f'{image_name:12s} id {mid:2d} load {load:#x} end {end:#x} text {text:#x} data {data:#x} from {source}')

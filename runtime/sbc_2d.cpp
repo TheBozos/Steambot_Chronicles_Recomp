@@ -353,6 +353,90 @@ namespace sbc::draw2d
             g_minimapHash = hash;
         }
 
+        // ---- Alpha masks (FRAME_1's FBMSK, TEST_1's DATE) ----------------------------------------------------------
+        // The menus cut a sprite to a shape through the frame's alpha: the map page's magnifier (mn_pmap, 0x64b5b0 on)
+        // sets FRAME_1 with FBMSK 0xffffff (0x2629a0(fbp, 10, psm, 0xffffff): only alpha is written), clears a 200 x 200
+        // square's alpha (an untextured sprite, RGBA 0), stamps the lens's disc into it (texture 15031, alpha 0x80),
+        // unmasks the frame, sets TEST_1 with DATE 1 / DATM 1 (0x262aa0(.., t0 1, t1 1, ..): only where the target's
+        // alpha is 0x80 or more) and draws the zoomed map (texture 17800): the map inside the disc. Natively: the sprites
+        // drawn under the alpha-only mask are kept (not drawn), and a sprite drawn under DATE gets a texture of its own,
+        // its texels where the kept sprites' alpha passes the test (the last kept sprite at that point decides, as the
+        // last write of the alpha would); with no kept sprite under it, the sprite draws as it is.
+        uint32_t g_frameMask = 0; // FRAME_1's FBMSK, as last set (0x2629a0's a3)
+        int g_date = 0;           // TEST_1: 0 no DATE, 1 DATM 0 (pass where alpha < 0x80), 2 DATM 1 (where alpha >= 0x80)
+        struct AlphaSprite
+        {
+            std::shared_ptr<const Texture> texture;
+            float x0 = 0, y0 = 0, x1 = 0, y1 = 0; // screen (GS) coordinates
+            float u0 = 0, v0 = 0, u1 = 0, v1 = 0; // texels
+            uint32_t alpha = 0;                   // the vertex alpha (0x80 = 1.0)
+        };
+        std::vector<AlphaSprite> g_alphaSprites;
+        struct Masked
+        {
+            uint64_t hash = 0;
+            std::shared_ptr<Texture> texture;
+        };
+        std::map<int, Masked> g_masked; // per texture id: the last masked texture made for it
+
+        // The target's alpha at a screen point as the kept sprites left it; 0 where none covers it (the menu's markers
+        // outside the lens are not drawn on the console: the frame's alpha there fails DATM 1).
+        int maskAlphaAt(float x, float y)
+        {
+            for (auto it = g_alphaSprites.rbegin(); it != g_alphaSprites.rend(); ++it)
+            {
+                const AlphaSprite &s = *it;
+                if (x < s.x0 || x >= s.x1 || y < s.y0 || y >= s.y1)
+                    continue;
+                if (!s.texture)
+                    return static_cast<int>(s.alpha);
+                const uint32_t t = texelAt(*s.texture, s.u0 + (x - s.x0) * (s.u1 - s.u0) / (s.x1 - s.x0),
+                                           s.v0 + (y - s.y0) * (s.v1 - s.v0) / (s.y1 - s.y0));
+                return static_cast<int>(std::min<uint32_t>(0xFFu, ((t >> 24) * s.alpha) >> 7)); // MODULATE
+            }
+            return 0;
+        }
+
+        // The sprite's texels (u0, v0)-(u1, v1), drawn at (x0, y0)-(x1, y1), with those failing the DATE test cleared;
+        // null when every texel passes (the sprite as it is), and hidden set when none does.
+        std::shared_ptr<const Texture> maskedTexture(int id, const Texture &source, float x0, float y0, float x1, float y1,
+                                                     float u0, float v0, float u1, float v1, bool &hidden)
+        {
+            hidden = false;
+            const int width = static_cast<int>(std::lround(std::fabs(u1 - u0))), height = static_cast<int>(std::lround(std::fabs(v1 - v0)));
+            if (width <= 0 || height <= 0 || width > 1024 || height > 1024 || x1 == x0 || y1 == y0)
+                return nullptr;
+            const float ul = std::min(u0, u1), vt = std::min(v0, v1);
+            std::vector<uint32_t> pixels(size_t(width) * height, 0u);
+            size_t passed = 0;
+            for (int j = 0; j < height; ++j)
+                for (int i = 0; i < width; ++i)
+                {
+                    const float u = ul + static_cast<float>(i) + 0.5f, v = vt + static_cast<float>(j) + 0.5f;
+                    const float x = x0 + (u - u0) * (x1 - x0) / (u1 - u0), y = y0 + (v - v0) * (y1 - y0) / (v1 - v0);
+                    if ((maskAlphaAt(x, y) >= 0x80) == (g_date == 2))
+                    {
+                        pixels[size_t(j) * width + i] = texelAt(source, u, v);
+                        ++passed;
+                    }
+                }
+            hidden = passed == 0;
+            if (passed == 0 || passed == pixels.size())
+                return nullptr;
+            Masked &slot = g_masked[id];
+            const uint64_t hash = bozo::hash::xxh64(pixels.data(), pixels.size() * 4, static_cast<uint64_t>(width) << 32 | height);
+            if (slot.texture && slot.hash == hash)
+                return slot.texture;
+            auto tex = std::make_shared<Texture>();
+            tex->width = static_cast<uint32_t>(width);
+            tex->height = static_cast<uint32_t>(height);
+            tex->rgba = std::move(pixels);
+            tex->key = 0xDA7E000000000000ull | static_cast<uint16_t>(id);
+            tex->version = ++g_textureVersion;
+            slot = {hash, tex};
+            return tex;
+        }
+
         // g2dSpriteSetPkt(sprite): the quad kept for the kick instead of the packet.
         void spriteSetPkt(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
@@ -469,13 +553,60 @@ namespace sbc::draw2d
                 return;
             }
 
+            if (g_frameMask == 0xFFFFFFu && !rotated)
+            {
+                // Only the frame's alpha is written: kept as a mask for the DATE draws after it.
+                AlphaSprite k;
+                k.texture = texture;
+                k.x0 = corner[0].x, k.y0 = corner[0].y, k.x1 = corner[3].x, k.y1 = corner[3].y;
+                k.u0 = u0, k.v0 = v0, k.u1 = u1, k.v1 = v1;
+                k.alpha = corner[0].rgba >> 24;
+                if (k.x1 < k.x0)
+                    std::swap(k.x0, k.x1), std::swap(k.u0, k.u1);
+                if (k.y1 < k.y0)
+                    std::swap(k.y0, k.y1), std::swap(k.v0, k.v1);
+                if (trace())
+                    std::printf("[sbc:2d] sprite %08x texture %d into the frame's alpha (%g, %g)-(%g, %g) alpha %02x\n", sprite,
+                                id, k.x0, k.y0, k.x1, k.y1, k.alpha);
+                if (k.x1 > k.x0 && k.y1 > k.y0)
+                    g_alphaSprites.push_back(std::move(k));
+                return;
+            }
+            bool hidden = false;
+            if (g_date && texture && !rotated && !g_alphaSprites.empty())
+                if (auto masked = maskedTexture(id, *texture, corner[0].x, corner[0].y, corner[3].x, corner[3].y, u0, v0, u1, v1, hidden))
+                {
+                    // Its own texture, the texels failing the test cleared: the whole of it on the sprite.
+                    texture = masked;
+                    const float uvs[4][2] = {{0, 0}, {0, 1}, {1, 0}, {1, 1}};
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        corner[i].u = u1 < u0 ? 1.0f - uvs[i][0] : uvs[i][0];
+                        corner[i].v = v1 < v0 ? 1.0f - uvs[i][1] : uvs[i][1];
+                    }
+                    if (trace())
+                        std::printf("[sbc:2d] sprite %08x texture %d masked by the frame's alpha (DATM %d)\n", sprite, id,
+                                    g_date - 1);
+                }
+            if (hidden)
+            {
+                if (trace())
+                    std::printf("[sbc:2d] sprite %08x texture %d fails the destination alpha test everywhere\n", sprite, id);
+                return;
+            }
+
             Quad q;
             q.bucket = rd32(gp - 0x7e80u);
             q.order = g_order++;
             q.texture = texture;
             Material &m = q.material;
             m.textured = texture != nullptr;
-            m.blend = Material::Blend::Alpha;
+            // Flag 0x100: added to the screen (0x22297c: ALPHA_1 Cs x As + Cd, TEST_1 alpha greater than 0x10), as the
+            // map page's lens glints over the zoomed map; otherwise blended (ALPHA_1 (Cs - Cd) x As + Cd).
+            const bool additive = (flags & 0x100u) != 0;
+            m.blend = additive ? Material::Blend::Additive : Material::Blend::Alpha;
+            m.alphaTest = additive;
+            m.alphaRef = additive ? 0x10 : 0;
             m.depthTest = false;
             m.depthWrite = false;
             m.nearest = !bilinear;
@@ -486,9 +617,9 @@ namespace sbc::draw2d
             for (int i = 0; i < 6; ++i)
                 q.v[i] = corner[order[i]];
             if (trace())
-                std::printf("[sbc:2d] sprite %08x bucket %u texture %d (%gx%g uv %g,%g-%g,%g) at (%g, %g)-(%g, %g) rgba %08x\n",
+                std::printf("[sbc:2d] sprite %08x bucket %u texture %d (%gx%g uv %g,%g-%g,%g) at (%g, %g)-(%g, %g) rgba %08x flags %x\n",
                             sprite, q.bucket, id, w, h, u0, v0, u1, v1, corner[0].x, corner[0].y, corner[3].x, corner[3].y,
-                            corner[0].rgba);
+                            corner[0].rgba, flags);
             if (trace())
                 std::printf("[sbc:2d]   from %08x, sp %08x (its saved ra %08x)\n", ctx->r[31].uw[0], ctx->r[29].uw[0],
                             rd32(ctx->r[29].uw[0]));
@@ -677,6 +808,16 @@ namespace sbc::draw2d
         return false; // the instruction runs as it is
     }
 
+    bool gsStateSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t pc)
+    {
+        g_ram = rdram;
+        if (pc == 0x2629a0u)
+            g_frameMask = ctx->r[7].uw[0] & 0xFFFFFFFFu; // FRAME_1's FBMSK (a3)
+        else
+            g_date = ctx->r[8].uw[0] & 1u ? 1 + static_cast<int>(ctx->r[9].uw[0] & 1u) : 0; // TEST_1's DATE (t0), DATM (t1)
+        return false; // the instruction runs as it is
+    }
+
     void install(bozo::port::Registry &r)
     {
         Renderer &renderer = Renderer::instance();
@@ -694,14 +835,40 @@ namespace sbc::draw2d
         Renderer &renderer = Renderer::instance();
         const bozo::render::Screen screen = rendererScreen();
         renderer.beginFrame(screen); // the frame's quads are kept until here (a movie's frames come between)
+        const bool no3d = !draw3d::pending();
         draw3d::submit(renderer, screen); // the frame's 3D (with the screen effects where the game called them), the 2D over it
         std::stable_sort(g_quads.begin(), g_quads.end(),
                          [](const Quad &a, const Quad &b) { return a.bucket != b.bucket ? a.bucket < b.bucket : a.order < b.order; });
+        // A frame with no 3D is drawn over the last one on the console (nothing clears the GS's frame): the map page's
+        // book, a full-screen sprite whose middle is nearly transparent, drawn over itself frame after frame, settles on
+        // its own colours there. Natively: such a first sprite (the whole screen, its vertex alpha 1.0) drawn opaque.
+        if (no3d && !g_quads.empty())
+        {
+            Quad &first = g_quads.front();
+            float x0 = first.v[0].x, y0 = first.v[0].y, x1 = x0, y1 = y0;
+            bool full = true;
+            for (const Vertex &v : first.v)
+            {
+                x0 = std::min(x0, v.x), y0 = std::min(y0, v.y), x1 = std::max(x1, v.x), y1 = std::max(y1, v.y);
+                full = full && (v.rgba >> 24) >= 0x80u;
+            }
+            if (full && first.material.blend == Material::Blend::Alpha && first.texture && x0 <= screen.originX &&
+                y0 <= screen.originY && x1 >= screen.originX + screen.width && y1 >= screen.originY + screen.height)
+            {
+                first.material.blend = Material::Blend::Opaque;
+                if (static uint64_t told = 0; told != first.material.tex0 || trace())
+                {
+                    told = first.material.tex0;
+                    std::printf("[sbc:2d] a frame with no 3D: its first sprite (the whole screen) drawn opaque\n");
+                }
+            }
+        }
         for (const Quad &q : g_quads)
             renderer.drawOverlay(q.material, q.v, 6, q.texture);
         renderer.publishOverlay(screen);
         renderer.endFrame();
         g_quads.clear();
         g_order = 0;
+        g_alphaSprites.clear();
     }
 } // namespace sbc::draw2d

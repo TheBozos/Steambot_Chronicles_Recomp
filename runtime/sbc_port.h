@@ -55,6 +55,9 @@ namespace sbc
         std::shared_ptr<const bozo::render::Texture> textureOfImage(uint8_t *rdram, uint32_t image);
         // The town minimap's build (0x301e70): its first instruction and its end (sbc_2d.cpp).
         bool minimapSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // FRAME_1's frame mask (0x2629a0) and TEST_1's destination-alpha test (0x262aac, after its ZTE branch), set for
+        // the sprites drawn after them (sbc_2d.cpp: the map page's magnifier).
+        bool gsStateSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
     } // namespace draw2d
 
     namespace draw3d
@@ -91,6 +94,8 @@ namespace sbc
         bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frame's meshes to the renderer (inside the frame publish opens).
         void submit(bozo::render::Renderer &renderer, const bozo::render::Screen &screen);
+        // Whether the frame has anything for submit to draw (meshes or screen effects).
+        bool pending();
         // The game's full-screen effects (ScrnEffHueAdd(object): the distance haze, the palette grading), drawn by submit
         // where the game called them among the frame's meshes.
         void screenEffects(bozo::render::Renderer &renderer, const bozo::render::Screen &screen, uint32_t object);
