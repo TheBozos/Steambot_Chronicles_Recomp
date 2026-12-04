@@ -1083,6 +1083,38 @@ From the village to Nefroburg (Marjoram's convoy, then the town; played on the p
 Test cheats added: `SBC_CHEAT_TELEPORT_AT=<frame>:<x>:<y>:<z>[:<facing>]` (Vanilla on foot, every copy of his position
 and facing), `SBC_CHEAT_FLAG_AT=<frame>:<flag>` (a story flag), and one-hit kills now reach the enemy list too.
 
+Nefroburg's night, to the canyon (played on the port only, not compared with PCSX2):
+- After Connie's home: night, the town list adds the Siberian Musk Hotel (Vanilla's room; the spot at (11, -0.2, 58.5),
+  facing 0.79, Vanilla steps off at about (13.1, 60.6)). The concert in Station Square starts at about frame 81100 (the
+  band, Connie's song, the crowd; CROSS through its lines), then the Killer Elephants' machines come down the streets
+  and Fennel: "We have to stop fooling around and take care of these guys!"
+- On foot the stairs between the square and the hotel stall a stick walk (about (28, 74)); the walk itself is not
+  story, so a teleport did it. The Trotmobile is no longer at the hotel: the attack moves it to the station's spot,
+  object type 0xa at (78, -0.2, 45) (the machine at (80.8, -0.2, 43.6), heading -2.35). In front of it, facing it,
+  CROSS: Board.
+- The fight (from 86600): three bandit machines on the enemy list (grp 107 to 109, 91 HP each), each dropping 20 UR
+  or fuel, then a big purple machine lands by the station (not on the enemy list or in the machine slots; flag 3521
+  once it falls). L1 / R1 swings with `SBC_CHEAT_HEALTH=1 SBC_CHEAT_KILLS=1`; without the health cheat the big one wins
+  (GAME OVER at about 88200, then the title). At 89029 the machine is put back at the station spot and the scene
+  runs: "We were somehow able to stop the Killer Elephants...", the dawn platform, Connie's goodbye (three-way answers,
+  the first taken), "You obtained Letter to Dr. Nutmeg!", the train leaves; Vanilla on foot on the platform from about
+  92740 ("People have started referring to Vanilla...").
+- The list's last entry is now Vision Ranch Exit ("Vision Ranch, Wagtail Canyon Exit"; six DOWN from the bakery): the
+  machine drives through the "- South Nefroburg -" card to the edge, "Exit to Wagtail Canyon?", Continue, and the
+  canyon's card (area 4) at (-111, 34); its parking spot is (-88.5, 0, 27.5). East of the entrance the spiked train
+  crosses the trestle; beyond about x 20 the canyon walls stop a straight drive, and the way to the ranch is still to
+  be found.
+
+A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
+after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
+threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
+after the `glReadPixels` (or a synchronous debug context) ended it: none of 22 runs failed. The fix is in BozoEngine
+(TheBozos/BozoEngine#236, `runtime/app/window.cpp`; merged after 0.7.24, so the port gets it with the next release
+and a new pin; the port pins 0.7.21). The port now also does what
+Amplitude_Recomp's window does: all output also goes to `<user folder>/logs` (the last three runs; `PS2X_LOG_FILE`),
+and a crash writes `<user folder>/crashes/crash-<time>.txt` (the stack and the last log lines), named in a message box.
+A hidden window or a pad script sets `PS2X_NO_DIALOGS`, so an unattended run does not wait on that box.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
