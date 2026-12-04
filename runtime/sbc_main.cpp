@@ -118,6 +118,18 @@ int main(int argc, char **argv)
             return a == "--help" ? 0 : 2;
         }
     }
+#ifdef SBC_WITH_WINDOW
+    // The memory cards of a played game live in the user folder (%APPDATA%\Steambot_Chronicles_Recomp: mc0, mc1, or
+    // PS2X_USER_DIR), so a save outlives the session without --card-dir. Headless and scripted runs (a pad script, a
+    // hidden window's captures) keep fresh cards in memory unless given --card-dir, so a test never touches the
+    // player's saves; SBC_MEMORY_CARDS=1 keeps them in memory for a played game too (Shinobido_WOTN_Recomp's rule).
+    if (window && !windowOptions.hidden && options.padScript.empty() && options.cardDir.empty() &&
+        !std::getenv("SBC_MEMORY_CARDS") && !bozo::app::userDirectory().empty())
+    {
+        options.cardDir = bozo::app::userDirectory().string();
+        std::printf("[sbc] memory cards in %s\n", options.cardDir.c_str());
+    }
+#endif
     options.realTime = window;
     // The GS's colour arithmetic (Renderer::setGsArithmetic): texel x colour / 128 truncated, as the GS computes it, and
     // the image passes' results stored as truncated bytes. M_24_01's light beam (eight faint additive layers, a texel of
@@ -145,6 +157,7 @@ int main(int argc, char **argv)
     d.setFunctions(sbc_function_table, sbc_function_count, sbc_resume_table, sbc_resume_count);
     bozo::port::Registry registry;
     sbc::installAudio(host.libraries(), registry);
+    sbc::installState(*host.stateSections());
     sbc::install(d.runtime(), registry);
     std::string error;
     if (!host.setUp(d, sbc_external_table, sbc_external_count, &registry, error))

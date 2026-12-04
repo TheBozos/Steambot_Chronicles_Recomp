@@ -44,7 +44,8 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Gameplay | ⏳ |
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
-| Save states, memory-card saves | ⏳ |
+| Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
+| Memory cards kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` (`mc0`, `mc1`; `--card-dir` elsewhere): the title's CONTINUE reads them; a save made in play not tested yet | 🔧 |
 | Linux build | ⏳ |
 
 ## Screenshots

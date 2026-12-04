@@ -2,6 +2,7 @@
 #pragma once
 #include "bozo/libs/libraries.h"
 #include "bozo/port.h"
+#include "bozo/state.h"
 #include "bozo/render/renderer.h"
 #include "bozo/render/texture.h"
 #include <memory>
@@ -26,6 +27,9 @@ namespace sbc
     // The IOP modules (runtime/sbc_audio.cpp): IOP.DAT's sound modules statically compiled, the SIF transfers, the
     // mixer, and the module-buffer loads that start them.
     void installAudio(bozo::libs::Libraries &libraries, bozo::port::Registry &registry);
+    // The port's save-state section (bozo/state.h): the sound modules' IOP host (its memory, tasks, mixer and libsd),
+    // which the engine's own sections do not hold; without it a loaded state plays no sound.
+    void installState(bozo::state::Sections &sections);
 
     namespace render
     {
