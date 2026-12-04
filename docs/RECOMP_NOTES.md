@@ -876,6 +876,16 @@ PCSX2 save yet). Tested: `tools/routes/save_nefroburg.txt` from boot
 `tools/routes/load_slot1.txt` on the same card: slot 1 lists Vanilla, Nefroburg Bakery, Day 1, and loads into the
 street.
 
+Driving (open). Boarding works: beside the Trotmobile CROSS, Board Trotmobile puts Vanilla in the seat with the
+driving HUD (the destinations list, "Right Analog Stick: View, R1 Zoom, SELECT Map, X Destination"). With both sticks up
+(the tutorial's "Tilt both analog sticks up to move forward") the camera swings overhead but the machine does not move:
+the pad buffer at 0x5d4680 holds the sticks (`00 73 ff ff 7f 00 7f 00`), and the player's machine struct (0x58f6a0,
+0xa360 bytes) does not change over 200 frames. Same from a save loaded beside it (`build/tmp/state` from
+`tools/routes/load_slot1.txt`: the load puts Vanilla at -12.5, -17.5, the machine at -12.5, -20.5). Not yet seen on
+PCSX2: `tools/pcsx2_postkeys_replay.py` now posts the sticks (W A S D, T F G H), but a PCSX2 folder card made by
+copying the port's save folder in (an empty `_pcsx2_superblock`) showed no save and was emptied by PCSX2, so the
+reference needs the story route to Nefroburg on PCSX2 too.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
