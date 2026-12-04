@@ -54,6 +54,50 @@ namespace sbc
             ctx->pc = ctx->r[31].uw[0];
         }
 
+        // The area title card ("- Egret Brook, Downstream -" and its lines; 0x2de000, its state at 0x631fc0: +0 shown,
+        // +0xc 1 up / 2 fading out, +0x14 the newest line, +0x18 the lines' fade, +0x3c its settings, +8 of them the
+        // lines) is up while the area loads: the loading mode (0x10d4a0) asks 0x130d50 each frame whether the load is
+        // done (*(0x57c2c8) == 0), then starts play, whose start script ends the card. On the PS2 the load takes about
+        // 8.7 s and the text types out first; the port loads in under 2 s and the card went after two lines (and the
+        // arrival scene with it). Natively the load counts as done once the card's text is out too: its last line shown
+        // and faded in (+0x18 + 4i reaching 1; the game's own test 0x2de190 waits a line's time more, where PCSX2's card
+        // goes with the last line). SBC_FAST_CARDS=1: play as soon as loaded.
+        uint32_t rdWord(const uint8_t *ram, uint32_t a)
+        {
+            uint32_t v;
+            std::memcpy(&v, ram + (a & 0x1FFFFFFu), 4);
+            return v;
+        }
+
+        bool cardTextOut(const uint8_t *ram)
+        {
+            if (ram[0x631fc0u] == 0 || rdWord(ram, 0x631fccu) != 1)
+                return true;
+            const uint32_t lines = rdWord(ram, rdWord(ram, 0x631ffcu) + 8u);
+            uint32_t count = 0;
+            while (lines && count < 8 && rdWord(ram, lines + count * 4u) != 0)
+                ++count;
+            if (count == 0)
+                return true;
+            float fade;
+            std::memcpy(&fade, ram + 0x631fd8u + (count - 1) * 4u, 4);
+            return rdWord(ram, 0x631fd4u) >= count - 1 && fade >= 1.0f;
+        }
+
+        void loadDone(uint8_t *rdram, R5900Context *ctx, Runtime *)
+        {
+            static const bool fast = std::getenv("SBC_FAST_CARDS") != nullptr;
+            const bool loaded = rdWord(rdram, 0x57c2c8u) == 0;
+            const bool done = loaded && (fast || cardTextOut(rdram));
+            static bool held = false;
+            if (SBC_ENV("SBC_TRACE_CARD") && held != (loaded && !done))
+                std::printf("[sbc:card] frame %llu: %s\n", static_cast<unsigned long long>(render::frames()),
+                            held ? "the card's text is out, play starts" : "loaded; play waits for the card's text");
+            held = loaded && !done;
+            ctx->r[2].ud[0] = done ? 1u : 0u;
+            ctx->pc = ctx->r[31].uw[0];
+        }
+
         bool nativeInstruction(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc)
         {
             switch (pc)
@@ -158,6 +202,7 @@ namespace sbc
             r.registerFunction(0x250968, traceFile<kSceOpen>);         // sceOpen
             r.registerFunction(0x259608, traceFile<kSceCdSearchFile>); // sceCdSearchFile
         }
+        r.registerFunction(0x130d50, loadDone); // the stage load's end, after the title card's text (loadDone above)
         draw2d::install(r);
         draw3d::install(r);
         movie::install(r);
