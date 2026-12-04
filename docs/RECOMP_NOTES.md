@@ -876,15 +876,19 @@ PCSX2 save yet). Tested: `tools/routes/save_nefroburg.txt` from boot
 `tools/routes/load_slot1.txt` on the same card: slot 1 lists Vanilla, Nefroburg Bakery, Day 1, and loads into the
 street.
 
-Driving (open). Boarding works: beside the Trotmobile CROSS, Board Trotmobile puts Vanilla in the seat with the
-driving HUD (the destinations list, "Right Analog Stick: View, R1 Zoom, SELECT Map, X Destination"). With both sticks up
-(the tutorial's "Tilt both analog sticks up to move forward") the camera swings overhead but the machine does not move:
-the pad buffer at 0x5d4680 holds the sticks (`00 73 ff ff 7f 00 7f 00`), and the player's machine struct (0x58f6a0,
-0xa360 bytes) does not change over 200 frames. Same from a save loaded beside it (`build/tmp/state` from
-`tools/routes/load_slot1.txt`: the load puts Vanilla at -12.5, -17.5, the machine at -12.5, -20.5). Not yet seen on
-PCSX2: `tools/pcsx2_postkeys_replay.py` now posts the sticks (W A S D, T F G H), but a PCSX2 folder card made by
-copying the port's save folder in (an empty `_pcsx2_superblock`) showed no save and was emptied by PCSX2, so the
-reference needs the story route to Nefroburg on PCSX2 too.
+Driving in town works, and it was never a port bug. Beside the Trotmobile, CROSS then Board Trotmobile puts Vanilla
+in the seat with the town HUD (the destinations list, "Right Analog Stick: View, R1 Zoom, SELECT Map, X Destination").
+In town the machine is not steered: both sticks up only swing the camera (the right stick is the view), and the left
+stick moves the highlight in the destinations list. X sets the highlighted one as Current Destination and the
+Trotmobile drives itself there (it stops At a Traffic Signal and follows the South Loop Line). From the loaded save
+(`tools/routes/load_slot1.txt` to a state, then `3330:LDOWN/5,3380:CROSS/6,3480:CROSS/6,3800:LDOWN/6,3860:LDOWN/6,
+3950:CROSS/6`) the machine goes from -12.5, -20.5 to -61.5, -38.5 by frame 4600 on the way to Seagull Beach Exit. (The
+tutorial's "Tilt both analog sticks up to move forward" is presumably for outside the towns; not checked yet.) PCSX2 does the same: on the
+`SBC_WARP_OPENING`-style pnach route to Nefroburg, a temporary pnach teleport beside the machine (pointer writes
+through 0x58f640, gated on L1 in the game's held-buttons word 0x5d4a40, active high, L1 0x0004, L3 0x0200), then Board and both sticks up, showed the same HUD, the same overhead camera and a still
+machine. The pnach teleport sticks only while Vanilla walks (left stick held with L1); written while he stands, it is
+lost. The port's pad scripts give each stick its own entry (`5020:LUP/300,5020:RUP/300`; `LUP+RUP` is refused),
+PCSX2's replay takes `LUP+RUP`.
 
 ## Movies
 

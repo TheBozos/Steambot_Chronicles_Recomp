@@ -138,6 +138,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-04-save-successful.png" width="400" alt="Save successful, over the slate-tinted street beside the Trotmobile">
   <img src="docs/screenshots/2026-12-04-load-book.png" width="400" alt="The Load book: slot 1, Vanilla, Scrap Kid, Nefroburg Bakery, Day 1, with its picture">
   <br><sub>2026-12-04: a save on the memory card and loading it again. You save beside your Trotmobile (CROSS, then Save Data). The save's picture was a readback from the PS2's video memory, which crashed the port; it is now made from the menu's own copy of the screen. The cards stay in your user folder between sessions, and save states now keep the sound.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-trotmobile-destination.png" width="400" alt="Vanilla's Trotmobile on Nefroburg's street, Current Destination Seagull Beach Exit, stopped At a Traffic Signal">
+  <br><sub>2026-12-04: driving through Nefroburg. In town you don't steer the Trotmobile: you pick a destination from the list with the left stick and press X, and it drives itself there, stopping at traffic signals. PCSX2 does the same.</sub>
 </div>
 
 ## Building
