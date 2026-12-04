@@ -981,8 +981,9 @@ The same stretch on PCSX2: a save state after the boarding (slot 1, F1 / F3 on t
 the boulder by a cheat on L2 + R2 (the 93 words of the position that differ between the port's two states, and the
 facing ry, which the game keeps at 0x57c560, 0x57d3a8, 0x590574, 0x5905f4, 0x590614, 0x590634, 0x5906c0, 0x5906c4,
 0x5e2624 and 0x5e2af4; without it the turn ends off the boulder and no marker shows), then the port's inputs. PCSX2's
-keys land less exactly: a turn needs about 24 of its frames where the port's script holds 14 (the facing after it 2.45
-against the port's 1.95 with 14), and L3 / R3 sometimes miss. Compared by matching each port frame to the nearest PCSX2
+capture frames are 60ths of a second and the port's 30ths (the game's frame), so a hold is twice as many PCSX2 frames: the
+port's 14-frame turn is about 28 there (14 left the facing at 2.45 against the port's 1.95), and its keys land less
+exactly (L3 / R3 sometimes miss). Compared by matching each port frame to the nearest PCSX2
 capture (`build/tmp/pair_eb2.py`): the lift (dust, the boulder, the light in the ravine), the drive, the prompt, the
 title card and the scene into Egret Brook match. Two differences:
 - Egret Brook's haze. Its ScrnEffHueAdd object has two Fills (entries 1 and 2: blend 0, kind 0, mode 1; HSV (163,
@@ -995,8 +996,8 @@ title card and the scene into Egret Brook match. Two differences:
   (93, 156, 153).
 - The title card ("- Egret Brook, Downstream -" and five lines about the area) stays up while the area loads: the stage
   load starts with it (kick 951) and the card goes when the load ends. PCSX2 reads at the disc's speed, so the card
-  stays about 520 of its frames and its whole text types out; the port reads the files in about 50 frames, so the card
-  goes after two lines. CROSS does not shorten it on PCSX2. Left as it is for now (a choice: a fast load or the whole
+  stays about 8.7 s (520 of its 60ths) and its whole text types out; the port reads the files in about 1.7 s (50
+  frames), so the card goes after two lines. CROSS does not shorten it on PCSX2. Left as it is for now (a choice: a fast load or the whole
   text).
 An NPC's Trotmobile walking near the tree in Egret Brook is elsewhere in the port's frame: timing, not a missing
 object.
