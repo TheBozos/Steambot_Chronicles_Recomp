@@ -36,6 +36,12 @@ int main(int argc, char **argv)
 #ifdef SBC_WITH_WINDOW
     window = true;
     bozo::app::setIdentity({"Steambot Chronicles", "Steambot_Chronicles_Recomp", "steambot-recomp", "SLUS_213.44"});
+    // As Amplitude_Recomp's window does: everything printed also goes to <user folder>/logs (the last 3 runs kept;
+    // PS2X_LOG_FILE), and a crash writes <user folder>/crashes/crash-<time>.txt (the stack, the last log lines) and
+    // names it in a message box: a bug report's only record when the game runs without a console.
+    bozo::app::startLogging();
+    std::atexit([] { bozo::app::flushLog(); });
+    bozo::app::installCrashHandler();
     bozo::app::WindowOptions windowOptions;
     windowOptions.title = "Steambot Chronicles - BozoEngine";
     windowOptions.width = 960;
@@ -120,6 +126,16 @@ int main(int argc, char **argv)
     }
     bool played = false; // a game played (a window shown, no pad script), not a test
 #ifdef SBC_WITH_WINDOW
+    // An unattended run (a hidden window, a pad script) writes a crash's report without the message box, which would
+    // wait for a click nobody gives.
+    if ((windowOptions.hidden || !options.padScript.empty()) && !std::getenv("PS2X_NO_DIALOGS"))
+    {
+#ifdef _WIN32
+        _putenv_s("PS2X_NO_DIALOGS", "1");
+#else
+        setenv("PS2X_NO_DIALOGS", "1", 1);
+#endif
+    }
     // The memory cards of a played game live in the user folder (%APPDATA%\Steambot_Chronicles_Recomp: mc0, mc1, or
     // PS2X_USER_DIR), so a save outlives the session without --card-dir. Headless and scripted runs (a pad script, a
     // hidden window's captures) keep fresh cards in memory unless given --card-dir, so a test never touches the

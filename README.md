@@ -177,6 +177,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-04-nefroburg.png" width="400" alt="The Trotmobile on a Nefroburg street at sunset, a traffic light and a yellow bus behind it">
   <img src="docs/screenshots/2026-12-04-connie-home.png" width="400" alt="Vanilla and Connie in Connie's home; her mother sits up in bed with a book">
   <br><sub>2026-12-04: on to Nefroburg. Vanilla's Trotmobile escorts Marjoram across the plateau through three bandit attacks to the town gate. In Nefroburg, a destination picked from the town map makes the Trotmobile drive itself there (left). Connie takes Vanilla home to meet her mother (right). Played on the port only; the next stop is Vision Ranch.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-concert.png" width="400" alt="Connie sings at the night concert in Station Square, with Fennel's band behind her: drums, a singer in a purple dress, a double bass">
+  <img src="docs/screenshots/2026-12-05-station-goodbye.png" width="400" alt="Connie holds Vanilla's hands on the station platform at dawn: Yesterday wasn't all a waste. Thanks for everything, Vanilla.">
+  <br><sub>2026-12-05: Nefroburg's night. Connie sings with the band at the open-air concert in Station Square (left) until the Killer Elephants attack the town. Vanilla takes his Trotmobile from the station and fights off their machines and a big one that drops in. At dawn Connie leaves on the train (right) and gives him a letter for Dr. Nutmeg at Vision Ranch. The road there starts in Wagtail Canyon. Played on the port only. A crash some of these runs hit after a screen capture is fixed in BozoEngine.</sub>
 </div>
 
 ## Building
