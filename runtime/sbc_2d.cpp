@@ -259,6 +259,12 @@ namespace sbc::draw2d
         };
         std::vector<Quad> g_quads;
         uint32_t g_order = 0;
+        // Whether the sprite is drawn before the point (bucket, quads made) in the frame's order: buckets in turn, each in
+        // the order its sprites were made.
+        bool before(const Quad &q, uint32_t bucket, uint32_t quads)
+        {
+            return q.bucket < bucket || (q.bucket == bucket && q.order < quads);
+        }
 
         struct Screen
         {
@@ -830,6 +836,13 @@ namespace sbc::draw2d
         r.registerFunction(0x3170a0, storeImage);   // the save's picture, read back from a GS target
     }
 
+    uint32_t quadsMade() { return g_order; }
+
+    bool madeBefore(uint32_t bucket, uint32_t quads)
+    {
+        return std::any_of(g_quads.begin(), g_quads.end(), [&](const Quad &q) { return before(q, bucket, quads); });
+    }
+
     void publish()
     {
         Renderer &renderer = Renderer::instance();
@@ -863,8 +876,30 @@ namespace sbc::draw2d
                 }
             }
         }
-        for (const Quad &q : g_quads)
-            renderer.drawOverlay(q.material, q.v, 6, q.texture);
+        // The screen effects the game called after some of this 2D (the menus' grading, between their copy of the screen
+        // and the book): on the console they go over the sprites drawn before them. Natively those sprites are drawn into
+        // the frame (screen space, as the effects' own passes are), each effect over them, and the rest stays 2D.
+        size_t first = 0;
+        const std::vector<draw3d::LateEffect> late = draw3d::takeLateEffects();
+        if (!late.empty())
+        {
+            static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            renderer.setKey(0);
+            for (const draw3d::LateEffect &e : late)
+            {
+                for (; first < g_quads.size() && before(g_quads[first], e.bucket, e.quads); ++first)
+                {
+                    const Quad &q = g_quads[first];
+                    renderer.draw(q.material, identity, q.v, 6, q.texture);
+                }
+                if (trace())
+                    std::printf("[sbc:2d] screen effect %08x over the first %zu sprites (bucket %u, %u made before it)\n",
+                                e.object, first, e.bucket, e.quads);
+                draw3d::screenEffects(renderer, screen, e.object);
+            }
+        }
+        for (size_t i = first; i < g_quads.size(); ++i)
+            renderer.drawOverlay(g_quads[i].material, g_quads[i].v, 6, g_quads[i].texture);
         renderer.publishOverlay(screen);
         renderer.endFrame();
         g_quads.clear();
