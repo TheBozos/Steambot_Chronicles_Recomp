@@ -1017,6 +1017,35 @@ prints when play waits and starts.
 An NPC's Trotmobile walking near the tree in Egret Brook is elsewhere in the port's frame: timing, not a missing
 object.
 
+From Egret Brook to the Hayabusa Plateau village (stage 2, map 1 throughout; y is negative up), played on the port and
+compared with PCSX2, matching:
+- From the field state (18600, -181, -3.5, -55, facing 1.571), both sticks up 360: at x about -64 Connie's scene ("Oh,
+  almost forgot!", "You obtained Harmonica!", "...nice to meet you, Vanilla."), CROSS every 24 from 19000; play again
+  at 19820, at (-56.4, -9.5, -45.8) facing 0.526.
+- The map's other ways are shut for now: box 62 (143, -1, -6.5, 0x685530) says "The door is closed, so you can't
+  continue." until flag 0xcb5, boxes 63 / 64 far east (0x685480 / 0x685440) say it while flags 3251 / 3252 are clear;
+  the sign reads "North: Sabbia Desert shortcut / West: Seagull Beach". The flags are the bits at 0x5662f0 (byte n >> 3,
+  bit n & 7).
+- The way on is the narrow road north at x about -55, a drop to the river on both sides (facing -0.086 falls west;
+  straight on at 0.526 or east of it reaches the river and the weir, a dead end). LDOWN / RUP 5 or 6 frames at 19840
+  (facing 0.077 / 0.0), both sticks up: a tunnel, the "- Hayabusa Plateau -" card (about 20000-20100, the same map, no
+  load), and at (-53, -22, 47) the Killer Elephants' scene ("Look up there!", a three-way answer, the attacking manual:
+  L1 / R1 swing the left / right arm), CROSS every 24 from 20260. The fight from 21090 at (-52, -22, 54) facing east.
+  Doing nothing loses it (GAME OVER, then the title). Both sticks up 95 frames from 21100, then L1 / R1 in turn every
+  8 frames from 21200: the pilot bails out at 21330, his scene ("Ugh... Hngh...", "The Killer Elephants are a group of
+  bandits..."), play at 22250 at (-20.5, -25.4, 54.5) facing 1.574.
+- Both sticks up 170 from 22270: the village gate, "Hey, that's Marjoram's Trotmobile!", the carpet mill scene
+  (Marjoram, "We're late for rehearsal"), CROSS every 24 from 22470; Vanilla on foot from about 24010 at (48.6, -35,
+  34.9).
+- In the Trotmobile L2 + R2 is a dash forward (on both), so a cheat gated on it moves the vehicle; gate on L1 + R1 here
+  (an arm swing, a small lurch).
+PCSX2 (`build/tmp/pcsx2_hp.sh`): one long replay drifts (a line waits for a CROSS that came too early, a held key ends
+short), so it went in segments of one scene each from slot-1 saves, a facing cheat (ry 0 on L1 + R1) for the road
+north. Each segment ended where the port's does (the four positions and facings above, to the tenth). Matching: the
+road, Connie's scene, the plateau card, the bandit's scene and the manual, the fight's start (the radar and its ink:
+57 against 55), the village scene (faces, the bus, the mill). A dark patch on the ground in PCSX2's frames moves and
+fades: cloud shadows, elsewhere in the port's frame (the clocks differ).
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
