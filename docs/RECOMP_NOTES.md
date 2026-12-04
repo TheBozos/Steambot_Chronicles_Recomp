@@ -1046,6 +1046,43 @@ road, Connie's scene, the plateau card, the bandit's scene and the manual, the f
 57 against 55), the village scene (faces, the bus, the mill). A dark patch on the ground in PCSX2's frames moves and
 fades: cloud shadows, elsewhere in the port's frame (the clocks differ).
 
+From the village to Nefroburg (Marjoram's convoy, then the town; played on the port only, not compared with PCSX2):
+- Boarding: CROSS beside the Trotmobile opens Board / Play Instrument / Save Data. Marjoram (NPC id 910, 0x38e) talks
+  from the machine (on foot her talk is the fallback line); her default answer is "Just a little longer", UP then CROSS
+  says "Ready". The NPC table is *(0x58eba0) (16-byte entries: +5 active, +0xc id; *(0x58ebb0) of them, objects of
+  0xa90 bytes from *(0x58eba8), position at +0x10); 0x1d78a0(id) finds an active one, 0x1d7920(n < 7) reads the
+  party slots at 0x58f640 (0 Vanilla on foot, 1 Connie; Vanilla's entry has id -1).
+- The convoy is the coroutine 0x670400 (sets 3136): it waits for the player's machine in check region 50 (0x158db0:
+  machine n's +0xf80 in region r; regions are *(0x573210 + 4 r), a 0x60-byte record, centre +0, half size +0x20,
+  0x11b930 tests a point), then runs fight threads 0x6700d0(point) on table 0x6a0030 (28-byte records; points 137 to
+  142 own flags 3106 to 3111, 0x86 flag 3103). Below 0x8c a fight waits for its flag; later ones end after 361 frames.
+  The enemies are their own list: *(0x58a158) records of 0x4d0 bytes from *(0x58a170), +0 in use, HP max / current at
+  +0x14 / +0x18 (1550 for the bandits' machines), kind +0x50, group +0x52, position +0xb0.
+- Its last loop fights the nearest group (0x152990) and sets 3150 ("Whew... We made it.") once NPC id 0 is in region
+  0x58 ((204.5, -24, 299), half 10). No NPC on this map has id 0 (the table comes from the map's data, 0x12ed90, and
+  nothing writes +0xc later), so the loop never ends here: the scene that follows is not on 3150. Driving on east
+  over the bridge past Marjoram's stop starts the town gate scene at about (262, -23, 302.5) ("Hey, Fennel!", Connie's
+  two questions, "Just follow me."; flags 3151 to 3153).
+- Parking is only at parking spots: 0x15a9d0 (from the map load, 0x12fc90) walks the map's objects (*(0x57c1a8),
+  0x40 bytes each, position +0x10, ending at a negative short at +0xe) and adds each type 0xa (+0x32) with +0x34 == 0
+  to the spot list *(0x5e1dd0) (0x274490; 16 entries of 0x290, position +0x90). The plateau has two, (-168, 0, -44.5)
+  and the village (48, -33.5, 43); the in-machine menu Park Trotmobile / Stay on Trotmobile / Save Data shows only on
+  one. The type 0xa objects with +0x34 == 1 sit beside spots (their exit points).
+- Outside the gate, the Outskirts Mechanic (character id 3, (268, -23, 365)) is the Egret Brook Pit Stop
+  (Repair/Refill, Save). The gate east of the bridge (about x 297) asks "Enter Nefroburg?" and loads area 3 with its
+  card.
+- In Nefroburg the Trotmobile drives itself: a destination picked from the list the town shows (Nefroburg Bakery,
+  Nefroburg Motors, Seagull Beach Exit; UP / DOWN and CROSS, SELECT the larger map) and the machine follows the streets
+  there, whatever the sticks do (the sticks move the list's cursor). A CROSS too many in the list picks the exit and
+  leaves the town. At the bakery's spot (-12.5, -0.2, -20.5) the park menu comes; parked, Connie walks home and waits
+  for Vanilla to follow, "It's on the second floor, to the left": the stairs at about (-37.5, 25), the landing's
+  door (LUP then CROSS at (-32, 25.6)). Inside, her mother, a neighbour, and the next lead: Vision Ranch, Dr. Nut.
+- The canyon floor between the village and the town is dark under the cliffs: the map's prelit vertex colours
+  (`SBC_3D_NO_PRELIT=1` lightens it), the path the village's matching frames use; it does not move with time, so it is
+  not the cloud shadows.
+Test cheats added: `SBC_CHEAT_TELEPORT_AT=<frame>:<x>:<y>:<z>[:<facing>]` (Vanilla on foot, every copy of his position
+and facing), `SBC_CHEAT_FLAG_AT=<frame>:<flag>` (a story flag), and one-hit kills now reach the enemy list too.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's

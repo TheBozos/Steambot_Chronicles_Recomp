@@ -173,6 +173,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-04-plateau-fight.png" width="400" alt="The first fight on Hayabusa Plateau: the Trotmobile's arm strikes the Killer Elephants' purple Trotmobile in a burst of light">
   <img src="docs/screenshots/2026-12-04-plateau-village.png" width="400" alt="Vanilla and Connie step off the Trotmobile at the village gate, beside a yellow bus">
   <br><sub>2026-12-04: on from Egret Brook. Connie returns the harmonica; the road north climbs to Hayabusa Plateau, where a Killer Elephants bandit starts the first fight (left). Beyond it is the village and Marjoram's carpet mill (right). All of it was compared with PCSX2, scene by scene, and matches: nothing in the port needed changing.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-nefroburg.png" width="400" alt="The Trotmobile on a Nefroburg street at sunset, a traffic light and a yellow bus behind it">
+  <img src="docs/screenshots/2026-12-04-connie-home.png" width="400" alt="Vanilla and Connie in Connie's home; her mother sits up in bed with a book">
+  <br><sub>2026-12-04: on to Nefroburg. Vanilla's Trotmobile escorts Marjoram across the plateau through three bandit attacks to the town gate. In Nefroburg, a destination picked from the town map makes the Trotmobile drive itself there (left). Connie takes Vanilla home to meet her mother (right). Played on the port only; the next stop is Vision Ranch.</sub>
 </div>
 
 ## Building
