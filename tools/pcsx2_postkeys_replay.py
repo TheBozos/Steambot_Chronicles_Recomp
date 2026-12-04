@@ -1,14 +1,13 @@
 """Replay a Bozo route pad script in PCSX2 by posting key messages to its windows (no focus taken, no
 virtual pad, no elevation), capturing the window with PrintWindow. PCSX2's Pad 1 keyboard bindings are
 used (its PCSX2.ini: Cross K, Circle L, Square J, Triangle I, Start Return, Select Backspace, the D-pad
-the arrow keys). Frames are real time (1/59.94 s) from launch, shifted by --offset (PCSX2's boot).
+the arrow keys, the left stick W A S D, the right stick T F G H). Frames are real time (1/59.94 s) from launch, shifted by --offset (PCSX2's boot).
   python tools/pcsx2_postkeys_replay.py SCRIPT OUTDIR --until F [--offset 0]
          [--capture-from A --capture-to B --capture-every N]
 """
 import argparse, ctypes, os, subprocess, sys, time
 from ctypes import wintypes
 sys.path.insert(0, os.path.dirname(__file__))
-from pad_script_to_p2m2 import parse
 from pcsx2_vpad_replay import capture, PCSX2, ISO, FRAME
 
 user32 = ctypes.windll.user32
@@ -16,7 +15,25 @@ user32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, w
 # Pad button -> (virtual key, scan code, extended)
 KEYS = {'CROSS': (0x4B, 0x25, 0), 'CIRCLE': (0x4C, 0x26, 0), 'SQUARE': (0x4A, 0x24, 0), 'TRIANGLE': (0x49, 0x17, 0),
         'START': (0x0D, 0x1C, 0), 'SELECT': (0x08, 0x0E, 0), 'UP': (0x26, 0x48, 1), 'DOWN': (0x28, 0x50, 1),
-        'LEFT': (0x25, 0x4B, 1), 'RIGHT': (0x27, 0x4D, 1), 'L1': (0x51, 0x10, 0), 'R1': (0x45, 0x12, 0)}
+        'LEFT': (0x25, 0x4B, 1), 'RIGHT': (0x27, 0x4D, 1), 'L1': (0x51, 0x10, 0), 'R1': (0x45, 0x12, 0),
+        'L2': (0x31, 0x02, 0), 'R2': (0x33, 0x04, 0), 'L3': (0x32, 0x03, 0), 'R3': (0x34, 0x05, 0),
+        'LUP': (0x57, 0x11, 0), 'LLEFT': (0x41, 0x1E, 0), 'LDOWN': (0x53, 0x1F, 0), 'LRIGHT': (0x44, 0x20, 0),
+        'RUP': (0x54, 0x14, 0), 'RLEFT': (0x46, 0x21, 0), 'RDOWN': (0x47, 0x22, 0), 'RRIGHT': (0x48, 0x23, 0)}
+
+def parse(text):
+    """A Bozo pad script (frame:NAME[+NAME]/duration, ...) as (frame, duration, name) presses."""
+    presses = []
+    for item in text.replace('\n', ',').split(','):
+        item = item.strip()
+        if not item or item.startswith('#'):
+            continue
+        frame, rest = item.split(':')
+        names, _, duration = rest.partition('/')
+        for name in names.split('+'):
+            if name not in KEYS:
+                raise ValueError(f'no key for {name!r} in {item!r}')
+            presses.append((int(frame), int(duration or 1), name))
+    return presses
 
 def windows_of(pid):
     found = []
