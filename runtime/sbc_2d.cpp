@@ -574,6 +574,8 @@ namespace sbc::draw2d
         // columns of a 320 x 224 picture the menu is drawn over. Natively: the picture the window presents next
         // (Renderer::readPicture: the 3D, the 2D, before the settings window), averaged down to 320 x 224 and laid out the
         // same way. Nothing presents (headless): the buffers stay as they are.
+        bool g_grabbed = false; // the menus' copy of the screen filled once (the save's picture is made from it)
+
         void screenGrab(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
             ctx->pc = ctx->r[31].uw[0];
@@ -595,9 +597,64 @@ namespace sbc::draw2d
                 for (uint32_t y = 0; y < 224; ++y)
                     std::memcpy(g_ram + buffer + y * 32u * 4u, &rgba[y * 320u + n * 32u], 32u * 4u);
             }
+            g_grabbed = true;
             if (static int told = 0; told++ < 4 || trace())
                 std::printf("[sbc:2d] screen grab (0x27fa80): the presented picture, 320 x 224, into the ten buffers at "
                             "0x5f5c90\n");
+        }
+
+        // The save's picture: 0x316d50 (from the save's state 0x31b3f0) reads back a 64 x 64 GS target that 0x31b440's
+        // draws filled, with 0x3170a0(block, x, y, width, height, buffer): sceGsSetDefStoreImage / sceGsExecStoreImage in
+        // strips, then each pixel's alpha set to 0x80. That target is not drawn natively. The picture is the one the menu
+        // shows behind the save book: the menus' copy of the screen in its ten buffers at 0x5f5c90 (the screen grab above,
+        // slate-tinted by the save screen's fade as on the console, whose menu draws those buffers as they are), averaged
+        // down to width x height; without a copy (headless), the presented picture.
+        void storeImage(uint8_t *rdram, R5900Context *ctx, Runtime *)
+        {
+            ctx->pc = ctx->r[31].uw[0];
+            g_ram = rdram;
+            const int width = static_cast<int16_t>(ctx->r[7].uw[0]), height = static_cast<int16_t>(ctx->r[8].uw[0]);
+            const uint32_t buffer = ctx->r[9].uw[0] & 0x1FFFFFFu;
+            if (width <= 0 || height <= 0 || buffer < 0x100000u || buffer + uint64_t(width) * height * 4u > 0x2000000u)
+                return;
+            std::vector<uint32_t> out(size_t(width) * height, 0x80000000u);
+            uint32_t columns[10];
+            bool copy = g_grabbed;
+            for (uint32_t n = 0; n < 10 && copy; ++n)
+            {
+                columns[n] = rd32(0x5f5c90u + 4u * n) & 0x1FFFFFFu;
+                copy = columns[n] >= 0x100000u && columns[n] + 32u * 224u * 4u <= 0x2000000u;
+            }
+            if (copy)
+                for (int y = 0; y < height; ++y)
+                    for (int x = 0; x < width; ++x)
+                    {
+                        // A box average over the 320 x 224 copy (32-pixel columns, one per buffer).
+                        const int x0 = x * 320 / width, x1 = std::max(x0 + 1, (x + 1) * 320 / width);
+                        const int y0 = y * 224 / height, y1 = std::max(y0 + 1, (y + 1) * 224 / height);
+                        uint32_t sum[3] = {}, n = 0;
+                        for (int v = y0; v < y1; ++v)
+                            for (int u = x0; u < x1; ++u, ++n)
+                            {
+                                const uint32_t p = rd32(columns[u / 32] + uint32_t(v * 32 + u % 32) * 4u);
+                                for (int c = 0; c < 3; ++c)
+                                    sum[c] += (p >> (8 * c)) & 0xFF;
+                            }
+                        out[size_t(y) * width + x] = sum[0] / n | (sum[1] / n) << 8 | (sum[2] / n) << 16 | 0x80000000u;
+                    }
+            else
+            {
+                const bozo::render::Screen s = rendererScreen();
+                std::vector<uint32_t> rgba;
+                if (Renderer::instance().readPicture(0.0f, 0.0f, s.width, s.height, width, height, rgba) &&
+                    rgba.size() == out.size())
+                    for (size_t i = 0; i < out.size(); ++i)
+                        out[i] = (rgba[i] & 0xFFFFFFu) | 0x80000000u;
+            }
+            std::memcpy(g_ram + buffer, out.data(), out.size() * 4u);
+            if (static int told = 0; told++ < 4 || trace())
+                std::printf("[sbc:2d] save picture (0x3170a0): %d x %d into %x, from the %s\n", width, height, buffer,
+                            copy ? "menu's copy of the screen" : "presented picture");
         }
     } // namespace
 
@@ -629,6 +686,7 @@ namespace sbc::draw2d
         r.registerFunction(0x222780, spriteSetPkt); // g2dSpriteSetPkt
         r.registerFunction(0x223170, glyph);        // the font system's glyph sprite
         r.registerFunction(0x27fa80, screenGrab);   // the menus' half-size copy of the screen
+        r.registerFunction(0x3170a0, storeImage);   // the save's picture, read back from a GS target
     }
 
     void publish()

@@ -857,10 +857,22 @@ Memory cards: a played game (a visible window, no pad script) keeps them in the 
 memory unless given `--card-dir`, and `SBC_MEMORY_CARDS=1` keeps a played game's in memory too. A state loaded takes
 the cards back from their folder (the engine's rule: a card is not part of the console's state). The game's card code is
 Irem's `T4Mcard*` (save folder `/BASLUS-21344`); the title's CONTINUE reads card 1 and reports no save on an empty
-one. Saving is not in a menu: the field menu (TRIANGLE) has Item, Album, Vehicle, Map, Option and Help, START pauses.
-The save chain (0x321550, then 0x3213c0 ... 0x3203b0, `T4McardSaveData` 0x31e590) is started from the maps' event
-scripts (event module e_00_00's 0x6659d0 / 0x665a50 / 0x665ac0, listed by m_03_01, m_07_01, m_09_01, m_14_01 ...),
-so a save is made at the story's save points; one has not been reached by a test yet.
+one. Saving is not in the field menu (TRIANGLE: Item, Album, Vehicle, Map, Option, Help; START pauses): beside the
+player's Trotmobile, CROSS opens its menu (0x1cedc0 starts 0x27a2c0 when 0x273fa0 finds a parked machine near
+Vanilla; Board Trotmobile, Save Data for the player's own) and Save Data starts the save (0x2797f0 -> 0x31abc0). The
+first save asks to create the system data (`BASLUS-21344`, `icon.sys`, `icon_a.ico` and twelve 67,568-byte
+`FILE_00`..`FILE_11`), then the Save book takes a slot. (0x321550's chain is the garage's and billiards' records, from the
+event modules e_00_00 / e_01_00.)
+
+The save stopped the port: "sceGsExecStoreImage requires a native renderer readback" from 0x317244. The save's
+picture (the stamp in the Save and Load books) is a 64 x 64 GS target read back by 0x3170a0(block, x, y, width, height,
+buffer) from 0x316d50 (state 0x31b3f0). The port answers 0x3170a0 from the menus' copy of the screen (the ten 32 x 224
+buffers at 0x5f5c90 the screen grab fills), averaged down, alpha 0x80; that copy is slate-tinted by the save screen's
+fade, which the console's must be too (its menu draws those buffers untouched over a slate screen; not compared with a
+PCSX2 save yet). Tested: `tools/routes/save_nefroburg.txt` from boot
+(`SBC_WARP_OPENING=3:1:0 SBC_CHEAT_BESIDE_TROTMOBILE_AT=3800 --card-dir <dir>`: Save successful at frame ~4230), then
+`tools/routes/load_slot1.txt` on the same card: slot 1 lists Vanilla, Nefroburg Bakery, Day 1, and loads into the
+street.
 
 ## Movies
 

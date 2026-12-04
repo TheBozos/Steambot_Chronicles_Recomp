@@ -321,6 +321,30 @@ namespace sbc::cheats
             else
                 setPositionStatus("no player to bookmark (not in play)");
         }
+        // SBC_CHEAT_BESIDE_TROTMOBILE_AT=<frame>[:dx:dz] (tests): Vanilla put beside the player's Trotmobile at that frame,
+        // dx / dz from it (default 0, 2), where its menu (Board Trotmobile, Save Data: 0x1cedc0 opens 0x27a2c0 with CROSS)
+        // is reached. The machine's position is at +0xf80 (0x1ebb20 finds its parking object from there).
+        if (static const char *e = std::getenv("SBC_CHEAT_BESIDE_TROTMOBILE_AT"); e && hasPosition)
+        {
+            unsigned long long at = 0;
+            float dx = 0.0f, dz = 2.0f;
+            std::sscanf(e, "%llu:%f:%f", &at, &dx, &dz);
+            if (const uint32_t own = pointerAt(ram, kPlayerMachine); frame == at && own)
+            {
+                const float x = readFloat(ram, own + 0xf80) + dx, y = readFloat(ram, own + 0xf84),
+                            z = readFloat(ram, own + 0xf88) + dz;
+                for (uint32_t c : kPositionCopies)
+                {
+                    writeFloat(ram, vanilla + c, x);
+                    writeFloat(ram, vanilla + c + 4, y);
+                    writeFloat(ram, vanilla + c + 8, z);
+                }
+                char text[128];
+                std::snprintf(text, sizeof text, "moved beside the Trotmobile: %.2f, %.2f, %.2f (frame %llu)", x, y, z,
+                              static_cast<unsigned long long>(frame));
+                setPositionStatus(text);
+            }
+        }
         if (const int slot = g_loadRequest.exchange(-1, std::memory_order_relaxed); slot >= 0)
         {
             if (hasPosition && g_hasSaved[slot])
