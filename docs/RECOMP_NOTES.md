@@ -883,12 +883,19 @@ stick moves the highlight in the destinations list. X sets the highlighted one a
 Trotmobile drives itself there (it stops At a Traffic Signal and follows the South Loop Line). From the loaded save
 (`tools/routes/load_slot1.txt` to a state, then `3330:LDOWN/5,3380:CROSS/6,3480:CROSS/6,3800:LDOWN/6,3860:LDOWN/6,
 3950:CROSS/6`) the machine goes from -12.5, -20.5 to -61.5, -38.5 by frame 4600 on the way to Seagull Beach Exit. (The
-tutorial's "Tilt both analog sticks up to move forward" is presumably for outside the towns; not checked yet.) PCSX2 does the same: on the
+tutorial's "Tilt both analog sticks up to move forward" is for the fields, below.) PCSX2 does the same: on the
 `SBC_WARP_OPENING`-style pnach route to Nefroburg, a temporary pnach teleport beside the machine (pointer writes
 through 0x58f640, gated on L1 in the game's held-buttons word 0x5d4a40, active high, L1 0x0004, L3 0x0200), then Board and both sticks up, showed the same HUD, the same overhead camera and a still
 machine. The pnach teleport sticks only while Vanilla walks (left stick held with L1); written while he stands, it is
 lost. The port's pad scripts give each stick its own entry (`5020:LUP/300,5020:RUP/300`; `LUP+RUP` is refused),
 PCSX2's replay takes `LUP+RUP`.
+
+Field driving works too. At Seagull Beach Exit the game asks "Exit to Egret Brook - Midstream?" (Continue / Cancel,
+CROSS), and Egret Brook (area 2, map 1, entrance 13) has the field HUD (HP, FUEL, BOOST, Scrap Arm R, Normal Arm L).
+There both sticks up walk the machine (282, 302.5 to 193, 303 in 450 frames, over the bridge to the cliff) and LUP
+with RDOWN turns it. The seafront opening (`SBC_WARP_OPENING=19:3:0`, `build/tmp/warp_only.txt` then both sticks from
+3600) drives the same way, and PCSX2 on its seafront pnach (W+T from wall frame 10400) shows the same walk toward the
+ships with the same framing, and the same side view while it turns.
 
 ## Movies
 

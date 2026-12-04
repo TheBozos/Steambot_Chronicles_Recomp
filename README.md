@@ -141,6 +141,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-04-trotmobile-destination.png" width="400" alt="Vanilla's Trotmobile on Nefroburg's street, Current Destination Seagull Beach Exit, stopped At a Traffic Signal">
   <br><sub>2026-12-04: driving through Nefroburg. In town you don't steer the Trotmobile: you pick a destination from the list with the left stick and press X, and it drives itself there, stopping at traffic signals. PCSX2 does the same.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-field-drive.png" width="400" alt="The Trotmobile walking across the seafront quay towards the moored ships and the lighthouse, HP, fuel and boost gauges on screen">
+  <br><sub>2026-12-04: driving outside the towns. Here you steer it yourself: both sticks up walk the Trotmobile forward, and one stick up with the other down turns it. Seen from Nefroburg's Seagull Beach Exit into Egret Brook and on the seafront; PCSX2 drives the same way.</sub>
 </div>
 
 ## Building
