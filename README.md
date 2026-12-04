@@ -144,6 +144,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-04-field-drive.png" width="400" alt="The Trotmobile walking across the seafront quay towards the moored ships and the lighthouse, HP, fuel and boost gauges on screen">
   <br><sub>2026-12-04: driving outside the towns. Here you steer it yourself: both sticks up walk the Trotmobile forward, and one stick up with the other down turns it. Seen from Nefroburg's Seagull Beach Exit into Egret Brook and on the seafront; PCSX2 drives the same way.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-map-lens.png" width="400" alt="The menu book's Map page at Seagull Beach: the magnifier shows the zoomed map around Vanilla's marker beside the whole beach map">
+  <br><sub>2026-12-04: the menu book's Map page. The magnifier now shows the zoomed map inside its lens, as on PCSX2, where the port drew a black disc and a square of map, and the page is no longer dark in its middle. Opening the Item page no longer crashes.</sub>
 </div>
 
 ## Building

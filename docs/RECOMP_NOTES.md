@@ -121,8 +121,8 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
 - 0x221870: a matrix (VU0 macro) from the sprite's position (+0/+2, shorts), pivot (+0xc/+0xe), scale
   (+0x10/+0x14), rotations (+0x20/+0x24/+0x28, 0x222010/0x222150/0x2222a0) and screen terms at `gp-0x7fe4/-0x7fe0`
   and `gp-0x7fec/-0x7fe8`; the corners (0,0), (0,h), (w,0), (w,h) through it. Flags (+8) & 3: a 4-vertex
-  triangle strip (rotated), else a GS sprite; & 4 bilinear (TEX1 MMAG / MMIN 1, UV + 8: half a texel), else point sampling (UV + 1); & 0x100 another
-  blend.
+  triangle strip (rotated), else a GS sprite; & 4 bilinear (TEX1 MMAG / MMIN 1, UV + 8: half a texel), else point sampling (UV + 1); & 0x100 added to the
+  screen (0x22297c: ALPHA_1 Cs x As + Cd, TEST_1 alpha greater than 0x10; the map page's lens glints).
 - The title screen and the main menu are four sprites a frame (`SBC_PROBE=<kick>` counts the g2d and texture calls):
   the town's 896 x 180 strip (two 448 x 180 halves at twice their size), the 640 x 448 frame image over it (its
   window part transparent), the menu or PUSH START line (256 x 24), all PSMT8 with a 256-colour CT32 CLUT.
@@ -902,6 +902,26 @@ There both sticks up walk the machine (282, 302.5 to 193, 303 in 450 frames, ove
 with RDOWN turns it. The seafront opening (`SBC_WARP_OPENING=19:3:0`, `build/tmp/warp_only.txt` then both sticks from
 3600) drives the same way, and PCSX2 on its seafront pnach (W+T from wall frame 10400) shows the same walk toward the
 ships with the same framing, and the same side view while it turns.
+
+The menu book (TRIANGLE: Item, Album, Vehicle, Map, Option, Help) matches PCSX2 from the beach's ravine (Connie's
+dialogue done). Two fixes came from it:
+- The Item page crashed ("jump to 0x6504d0: no generated code", from the resident 0x3c2f08). CodeWarrior gives small
+  functions one shared return (MN_PITEM's 0x6504d0 ends with `j 0x6504c0`, the `jr ra` of the function before), so
+  the recompiler folded them into their neighbour. `tools/sbc_prepare.py` now lists, per overlay module, the resident
+  `jal` / `j` targets that land on a function start there (8-aligned, after nop padding that follows a `jr ra` or a
+  `j`) in `<module>_entries.txt`, which CMake passes to bozo-recomp as `--entries`: 87 in all, 9 in MN_PITEM.
+- The Map page's magnifier (MN_PMAP 0x64b5b0 on) cuts the zoomed map to the lens through the frame's alpha: FRAME_1
+  with FBMSK 0xffffff (0x2629a0(fbp, 10, psm, 0xffffff): alpha only), an untextured RGBA 0 sprite clearing a 200 x 200
+  square's alpha, the disc (texture 15031, alpha 0x80) stamped into it, the mask off, TEST_1 with DATE 1 / DATM 1
+  (0x262aa0(1, 6, 0x80, 3, 1, 1, 1, 1)) and the map (texture 17800, UV 362,150-562,350) drawn where the alpha is
+  set; then the rim (15029) and the disc again with flag 0x100 (added: its glints). The port drew a black disc and a
+  square of map. `runtime/sbc_2d.cpp` follows the two calls (native sites 0x2629a0 and 0x262aac, after TEST_1's ZTE
+  branch): sprites drawn under the alpha-only mask are kept, not drawn, and a sprite drawn under DATE gets a texture of
+  its own with the texels that fail cleared (no kept sprite there: alpha 0, so the page's markers outside the lens
+  are cut, as on the console). The Map page sends no 3D and nothing clears the GS's frame: the book page (15006,
+  640 x 480, nearly transparent in its middle) drawn over itself every frame settles on its own colours, where the
+  port showed black through it. A frame with no 3D whose first sprite covers the screen at vertex alpha 1.0 draws that
+  sprite opaque.
 
 ## Movies
 

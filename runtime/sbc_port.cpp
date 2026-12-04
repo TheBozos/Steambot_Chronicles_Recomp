@@ -129,6 +129,9 @@ namespace sbc
             case 0x00301e70u: // native site: addiu sp,sp,-0x110, the town minimap's build (its sprites into textures 27, 28)
             case 0x0030238cu: // native site: ld ra,0x90(sp), the minimap build's end (both of its paths)
                 return draw2d::minimapSite(rdram, ctx, rt, pc);
+            case 0x002629a0u: // native site: dsll v1,a1,0x10, FRAME_1's set-up (a3 its FBMSK)
+            case 0x00262aacu: // native site: dsll v1,a1,1, TEST_1's set-up past its ZTE branch (t0 DATE, t1 DATM)
+                return draw2d::gsStateSite(rdram, ctx, rt, pc);
             case 0x00261a20u: // native site: addiu sp,sp,-0x50, TexLoadImagePacket2's first instruction (the image it loads)
                 draw3d::textureLoadSite(rdram, ctx, rt, pc);
                 return probe::site(rdram, ctx, rt, pc);

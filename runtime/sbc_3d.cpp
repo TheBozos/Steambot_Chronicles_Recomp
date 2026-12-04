@@ -3765,6 +3765,8 @@ namespace sbc::draw3d
         renderer.draw(m, identity, quad, 6);
     }
 
+    bool pending() { return !g_meshes.empty() || !g_effectCalls.empty(); }
+
     void submit(Renderer &renderer, const bozo::render::Screen &screen)
     {
         for (size_t i = 0; i < g_meshes.size(); ++i)
