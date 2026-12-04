@@ -2349,15 +2349,25 @@ namespace sbc::draw3d
         uint32_t z = 0;       // a focus sprite's Z plane
         int32_t offsetX = 0, offsetY = 0, inset = 0; // a focus sprite's position offset (1/16 pixel) and UV inset (pixels)
         bool nearest = false; // a focus sprite's TEX1: point sampling
+        uint32_t quads2d = 0; // the frame's 2D sprites made before the call (draw2d::quadsMade)
     };
     std::vector<EffectCall> g_effectCalls;
+    // The screen effects called after some of the frame's 2D of their bucket (the menus' grading, called between their
+    // copy of the screen and the book over it): left to draw2d::publish, which draws them among the 2D.
+    std::vector<LateEffect> g_lateEffects;
     size_t g_hazeAt = 0;
     bool hazeSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
     {
         g_ram = rdram;
         g_hazeBucket = rd32(ctx->r[28].uw[0] - 0x7e80u);
         g_hazeAt = g_meshes.size();
-        g_effectCalls.push_back({ctx->r[4].uw[0], g_hazeBucket, g_meshes.size()});
+        EffectCall call{ctx->r[4].uw[0], g_hazeBucket, g_meshes.size()};
+        call.quads2d = draw2d::quadsMade();
+        g_effectCalls.push_back(call);
+        if (SBC_ENV("SBC_TRACE_HAZE_CALLS"))
+            std::printf("[sbc:haze] ScrnEffHueAdd(%08x) kick %llu bucket %u after %zu meshes and %u sprites, from %08x\n",
+                        ctx->r[4].uw[0], static_cast<unsigned long long>(render::frames()), g_hazeBucket, g_hazeAt,
+                        call.quads2d, ctx->r[31].uw[0]);
         if (const char *e = SBC_ENV("SBC_TRACE_BUCKETS"); e && render::frames() == std::strtoull(e, nullptr, 0))
             std::printf("[sbc:bucket] ScrnEffHueAdd(%08x) in bucket %u after %zu meshes, from %08x\n", ctx->r[4].uw[0],
                         g_hazeBucket, g_hazeAt, ctx->r[31].uw[0]);
@@ -3770,6 +3780,8 @@ namespace sbc::draw3d
 
     bool pending() { return !g_meshes.empty() || !g_effectCalls.empty(); }
 
+    std::vector<LateEffect> takeLateEffects() { return std::move(g_lateEffects); }
+
     void submit(Renderer &renderer, const bozo::render::Screen &screen)
     {
         for (size_t i = 0; i < g_meshes.size(); ++i)
@@ -3807,6 +3819,17 @@ namespace sbc::draw3d
         // after the particles), in call order within one.
         std::stable_sort(g_effectCalls.begin(), g_effectCalls.end(),
                          [](const EffectCall &a, const EffectCall &b) { return a.bucket < b.bucket; });
+        // A screen effect called after 2D of its own bucket (or of an earlier one) goes over that 2D on the console: the
+        // menus' grading over their copy of the screen. draw2d::publish draws those among the 2D, after the 3D.
+        g_lateEffects.clear();
+        g_effectCalls.erase(std::remove_if(g_effectCalls.begin(), g_effectCalls.end(),
+                                           [](const EffectCall &e) {
+                                               if (e.shadow || e.focus || !draw2d::madeBefore(e.bucket, e.quads2d))
+                                                   return false;
+                                               g_lateEffects.push_back({e.object, e.bucket, e.quads2d});
+                                               return true;
+                                           }),
+                            g_effectCalls.end());
         size_t next = 0;
         const auto before = [](const EffectCall &e, const Mesh &m) {
             return e.bucket < m.bucket || (e.bucket == m.bucket && e.created <= m.created);

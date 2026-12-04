@@ -875,9 +875,9 @@ event modules e_00_00 / e_01_00.)
 The save stopped the port: "sceGsExecStoreImage requires a native renderer readback" from 0x317244. The save's
 picture (the stamp in the Save and Load books) is a 64 x 64 GS target read back by 0x3170a0(block, x, y, width, height,
 buffer) from 0x316d50 (state 0x31b3f0). The port answers 0x3170a0 from the menus' copy of the screen (the ten 32 x 224
-buffers at 0x5f5c90 the screen grab fills), averaged down, alpha 0x80; that copy is slate-tinted by the save screen's
-fade, which the console's must be too (its menu draws those buffers untouched over a slate screen; not compared with a
-PCSX2 save yet). Tested: `tools/routes/save_nefroburg.txt` from boot
+buffers at 0x5f5c90 the screen grab fills), averaged down, alpha 0x80. The buffers hold the screen in full colour
+on the console too (read from a PCSX2 save state); the menus' slate look is a screen effect drawn over the copy (the
+menu book, below), so whether the console's stamp is graded is open (not compared with a PCSX2 save yet). Tested: `tools/routes/save_nefroburg.txt` from boot
 (`SBC_WARP_OPENING=3:1:0 SBC_CHEAT_BESIDE_TROTMOBILE_AT=3800 --card-dir <dir>`: Save successful at frame ~4230), then
 `tools/routes/load_slot1.txt` on the same card: slot 1 lists Vanilla, Nefroburg Bakery, Day 1, and loads into the
 street.
@@ -922,6 +922,21 @@ dialogue done). Two fixes came from it:
   640 x 480, nearly transparent in its middle) drawn over itself every frame settles on its own colours, where the
   port showed black through it. A frame with no 3D whose first sprite covers the screen at vertex alpha 1.0 draws that
   sprite opaque.
+- The book's picture of the game behind it is slate and cream on the console (dark to 67 76 85, light to 207 205 179),
+  where the port showed it in colour. The ten buffers are in colour on the PS2 too (eeMemory.bin of a PCSX2 save state
+  taken with the book open, F1 posted to PCSX2). The menu draws them (0x280630: Z cleared under FBMSK 0xffffffff, the
+  copy opaque, ALPHA Cs), then calls ScrnEffHueAdd on an object of its own (0x17d14e0 here) in the same bucket before
+  the book page: one entry, kind 6 (System), blend 0, mode 0, FIX 128 (faded in over six frames), palette 50 of the
+  table at 0x3eba80 (0x3eee40: slate under luminance 130, cream above). The PS2's output is a function of the copy's
+  luminance alone (spread under 5 levels per band, PCSX2's software and hardware renderers alike). The port ran every
+  screen effect with the 3D, before the 2D, so the copy went over it ungraded. Now a call made after some of the
+  frame's sprites of its bucket (`draw2d::quadsMade` at the call; the field's haze calls see none) is left to
+  `draw2d::publish`, which draws the sprites before it into the frame, screen space, then the effect, and keeps the
+  rest as 2D. Open: against the copy's luminance (38 R + 75 G + 14 B over 128) both sides sit above the palette's
+  entry in the darks (luminance 16-32: PCSX2 68 77 86, the port 82 92 96, the palette 52 62 65) and on it in the
+  light (above 150), so the port's darks and mids are about 10 levels lighter than the console's; the book page's
+  few percent over the middle explains only part of either. `SBC_TRACE_HAZE_CALLS=1` prints each ScrnEffHueAdd call
+  with its bucket and the meshes and sprites made before it.
 
 From the ravine to the Trotmobile (M_01_01, overlay at 0x664700), played on the port and on PCSX2 and matching frame
 for frame:
@@ -948,6 +963,19 @@ Fix from it: the shore foam's 32 layers covered only the water plane's grid, fla
 plane's edge vertices carry their wave heights, so a strip just inside the plane's edge got no count and the last pass
 drew it as a thin grey dashed line across the open water (the beach's right-hand edge, seen from the Trotmobile;
 PCSX2: none). The layers now span the game's own extent (VU88 -4000, steps of 8000).
+
+From the Trotmobile to Egret Brook (port; the console side not compared yet): the way out of the beach is the
+south-east ravine, where a boulder (about 16.5, -9.1, facing it needs a turn) blocks "the only way out". Driving:
+both sticks up forward, LUP with RDOWN turns right (about 15 frames a quarter turn); with the red marker over the
+boulder L3 lifts it and R3 throws it. Driving on, "Continue to Egret Brook - Downstream?" (CROSS) loads stage 2, 1,
+entrance 10 (title card, a short scene, then the field HUD). From a state on the first drive moved beside the boulder
+(every copy of the vehicle's position past 0x500000 rewritten, y -6.5; 31 copies): 17040 LDOWN / RUP 14, 17070 L3,
+17170 R3, 17420 LUP and RUP 400, CROSS from 17840: the prompt at about 17520, the title card 17970, the field from
+18230. On the way, box 12 at (-145.5, 0.1, -40.6) plays the S.S. Juniper-Berry exchange ("It looks like that ship was
+called...") and moves the Trotmobile to (-81.4, -23.5); the sluice (box 17, about 25.5, 26.5) only says "It's a
+sturdy-looking sluice." PCSX2 needs L2 / R2 / L3 / R3 on letter keys for this (the number row does not reach it on an
+AZERTY keyboard), and after the lifting tutorial it shows the lifting manual while idle (about frames 25450-26000), the
+port does not.
 
 ## Movies
 

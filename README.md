@@ -154,6 +154,13 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-04-sea-no-line.png" width="400" alt="The sea seen from the Trotmobile, Phew... Looks like this Trotmobile is still ticking">
   <img src="docs/screenshots/2026-12-04-sea-line-before.png" width="400" alt="The same view before: a thin grey dashed line across the open water">
   <br><sub>2026-12-04: the sea from the Trotmobile (before, right). The shore's foam is drawn as 32 flat layers. They stopped at the edge of the water's grid, while the water itself rises and falls there, so a thin strip at its edge was drawn grey: a dashed line across the open sea. The layers now reach as far as the game's own, and the line is gone, as on PCSX2.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-egret-brook.png" width="400" alt="The Trotmobile arriving in Egret Brook, Downstream, with the field HUD, a fence and a windmill ahead">
+  <br><sub>2026-12-04: out of Seagull Beach. In the south-east ravine you lift the boulder that blocks the only way out (L3) and throw it aside (R3), and "Continue to Egret Brook - Downstream?" takes you to the next area. Played on the port; the same stretch on PCSX2 is still to be compared.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-menu-slate.png" width="400" alt="The menu book open on the beach: behind the menu, the game's picture in slate and cream tones">
+  <img src="docs/screenshots/2026-12-04-menu-colour-before.png" width="400" alt="The same before: the picture behind the menu in full colour">
+  <br><sub>2026-12-04: the menu book (before, right). On the PS2 the picture of the game behind the book is toned slate and cream, like an old photograph: the game runs one of its screen effects over its copy of the screen. The port drew all screen effects before the menus, so the copy stayed in colour. Effects the game calls in the middle of the 2D are now drawn there.</sub>
 </div>
 
 ## Building

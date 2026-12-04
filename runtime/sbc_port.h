@@ -6,6 +6,7 @@
 #include "bozo/render/renderer.h"
 #include "bozo/render/texture.h"
 #include <memory>
+#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -58,6 +59,10 @@ namespace sbc
         // FRAME_1's frame mask (0x2629a0) and TEST_1's destination-alpha test (0x262aac, after its ZTE branch), set for
         // the sprites drawn after them (sbc_2d.cpp: the map page's magnifier).
         bool gsStateSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // The frame's sprites made so far, and whether one of them comes before (bucket, quads) in the drawing order:
+        // a screen effect called after them goes over them (draw3d::takeLateEffects).
+        uint32_t quadsMade();
+        bool madeBefore(uint32_t bucket, uint32_t quads);
     } // namespace draw2d
 
     namespace draw3d
@@ -99,6 +104,13 @@ namespace sbc
         // The game's full-screen effects (ScrnEffHueAdd(object): the distance haze, the palette grading), drawn by submit
         // where the game called them among the frame's meshes.
         void screenEffects(bozo::render::Renderer &renderer, const bozo::render::Screen &screen, uint32_t object);
+        // The screen effects submit left out because the game called them after some of the frame's 2D (their object,
+        // their bucket and the sprites made before the call), for draw2d::publish to draw over that 2D, in call order.
+        struct LateEffect
+        {
+            uint32_t object, bucket, quads;
+        };
+        std::vector<LateEffect> takeLateEffects();
     } // namespace draw3d
 
     namespace movie
