@@ -3003,7 +3003,10 @@ namespace sbc::draw3d
         std::vector<Vertex> water = triangles;
         if (foam)
         {
-            const float xa = x0, xb = x0 + static_cast<float>(width - 1) * cell, za = z0, zb = z0 + static_cast<float>(height - 1) * cell;
+            // The game's extent (VU88 -4000, steps of 8000), not the plane's: the plane's edge vertices carry their wave
+            // heights, so flat layers cut at the grid's edge left a strip inside that edge with no count, and the last
+            // pass drew it as a thin grey line across the open water wherever the edge was in view (PCSX2: none).
+            const float xa = -4000.0f, xb = 4000.0f, za = -4000.0f, zb = 4000.0f;
             const auto layer = [&](float y, uint32_t alpha) {
                 Vertex a, b, c, d;
                 a.x = xa, a.z = za, b.x = xb, b.z = za, c.x = xa, c.z = zb, d.x = xb, d.z = zb;
