@@ -118,13 +118,14 @@ int main(int argc, char **argv)
             return a == "--help" ? 0 : 2;
         }
     }
+    bool played = false; // a game played (a window shown, no pad script), not a test
 #ifdef SBC_WITH_WINDOW
     // The memory cards of a played game live in the user folder (%APPDATA%\Steambot_Chronicles_Recomp: mc0, mc1, or
     // PS2X_USER_DIR), so a save outlives the session without --card-dir. Headless and scripted runs (a pad script, a
     // hidden window's captures) keep fresh cards in memory unless given --card-dir, so a test never touches the
     // player's saves; SBC_MEMORY_CARDS=1 keeps them in memory for a played game too (Shinobido_WOTN_Recomp's rule).
-    if (window && !windowOptions.hidden && options.padScript.empty() && options.cardDir.empty() &&
-        !std::getenv("SBC_MEMORY_CARDS") && !bozo::app::userDirectory().empty())
+    played = window && !windowOptions.hidden && options.padScript.empty();
+    if (played && options.cardDir.empty() && !std::getenv("SBC_MEMORY_CARDS") && !bozo::app::userDirectory().empty())
     {
         options.cardDir = bozo::app::userDirectory().string();
         std::printf("[sbc] memory cards in %s\n", options.cardDir.c_str());
@@ -152,6 +153,13 @@ int main(int argc, char **argv)
     // stream packet's callback runs inside the demux (its locks around the IPU input ring), pictures as decoded.
     // Its callbacks take the IPU input ring's lock: they run on the calling thread, as the SDK makes them
     // (callbacksOnCaller), and its Nodata callback is the SDK's (it returns 1 while there is input).
+    // The console's clock (sceCdReadClock, kept at 0x5617a0; it seeds the game's randomness, M_24_01's corridor among
+    // what it picks): the PC's in a played game, as a PS2's real-time clock is; tests keep the engine's fixed
+    // 2001-06-18 12:00:00, so scripted runs and PCSX2 comparisons stay the same. SBC_CLOCK=host / fixed overrides.
+    {
+        const char *clock = std::getenv("SBC_CLOCK");
+        host.libraries().cd.hostClock = clock ? std::string(clock) == "host" : played;
+    }
     host.libraries().mpegOptions = {.referenceLayout = false, .paced = false, .sdkNodata = true, .picturesAhead = 32,
                                     .sdkDemux = true, .callbacksOnCaller = true};
     d.setFunctions(sbc_function_table, sbc_function_count, sbc_resume_table, sbc_resume_count);
