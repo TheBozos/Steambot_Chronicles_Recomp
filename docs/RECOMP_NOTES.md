@@ -776,7 +776,9 @@ code that uses them:
   [EmuCore] `ManuallySetRealTimeClock = true`, `RtcYear = 1`, `RtcMonth = 6`, `RtcDay = 18`, `RtcHour = 12`) shows the
   port's junction. What reads the clock for the layout is open: the game's srand (0x110660, seeded from that clock by
   0x3434a0) is not called on this route. Left at that clock: PCSX2's far wall is barely lit (9 8 8) where the port's is
-  black, and PCSX2 has no enemy in the far opening. References of clock-dependent maps need PCSX2's RTC set that way.
+  black, and PCSX2 has no enemy in the far opening. References of clock-dependent maps need PCSX2's RTC set that way. A played game (a window shown, no pad script) now reads the PC's clock, as a console reads its real-time clock;
+  tests keep the fixed date (`SBC_CLOCK=host` / `fixed` overrides). The game keeps the hour less 9 (it takes the clock
+  for Japan time): at 11:49 local it stored 2026-12-04 02:49 at 0x5617a0, the fixed clock 2001-06-18 03:00.
   M_13_01 (a walled yard beside a colonnade) was 7 levels too bright over the frame, up to 17 in the far cells, and
   grey (the same excess on R, G and B, larger with distance). Its page: entry 2 a violet Fill added by depth (HSV 257
   0.42 1.0, alpha 0.7, b 2^-3.5), entry 3 a System lerp toward the grey S-curve (palette 3) by depth (alpha 0.41, b
