@@ -923,6 +923,32 @@ dialogue done). Two fixes came from it:
   port showed black through it. A frame with no 3D whose first sprite covers the screen at vertex alpha 1.0 draws that
   sprite opaque.
 
+From the ravine to the Trotmobile (M_01_01, overlay at 0x664700), played on the port and on PCSX2 and matching frame
+for frame:
+- The shack door is a door record (list 1 of the map's descriptor 0x6d2c3c, 0x686d0c: point 38 at -4, -4.1, 46.1,
+  open once flag 0xbe8 is set); walking into it while it is shut runs Event_0101_Akanai_Tobira_Script (0x66ef90).
+  With 0xbbe (set at the end of Connie's ravine dialogue) it is Connie's scene ("...Do you want to go inside?",
+  "There should be a hole over here...", "Ah! There it is!"), which sets 0xbc3; without it only "It's locked."
+- The hole is a check: "There's a hole in the wall." / "Go in?" (0x66e5d0); Yes plays the wordless scene inside
+  (0x66db40, Connie in the light shafts) and sets 0xbc6. Inside, the desk (the Old Picture), the oar and the Default
+  Gloves; leaving by the door says "The door was unlocked." and sets 0xbe8.
+- "It's some old machine." / "Climb inside?" (0x66e7a0) is on the rock behind the Trotmobile (-34.1, -0.6, 43.6),
+  not beside it: Connie climbs in, "Phew... Looks like this Trotmobile is still ticking.", the three-way answer, the
+  user's manual, then the field HUD. It sets 0xbb9.
+Checks (list 0 of the descriptor, 0x686650, 48 bytes each): +0 type (h), +2 id (h), +0xc facing in degrees, +0x10 the
+width allowed around it (the player's ry within half of it), +0x16 a flag that must be set, +0x18 one that must be
+clear (-1 none), +0x1c the script. 0x1a9db0 (from the player's update, 0x1cd710) walks them with 0x1a9ae0; type 2 is
+the player's position inside hit box `id` (0x11b930: the box's record from the pointers at 0x573210:
+centre +0, size +0x20, the owning object +0x38, whose matrix it is tested in). The machine's box 4 is centred at
+(-34, -3, 45), 2.4 above the sand, so only the rock's top reaches it; the record found is kept at player + 0x7a4.
+Facing: forward is (sin ry, cos ry), so the machine's 180 degrees is facing -z. The flags are bits from
+0x5662f0 (0x117710 tests, 0x117940 sets).
+
+Fix from it: the shore foam's 32 layers covered only the water plane's grid, flat at the plane's height, while the
+plane's edge vertices carry their wave heights, so a strip just inside the plane's edge got no count and the last pass
+drew it as a thin grey dashed line across the open water (the beach's right-hand edge, seen from the Trotmobile;
+PCSX2: none). The layers now span the game's own extent (VU88 -4000, steps of 8000).
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's

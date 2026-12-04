@@ -147,6 +147,13 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-04-map-lens.png" width="400" alt="The menu book's Map page at Seagull Beach: the magnifier shows the zoomed map around Vanilla's marker beside the whole beach map">
   <br><sub>2026-12-04: the menu book's Map page. The magnifier now shows the zoomed map inside its lens, as on PCSX2, where the port drew a black disc and a square of map, and the page is no longer dark in its middle. Opening the Item page no longer crashes.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-climb-in.png" width="400" alt="Vanilla on the rock behind the old Trotmobile, reaching out a hand to pull Connie up">
+  <br><sub>2026-12-04: the story from the ravine to the Trotmobile plays through: the locked shack door and Connie's "Do you want to go inside?", the hole in the wall, the scene inside, the old machine behind the rocks, and the first drive. PCSX2 plays the same scenes, frame for frame.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-sea-no-line.png" width="400" alt="The sea seen from the Trotmobile, Phew... Looks like this Trotmobile is still ticking">
+  <img src="docs/screenshots/2026-12-04-sea-line-before.png" width="400" alt="The same view before: a thin grey dashed line across the open water">
+  <br><sub>2026-12-04: the sea from the Trotmobile (before, right). The shore's foam is drawn as 32 flat layers. They stopped at the edge of the water's grid, while the water itself rises and falls there, so a thin strip at its edge was drawn grey: a dashed line across the open sea. The layers now reach as far as the game's own, and the line is gone, as on PCSX2.</sub>
 </div>
 
 ## Building
