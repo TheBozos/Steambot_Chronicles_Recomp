@@ -700,6 +700,12 @@ code that uses them:
   `SBC_TRACE_AT=<kick>:<x>:<y>` prints the triangles over a pixel (primitive, type, TEXimage, screen and object
   coordinates) for such hunts. Neuhafen's tree and a few of the beach's waterline pixels (one mesh between its two
   calls) are now drawn after the effect.
+  Sweep of 2026-12-04 (`SWEEP_DIR=sweep_1204 bash build/tmp/sweep_all.sh`, then `SWEEP=sweep_1204 python
+  build/tmp/cmp_all.py <dir>`, port frame 4200 against the stored PCSX2 references): 24 of the 29 maps are within 3
+  levels of PCSX2 in every 4 x 4 cell and within 1.3 over the frame (M_21_01 -19 to +1.9, M_24_01 +11 to +3.3, M_11_01
+  -5.9 to +1.8 since the 2026-12-03 sweep). The five beyond it are the game's state, as above: M_03_02 (+27, the arena
+  fly-by further on), M_09_01 (+26, the street's traffic), M_04_01 (+11, where the spiked train on the rails is),
+  M_07_01 (+10, the convoy and its dust) and M_25_01 (-4.9, the corridor's pieces).
   Later frames: at frame 6000 the 25 maps differ from PCSX2 no more than at 4200. A late route (the warp route, then
   right-stick turns at 4400, 4700, 5000 and 5300 on both sides; the port's frames every 20 from 4300, each PCSX2 frame
   matched to the closest view) shows lighting and effects that agree wherever the views line up. The large cells are
