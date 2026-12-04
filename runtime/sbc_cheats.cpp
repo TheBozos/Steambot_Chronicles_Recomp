@@ -25,6 +25,7 @@ namespace sbc::cheats
     namespace
     {
         constexpr uint32_t kStomach = 0x587404, kMoneyAt = 0x587408;
+        constexpr uint32_t kStoryFlags = 0x5662f0; // a bit per flag (0x117710 tests, 0x117940 sets)
         // The stage (StageSet 0x12db80: area, sub-map, entrance) and the request the main loop takes (0x12dbd0's flag,
         // read by 0x10d420, which switches the game to mode 7 and the stage load 0x1312d0).
         constexpr uint32_t kStageArea = 0x57c170, kStageSub = 0x57c178, kStageEntry = 0x57c180, kStageRequest = 0x57c2e8;
@@ -32,6 +33,7 @@ namespace sbc::cheats
         constexpr uint32_t kPlayerMachine = 0x58f660, kMachines = 0x58f690, kMachineCount = 4;
         constexpr uint32_t kHpMax = 0x50, kHp = 0x54, kFuelMax = 0x5c, kFuel = 0x60, kBoostMax = 0x64, kBoost = 0x68;
         constexpr uint32_t kCharacters = 0x58f640; // ids 0..6; 0 the player
+        constexpr uint32_t kEnemies = 0x58a170, kEnemyCount = 0x58a158, kEnemySize = 0x4d0, kRamSize = 0x2000000;
         constexpr uint32_t kPosition = 0x10;
         // The character's copies of its position (all equal in play; +0x330 / +0x350 the step before).
         constexpr uint32_t kPositionCopies[] = {0x10, 0x270, 0x2b0, 0x2d0, 0x330, 0x350, 0x440, 0x800, 0x840, 0x860};
@@ -296,6 +298,20 @@ namespace sbc::cheats
                     if (m && m != player && readFloat(ram, m + kHpMax) > 0 && readFloat(ram, m + kHp) > 1.0f)
                         writeFloat(ram, m + kHp, 1.0f);
                 }
+            // The field's enemies (the bandits' machines, not in the machine slots): *(0x58a158) records of 0x4d0 bytes
+            // from *(0x58a170) (0x180c80 finds one by its group, the short at +0x52), +0 in use, HP maximum / current
+            // floats at +0x14 / +0x18 (1550 for the plateau's bandits).
+            if (enabled(Cheat::OneHitKills))
+            {
+                const uint32_t enemies = pointerAt(ram, kEnemies);
+                const int32_t count = readInt(ram, kEnemyCount);
+                for (int32_t k = 0; enemies && k < count && k < 256; ++k)
+                {
+                    const uint32_t e = enemies + kEnemySize * static_cast<uint32_t>(k);
+                    if (e + kEnemySize < kRamSize && ram[e] && readFloat(ram, e + 0x14) > 0 && readFloat(ram, e + 0x18) > 1.0f)
+                        writeFloat(ram, e + 0x18, 1.0f);
+                }
+            }
             if (enabled(Cheat::InfiniteMoney) && readInt(ram, kMoneyAt) != kMoney)
                 std::memcpy(ram + kMoneyAt, &kMoney, 4);
             if (enabled(Cheat::NeverHungry) && readInt(ram, kStomach) != kSated)
@@ -345,6 +361,56 @@ namespace sbc::cheats
                 setPositionStatus(text);
             }
         }
+        // SBC_CHEAT_TELEPORT_AT=<frame>:<x>:<y>:<z>[:<facing>] (tests): Vanilla on foot moved to that point at that frame,
+        // every copy of his position as a bookmark's, and turned to the facing if one is given (radians, his heading
+        // (sin, cos) in x, z; the copies are the ones a held facing shows in RAM). Several, comma-separated.
+        if (static const char *e = std::getenv("SBC_CHEAT_TELEPORT_AT"); e && hasPosition)
+            for (const char *p = e; p && *p;)
+            {
+                unsigned long long at = 0;
+                float to[3] = {}, facing = 0.0f;
+                const int fields = std::sscanf(p, "%llu:%f:%f:%f:%f", &at, &to[0], &to[1], &to[2], &facing);
+                if (fields >= 4 && frame == at)
+                {
+                    for (uint32_t c : kPositionCopies)
+                        for (int k = 0; k < 3; ++k)
+                            writeFloat(ram, vanilla + c + 4 * k, to[k]);
+                    if (fields == 5)
+                    {
+                        static constexpr uint32_t kFacingCopies[] = {0x24, 0x2c4, 0x344, 0x364, 0x854};
+                        static constexpr uint32_t kFacingGlobals[] = {0x57c560, 0x590574, 0x5905f4, 0x590614,
+                                                                      0x590634, 0x5906c0, 0x5e2624, 0x5e2af4};
+                        for (uint32_t c : kFacingCopies)
+                            writeFloat(ram, vanilla + c, facing);
+                        for (uint32_t a : kFacingGlobals)
+                            writeFloat(ram, a, facing);
+                    }
+                    char text[128];
+                    std::snprintf(text, sizeof text, "teleported: %.2f, %.2f, %.2f (frame %llu)", to[0], to[1], to[2],
+                                  static_cast<unsigned long long>(frame));
+                    setPositionStatus(text);
+                    std::printf("[sbc:cheats] %s\n", text);
+                }
+                p = std::strchr(p, ',');
+                if (p)
+                    ++p;
+            }
+        // SBC_CHEAT_FLAG_AT=<frame>:<flag> (tests): a story flag set at that frame, the bit 0x117940 sets (byte
+        // 0x5662f0 + flag / 8, bit flag % 8), e.g. a bandit group's "beaten" flag. Several, comma-separated.
+        if (static const char *e = std::getenv("SBC_CHEAT_FLAG_AT"); e)
+            for (const char *p = e; p && *p;)
+            {
+                unsigned long long at = 0;
+                unsigned flag = 0;
+                if (std::sscanf(p, "%llu:%u", &at, &flag) == 2 && frame == at && flag < 10000)
+                {
+                    ram[kStoryFlags + flag / 8] |= static_cast<uint8_t>(1u << (flag % 8));
+                    std::printf("[sbc:cheats] flag %u set (frame %llu)\n", flag, static_cast<unsigned long long>(frame));
+                }
+                p = std::strchr(p, ',');
+                if (p)
+                    ++p;
+            }
         if (const int slot = g_loadRequest.exchange(-1, std::memory_order_relaxed); slot >= 0)
         {
             if (hasPosition && g_hasSaved[slot])
