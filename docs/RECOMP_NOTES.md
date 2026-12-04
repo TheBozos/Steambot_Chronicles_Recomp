@@ -844,6 +844,24 @@ code that uses them:
   `SBC_CHEAT_SAVE_AT` / `SBC_CHEAT_LOAD_AT=<frame>` save and restore bookmark 1 in a run without a window (tested on the
   beach: saved at 8000, restored at 8300).
 
+## Saves
+
+Save states are the engine's (EE, kernel, libraries, host) plus the port's section `sbc` (`runtime/sbc_audio.cpp`): the
+compiled IOP sound modules' host (its memory, tasks, mixer and libsd). Without that section a loaded state was silent
+(the IOP side restarted empty while the game's EE side believed its sounds were running). Tested from Nefroburg's
+street: saved at frame 3000 of a scripted run and loaded in a second one, the next 10 s of sound match the uninterrupted
+run (each second's loudness within 1) and the pictures are identical.
+
+Memory cards: a played game (a visible window, no pad script) keeps them in the user folder
+(`%APPDATA%\Steambot_Chronicles_Recomp\mc0`, `mc1`, or `PS2X_USER_DIR`); scripted and hidden runs keep fresh cards in
+memory unless given `--card-dir`, and `SBC_MEMORY_CARDS=1` keeps a played game's in memory too. A state loaded takes
+the cards back from their folder (the engine's rule: a card is not part of the console's state). The game's card code is
+Irem's `T4Mcard*` (save folder `/BASLUS-21344`); the title's CONTINUE reads card 1 and reports no save on an empty
+one. Saving is not in a menu: the field menu (TRIANGLE) has Item, Album, Vehicle, Map, Option and Help, START pauses.
+The save chain (0x321550, then 0x3213c0 ... 0x3203b0, `T4McardSaveData` 0x31e590) is started from the maps' event
+scripts (event module e_00_00's 0x6659d0 / 0x665a50 / 0x665ac0, listed by m_03_01, m_07_01, m_09_01, m_14_01 ...),
+so a save is made at the story's save points; one has not been reached by a test yet.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's

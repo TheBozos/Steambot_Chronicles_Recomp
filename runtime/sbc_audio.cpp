@@ -76,6 +76,12 @@ namespace sbc
         }
     } // namespace
 
+    void installState(bozo::state::Sections &sections)
+    {
+        sections.add({"sbc", [](bozo::state::Archive &a) { sound->serialize(a); },
+                      [] { return sound ? sound->unsaveable() : std::string(); }});
+    }
+
     void installAudio(bozo::libs::Libraries &libraries, bozo::port::Registry &r)
     {
         sound = std::make_unique<bozo::native::irx::CompiledLibraries>(libraries, kSbcAudioHeapStart);
