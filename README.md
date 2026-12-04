@@ -45,7 +45,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
-| Memory cards kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` (`mc0`, `mc1`; `--card-dir` elsewhere): the title's CONTINUE reads them; a save made in play not tested yet | 🔧 |
+| Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
 | Linux build | ⏳ |
 
 ## Screenshots
@@ -134,6 +134,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-03-pause-dim.png" width="400" alt="The pause menu over the beach, the scene evenly darkened to its left edge">
   <img src="docs/screenshots/2026-12-03-pause-dim-before.png" width="400" alt="The same menu before: a lighter band down the screen's left edge">
   <br><sub>2026-12-03: the pause menu (before, right). The game darkens the scene with one tiny black square of a texture, stretched over the whole screen. The PS2 samples it without filtering, but the port filtered it, which blended in the texture's lighter neighbouring pixels at the edge. BozoEngine 0.7.19 now samples such overlays unfiltered, so the left edge is as dark as PCSX2's.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-save-successful.png" width="400" alt="Save successful, over the slate-tinted street beside the Trotmobile">
+  <img src="docs/screenshots/2026-12-04-load-book.png" width="400" alt="The Load book: slot 1, Vanilla, Scrap Kid, Nefroburg Bakery, Day 1, with its picture">
+  <br><sub>2026-12-04: a save on the memory card and loading it again. You save beside your Trotmobile (CROSS, then Save Data). The save's picture was a readback from the PS2's video memory, which crashed the port; it is now made from the menu's own copy of the screen. The cards stay in your user folder between sessions, and save states now keep the sound.</sub>
 </div>
 
 ## Building
