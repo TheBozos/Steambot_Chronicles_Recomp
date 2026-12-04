@@ -997,8 +997,23 @@ title card and the scene into Egret Brook match. Two differences:
 - The title card ("- Egret Brook, Downstream -" and five lines about the area) stays up while the area loads: the stage
   load starts with it (kick 951) and the card goes when the load ends. PCSX2 reads at the disc's speed, so the card
   stays about 8.7 s (520 of its 60ths) and its whole text types out; the port reads the files in about 1.7 s (50
-  frames), so the card goes after two lines. CROSS does not shorten it on PCSX2. Left as it is for now (a choice: a fast load or the whole
-  text).
+  frames), so the card goes after two lines. CROSS does not shorten it on PCSX2. Now held until its text is out (below).
+
+The area title card, held: the card is the module at 0x2de000 (state at 0x631fc0: +0 shown, +0xc 1 up / 2 fading out /
+-1 gone, +0x10 its frame count, +0x14 the newest line, a new one every 30 frames up to 7, +0x18 + 4i each line's fade,
+1/16 of the way to 1 a frame, 1 past 0.99, +0x3c its settings: +4 the line interval, +8 the lines, pointers to pairs
+in the table 0x4b7610, 0x20 bytes a card; the text at 0x4acfc0). The loading mode's per-frame handler 0x10d4a0 asks
+0x130d50 whether the stage load is done (*(0x57c2c8) == 0), then starts play (mode 1); the area's start script (in its
+overlay, Egret Brook's at 0x687220) ends the card (0x2de630: +0xc = 2) and waits for it to go, and the arrival scene
+(the Trotmobile walking in from the ravine) is play's own, not a script: it runs as soon as play starts. So on the PS2
+the load decides how long the card stays. Natively 0x130d50 also waits for the card's text: the load counts as done
+once the card is not up or its last line has been shown and faded in (the game's own test 0x2de190 waits one line's
+time more, about 3 s past PCSX2's end). Egret Brook: the card from 17966 to 18253 (9.3 s; PCSX2 9.5 s), all seven
+lines, then the arrival scene and the field, in PCSX2's order. Ending the card alone (0x2de630 deferred) left the
+arrival scene to play behind it, and pausing the script runner (0x116730) did not stop that scene: both dropped. The
+New Game monologue (the same card) already waits for its text in the game (0x199880 / 0x19d3dc end it on 0x2de190 or
+a skip): unchanged, frame for frame. `SBC_FAST_CARDS=1` starts play as soon as the load is done; `SBC_TRACE_CARD=1`
+prints when play waits and starts.
 An NPC's Trotmobile walking near the tree in Egret Brook is elsewhere in the port's frame: timing, not a missing
 object.
 

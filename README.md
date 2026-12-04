@@ -165,6 +165,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-04-egret-haze.png" width="400" alt="Egret Brook from the Trotmobile: the far hills, the fence and the windmill softened by a pale green haze">
   <img src="docs/screenshots/2026-12-04-egret-haze-before.png" width="400" alt="The same view before: the far hills dark and sharp, no haze">
   <br><sub>2026-12-04: Egret Brook's haze (before, right). Compared with PCSX2 from the boulder to Egret Brook: the lift, the ravine, the prompt and the scene match. Egret Brook's two green haze layers take their strength by distance from a table rather than the beach's curve, and the port skipped them. They are drawn now, and the far hills match PCSX2 within two levels.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-egret-card.png" width="400" alt="Egret Brook's title card with all seven lines: an area downstream from the Eagle Mountains, known for its potatoes and watermelons">
+  <img src="docs/screenshots/2026-12-04-egret-card-before.png" width="400" alt="The same card before: only the title and the first line">
+  <br><sub>2026-12-04: the area title card (before, right). On the PS2 the card stays up while the next area loads from the disc, long enough for its whole description to appear. The port loads in under two seconds, so the card used to vanish after two lines. Now play waits until the card's last line is shown, then the arrival scene plays, as on PCSX2.</sub>
 </div>
 
 ## Building
