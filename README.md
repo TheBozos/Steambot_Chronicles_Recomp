@@ -161,6 +161,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-04-menu-slate.png" width="400" alt="The menu book open on the beach: behind the menu, the game's picture in slate and cream tones">
   <img src="docs/screenshots/2026-12-04-menu-colour-before.png" width="400" alt="The same before: the picture behind the menu in full colour">
   <br><sub>2026-12-04: the menu book (before, right). On the PS2 the picture of the game behind the book is toned slate and cream, like an old photograph: the game runs one of its screen effects over its copy of the screen. The port drew all screen effects before the menus, so the copy stayed in colour. Effects the game calls in the middle of the 2D are now drawn there.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-04-egret-haze.png" width="400" alt="Egret Brook from the Trotmobile: the far hills, the fence and the windmill softened by a pale green haze">
+  <img src="docs/screenshots/2026-12-04-egret-haze-before.png" width="400" alt="The same view before: the far hills dark and sharp, no haze">
+  <br><sub>2026-12-04: Egret Brook's haze (before, right). Compared with PCSX2 from the boulder to Egret Brook: the lift, the ravine, the prompt and the scene match. Egret Brook's two green haze layers take their strength by distance from a table rather than the beach's curve, and the port skipped them. They are drawn now, and the far hills match PCSX2 within two levels.</sub>
 </div>
 
 ## Building

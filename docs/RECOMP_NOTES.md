@@ -964,7 +964,7 @@ plane's edge vertices carry their wave heights, so a strip just inside the plane
 drew it as a thin grey dashed line across the open water (the beach's right-hand edge, seen from the Trotmobile;
 PCSX2: none). The layers now span the game's own extent (VU88 -4000, steps of 8000).
 
-From the Trotmobile to Egret Brook (port; the console side not compared yet): the way out of the beach is the
+From the Trotmobile to Egret Brook (compared with PCSX2 below): the way out of the beach is the
 south-east ravine, where a boulder (about 16.5, -9.1, facing it needs a turn) blocks "the only way out". Driving:
 both sticks up forward, LUP with RDOWN turns right (about 15 frames a quarter turn); with the red marker over the
 boulder L3 lifts it and R3 throws it. Driving on, "Continue to Egret Brook - Downstream?" (CROSS) loads stage 2, 1,
@@ -976,6 +976,30 @@ called...") and moves the Trotmobile to (-81.4, -23.5); the sluice (box 17, abou
 sturdy-looking sluice." PCSX2 needs L2 / R2 / L3 / R3 on letter keys for this (the number row does not reach it on an
 AZERTY keyboard), and after the lifting tutorial it shows the lifting manual while idle (about frames 25450-26000), the
 port does not.
+
+The same stretch on PCSX2: a save state after the boarding (slot 1, F1 / F3 on the keyboard), the vehicle moved beside
+the boulder by a cheat on L2 + R2 (the 93 words of the position that differ between the port's two states, and the
+facing ry, which the game keeps at 0x57c560, 0x57d3a8, 0x590574, 0x5905f4, 0x590614, 0x590634, 0x5906c0, 0x5906c4,
+0x5e2624 and 0x5e2af4; without it the turn ends off the boulder and no marker shows), then the port's inputs. PCSX2's
+keys land less exactly: a turn needs about 24 of its frames where the port's script holds 14 (the facing after it 2.45
+against the port's 1.95 with 14), and L3 / R3 sometimes miss. Compared by matching each port frame to the nearest PCSX2
+capture (`build/tmp/pair_eb2.py`): the lift (dust, the boulder, the light in the ravine), the drive, the prompt, the
+title card and the scene into Egret Brook match. Two differences:
+- Egret Brook's haze. Its ScrnEffHueAdd object has two Fills (entries 1 and 2: blend 0, kind 0, mode 1; HSV (163,
+  0.23, 1) alpha 0.2 and (137, 0.5, 1) alpha 0.27) whose +0x24 is 1: their depth curve is not 0x1acf60's logarithm but
+  0x1aceb0's table, the alpha bytes of the CLUT *(0x3eba80 + 4 x +0x28) (table 100 here, at 0x3ef640; none: the
+  object's ramp at +0x2c00) in CSM1 order, times alpha x the global alpha (flags bit 0: 128 minus the byte, bit 1: D
+  reversed). Table 100 rises from 40 at D 0 to 128 near D 36 and falls to 0 by D 232, so the middle distance takes the
+  most. The port left such entries out ("screen effect entry 1: blend 0 kind 0 mode 1 not drawn"); with the table the
+  far hills read (68, 101, 81) against PCSX2's (66, 102, 81) (were (47, 72, 55)) and the sky (94, 154, 152) against
+  (93, 156, 153).
+- The title card ("- Egret Brook, Downstream -" and five lines about the area) stays up while the area loads: the stage
+  load starts with it (kick 951) and the card goes when the load ends. PCSX2 reads at the disc's speed, so the card
+  stays about 520 of its frames and its whole text types out; the port reads the files in about 50 frames, so the card
+  goes after two lines. CROSS does not shorten it on PCSX2. Left as it is for now (a choice: a fast load or the whole
+  text).
+An NPC's Trotmobile walking near the tree in Egret Brook is elsewhere in the port's frame: timing, not a missing
+object.
 
 ## Movies
 

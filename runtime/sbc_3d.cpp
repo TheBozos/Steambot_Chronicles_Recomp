@@ -3491,6 +3491,17 @@ namespace sbc::draw3d
             const uint32_t flags = rd32(e + 0x2c);
             if (flags & 2u)
                 d = 255 - d;
+            if (rd32(e + 0x24) != 0)
+            {
+                // A curve from a table instead (0x1aceb0): the alpha byte of the table *(0x3eba80 + 4 x +0x28) at D
+                // (none: the object's identity ramp at +0x2c00), a CLUT in CSM1 order; flags bit 0 takes 128 - it.
+                // Egret Brook's two fills: the haze strongest in the middle distance, none on the nearest pixels.
+                const uint32_t table = rd32(0x3eba80u + rd32(e + 0x28) * 4u);
+                const uint32_t source = table ? table : object + 0x2c00u;
+                const int slot = (d & ~0x18) | ((d & 8) << 1) | ((d & 0x10) >> 1);
+                const int a = g_ram[(source + slot * 4u + 3u) & 0x1FFFFFFu];
+                return std::floor(static_cast<float>((flags & 1u) ? 128 - a : a) * alpha * global);
+            }
             const int curve = std::min(256, static_cast<int>(256.0f * std::log(1.0f + d / b) / std::log(1.0f + 256.0f / b)));
             const float base = (flags & 1u) ? static_cast<float>(curve >> 1) : 128.0f - static_cast<float>(curve >> 1);
             return std::floor(base * alpha * global);
@@ -3633,8 +3644,7 @@ namespace sbc::draw3d
             // frame's alpha), else FIX = 128 x alpha x global. The palette: kind 6 (System) a gradient of the table at
             // 0x3eba80 (entry +0x10; none: the object's identity ramp at +0x2c00), kinds 1..5 the one their per-frame
             // function made at +0x2c00 + (entry + 4) x 0x400.
-            const bool dalphaCurve = rd32(e + 0x24) == 0;
-            if (kind > 6 || blend > 6 || mode > 1 || (mode == 1 && !dalphaCurve) || !palettes())
+            if (kind > 6 || blend > 6 || mode > 1 || !palettes())
             {
                 if (static int traced = 0; traced++ < 4)
                     std::printf("[sbc:3d] screen effect entry %u: blend %u kind %u mode %u not drawn\n", i, blend, kind, mode);
