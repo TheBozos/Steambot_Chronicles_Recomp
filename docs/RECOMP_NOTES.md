@@ -1109,8 +1109,9 @@ A crash in some runs, from a screen capture: about half of the runs with `PS2X_C
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
 after the `glReadPixels` (or a synchronous debug context) ended it: none of 22 runs failed. The fix is in BozoEngine
-(TheBozos/BozoEngine#236, `runtime/app/window.cpp`; merged after 0.7.24, so the port gets it with the next release
-and a new pin; the port pins 0.7.21). The port now also does what
+(TheBozos/BozoEngine#236, `runtime/app/window.cpp`), in release 0.7.25, which the port pins (from 0.7.21: on 0.7.25
+the dawn scene's 50 frames and the canyon arrival's 32 matched the 0.7.21 runs pixel for pixel, except a capture on
+the state load's own frame). The port now also does what
 Amplitude_Recomp's window does: all output also goes to `<user folder>/logs` (the last three runs; `PS2X_LOG_FILE`),
 and a crash writes `<user folder>/crashes/crash-<time>.txt` (the stack and the last log lines), named in a message box.
 A hidden window or a pad script sets `PS2X_NO_DIALOGS`, so an unattended run does not wait on that box.
