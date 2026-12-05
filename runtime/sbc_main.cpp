@@ -249,8 +249,8 @@ int main(int argc, char **argv)
     if (window && options.padScript.empty())
         host.libraries().pad.input = &devices;
 #endif
-    // A walk (SBC_CHEAT_WALK_AT): player 1's left stick taken from the walk while one is under way, the rest of the
-    // input (the script's or the devices') as it was.
+    // A walk or a drive (SBC_CHEAT_WALK_AT, SBC_CHEAT_DRIVE_AT): player 1's sticks taken from it while one is under
+    // way, the rest of the input (the script's or the devices') as it was.
     struct WalkInput final : bozo::libs::PadInput
     {
         bozo::libs::PadInput *inner = nullptr;
@@ -261,7 +261,7 @@ int main(int argc, char **argv)
             else
                 out.connected = player == 0;
             if (player == 0)
-                sbc::cheats::walkStick(out.lx, out.ly);
+                sbc::cheats::walkStick(out.lx, out.ly, out.rx, out.ry);
         }
         void rumble(int player, bool small, uint8_t large) override
         {
@@ -269,7 +269,7 @@ int main(int argc, char **argv)
                 inner->rumble(player, small, large);
         }
     } walkInput;
-    if (std::getenv("SBC_CHEAT_WALK_AT"))
+    if (std::getenv("SBC_CHEAT_WALK_AT") || std::getenv("SBC_CHEAT_DRIVE_AT"))
     {
         walkInput.inner = host.libraries().pad.input;
         host.libraries().pad.input = &walkInput;

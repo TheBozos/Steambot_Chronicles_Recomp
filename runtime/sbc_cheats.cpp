@@ -221,10 +221,122 @@ namespace sbc::cheats
                 std::printf("[sbc:walk] frame %llu at %.2f, %.2f, %.1f to point %zu, mapping %+.0f %.2f (miss %.2f / %.2f)\n",
                             static_cast<unsigned long long>(frame), x, z, distance, next, s, offset[h], error[0], error[1]);
         }
+
+        // The drive (SBC_CHEAT_DRIVE_AT): the two sticks' push up (-1 to 1, up positive), tank steering.
+        std::atomic<bool> g_driving{false};
+        std::atomic<float> g_driveLeft{0.0f}, g_driveRight{0.0f};
+
+        // One frame of the drive: the player's Trotmobile (its position +0xf80, its heading +0xf94) steered through the
+        // points. Its way (atan2(dx, dz) of a frame's move) is the heading (plus a small offset, learnt while it moves);
+        // left up with right down raises the heading. Far off the way it turns in place, a little off it arcs (one
+        // stick up), else both sticks up.
+        void stepDrive(const char *spec, const uint8_t *ram, uint64_t frame)
+        {
+            static bool parsed = false;
+            static unsigned long long start = 0;
+            static std::vector<std::array<float, 2>> points;
+            static size_t next = 0;
+            static uint64_t since = 0, stillFrame = 0;
+            static float lastX = 0, lastZ = 0, stillX = 0, stillZ = 0, stillHeading = 0, offset = 0;
+            static bool moved = false;
+            if (!parsed)
+            {
+                parsed = true;
+                start = std::strtoull(spec, nullptr, 10);
+                for (const char *p = std::strchr(spec, ':'); p && *p;)
+                {
+                    float x = 0, z = 0;
+                    if (std::sscanf(p, ":%f:%f", &x, &z) != 2)
+                        break;
+                    points.push_back({x, z});
+                    p = std::strchr(p + 1, ':');
+                    p = p ? std::strchr(p + 1, ':') : nullptr;
+                }
+            }
+            const uint32_t machine = pointerAt(ram, kPlayerMachine);
+            if (frame < start || next >= points.size() || !machine)
+            {
+                g_driving = false;
+                return;
+            }
+            const float x = readFloat(ram, machine + 0xf80), z = readFloat(ram, machine + 0xf88);
+            const float heading = readFloat(ram, machine + 0xf94);
+            // Only a free move teaches: one sliding along a wall goes another way than the heading, and slower.
+            if (moved && std::hypot(x - lastX, z - lastZ) > 0.2f)
+            {
+                const float miss = wrapAngle(std::atan2(x - lastX, z - lastZ) - heading - offset);
+                if (std::fabs(miss) < 0.3f)
+                    offset = wrapAngle(offset + 0.2f * miss);
+            }
+            if (since == 0)
+                since = frame;
+            if (std::hypot(x - stillX, z - stillZ) > 0.3f || std::fabs(wrapAngle(heading - stillHeading)) > 0.1f ||
+                stillFrame == 0)
+            {
+                stillX = x;
+                stillZ = z;
+                stillHeading = heading;
+                stillFrame = frame;
+            }
+            const auto &to = points[next];
+            const float distance = std::hypot(to[0] - x, to[1] - z);
+            if (distance < 3.0f)
+            {
+                std::printf("[sbc:drive] reached point %zu (%.1f, %.1f) at %.1f, %.1f, frame %llu\n", next, to[0], to[1], x,
+                            z, static_cast<unsigned long long>(frame));
+                since = frame;
+                stillFrame = frame;
+                if (++next >= points.size())
+                {
+                    g_driving = false;
+                    return;
+                }
+            }
+            else if (frame - stillFrame > 240 || frame - since > 3600)
+            {
+                std::printf("[sbc:drive] stopped short of point %zu (%.1f, %.1f) at %.1f, %.1f (frame %llu); drive ended\n",
+                            next, to[0], to[1], x, z, static_cast<unsigned long long>(frame));
+                next = points.size();
+                g_driving = false;
+                return;
+            }
+            const auto &target = points[next];
+            const float error = wrapAngle(std::atan2(target[0] - x, target[1] - z) - heading - offset);
+            float left = 1.0f, right = 1.0f;
+            if (std::fabs(error) > 0.6f)
+            {
+                left = error > 0 ? 1.0f : -1.0f;
+                right = -left;
+            }
+            else if (std::fabs(error) > 0.12f)
+                (error > 0 ? right : left) = 0.0f;
+            // Wedged (against a wall, a turn blocked): back off a little, then try again.
+            if (frame - stillFrame > 45 && frame - stillFrame <= 75)
+                left = right = -1.0f;
+            g_driveLeft = left;
+            g_driveRight = right;
+            g_driving = true;
+            moved = true;
+            lastX = x;
+            lastZ = z;
+            if (frame % 60 == 0)
+                std::printf("[sbc:drive] frame %llu at %.1f, %.1f, %.1f (%.1f from point %zu), heading %.2f, way offset "
+                            "%.2f, error %.2f\n",
+                            static_cast<unsigned long long>(frame), x, readFloat(ram, machine + 0xf84), z, distance, next,
+                            heading, offset, error);
+        }
     } // namespace
 
-    bool walkStick(uint8_t &lx, uint8_t &ly)
+    bool walkStick(uint8_t &lx, uint8_t &ly, uint8_t &rx, uint8_t &ry)
     {
+        if (g_driving)
+        {
+            const auto stick = [](float up) { return static_cast<uint8_t>(std::lround(128.0f - 127.0f * up)); };
+            lx = rx = 128;
+            ly = stick(g_driveLeft);
+            ry = stick(g_driveRight);
+            return true;
+        }
         if (!g_walking)
             return false;
         const float a = g_walkAngle, push = 127.0f * g_walkPush;
@@ -578,6 +690,10 @@ namespace sbc::cheats
         // and which way round) is learnt from his steps each frame.
         if (static const char *e = std::getenv("SBC_CHEAT_WALK_AT"); e)
             stepWalk(e, ram, vanilla, hasPosition, frame);
+        // SBC_CHEAT_DRIVE_AT=<frame>:<x>:<z>[:<x>:<z>...] (tests): the player's Trotmobile, ridden in the field, driven
+        // through those points with both sticks (stepDrive).
+        if (static const char *e = std::getenv("SBC_CHEAT_DRIVE_AT"); e)
+            stepDrive(e, ram, frame);
         if (const int slot = g_loadRequest.exchange(-1, std::memory_order_relaxed); slot >= 0)
         {
             if (hasPosition && g_hasSaved[slot])
