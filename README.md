@@ -181,6 +181,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-05-concert.png" width="400" alt="Connie sings at the night concert in Station Square, with Fennel's band behind her: drums, a singer in a purple dress, a double bass">
   <img src="docs/screenshots/2026-12-05-station-goodbye.png" width="400" alt="Connie holds Vanilla's hands on the station platform at dawn: Yesterday wasn't all a waste. Thanks for everything, Vanilla.">
   <br><sub>2026-12-05: Nefroburg's night. Connie sings with the band at the open-air concert in Station Square (left) until the Killer Elephants attack the town. Vanilla takes his Trotmobile from the station and fights off their machines and a big one that drops in. At dawn Connie leaves on the train (right) and gives him a letter for Dr. Nutmeg at Vision Ranch. The road there starts in Wagtail Canyon. Played on the port only. A crash some of these runs hit after a screen capture is fixed in BozoEngine.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-vision-ranch-card.png" width="400" alt="The Vision Ranch title card over the Trotmobile on the railway: I've come here with a letter Connie gave me for Dr. Nutmeg, the inventor of the Trotmobile">
+  <img src="docs/screenshots/2026-12-05-nutmeg-letter.png" width="400" alt="Vanilla faces Dr. Nutmeg in his workshop: You handed over Letter to Dr. Nutmeg!">
+  <br><sub>2026-12-05: through Wagtail Canyon to Vision Ranch. The canyon's way out is its railway: the Trotmobile drops onto the trestle after the spiked train goes by and follows the rails to the ranch's gate (left). At the ranch, Otto and Willie crash their Flap Flyer and point Vanilla to the workshop on the hill. Dr. Nutmeg reads Connie's letter (right), checks Vanilla over, and sends him back with Rosemary's medicine. Played on the port only.</sub>
 </div>
 
 ## Building

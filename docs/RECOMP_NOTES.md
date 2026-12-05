@@ -1102,8 +1102,33 @@ Nefroburg's night, to the canyon (played on the port only, not compared with PCS
 - The list's last entry is now Vision Ranch Exit ("Vision Ranch, Wagtail Canyon Exit"; six DOWN from the bakery): the
   machine drives through the "- South Nefroburg -" card to the edge, "Exit to Wagtail Canyon?", Continue, and the
   canyon's card (area 4) at (-111, 34); its parking spot is (-88.5, 0, 27.5). East of the entrance the spiked train
-  crosses the trestle; beyond about x 20 the canyon walls stop a straight drive, and the way to the ranch is still to
-  be found.
+  crosses the trestle; beyond about x 20 the canyon walls stop a straight drive (the way on is the railway, below).
+
+Wagtail Canyon to Vision Ranch, the letter (played on the port only, not compared with PCSX2):
+- In this game -y is up: a lower y is higher ground. The canyon floor east of the entrance is a basin; the trestle
+  below the cliff edge by (-21, 1.1, 33.5) is the way on. The canyon's other paths (the tunnel at about (128, 13, -14)
+  and the pocket beside it) do not let the machine through. The enemy list's first four entries there are scenery:
+  a drill (kind 0), a flyer (1), the train (2) and the spiked roller (3). `SBC_TRACE_ENEMIES=<n>` prints them and the
+  player's machine every n frames, which showed the rails as the ground that joins the two ends.
+- The train runs at about 0.25 units a frame: westbound past the drop at about 100450 to 100550, back east at about
+  101100 to 101250, at the gate end at about 102400. Dropping before it passes (100470) has it push the machine back
+  up; from the edge (heading 1.65), a half turn and a short R2 jump at 100570 to 100586 lands on the rails at
+  (-17.8, -3.4, 36.5). Driving the rails east and south (to about (222, -11, -122)) then heading 2.9 brings "Continue
+  to Vision Ranch?"; Continue loads area 5 (M_05_01) with its card at (-100, -2.4, -259) on the ranch's rails.
+- The Help book (TRIANGLE, five DOWN, CROSS) gives the machine's controls: R2 jumps (held longer, farther), which is
+  how the ranch's fences are crossed; CROSS acts; parking only at parking spots (Park / Stay / Save Data).
+- The ranch: the Dairy Farm's spot (-12.1, -3.1, -102.1) and bus stop; driving north towards x 80 starts Otto and
+  Willie's scene (their Flap Flyer crashes; three-way answers), and they send Vanilla to Dr. Nutmeg's "nutty-lookin'
+  building" on the hill. Its spot is (-25.7, -47, 68), the door about (-34.5, -48.5, 68).
+- The map's check list (the 48-byte records `build/tmp/checks.py` reads; none of this map's are gated by flags) holds
+  the talk and look spots: Dr. Nutmeg's idle talk is id 32 at (-42.3, -47.5, 65.7), facing 270 (-x), and id 31 the
+  blueprint you can swap for a fake (flag 0x1f0f). The letter is not a check: the overlay has a second table of event
+  regions (0x60-byte records ending in the coroutine, at about 0x6e9d00 in M_05_01; centre +0x20, half size +0x40).
+  The workshop's is centred at (-38.5, -48, 64.5), half size (2, 3, 5), coroutine 0x66a6b0, which returns at once when
+  flag 0x7d3 is set. Standing in it starts the scene: Vanilla calls out, "Who the heck are you, anyway? It's polite to
+  KNOCK, y'know.", "You handed over Letter to Dr. Nutmeg!", a checkup (yes / no questions, then the memory question),
+  the window and the Flap Flyer, "You obtained Rosemary's Medicine!"; control returns at about 117850 (from 113600)
+  and 0x7d3 is set.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
