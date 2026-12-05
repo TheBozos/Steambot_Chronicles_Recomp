@@ -1160,6 +1160,38 @@ Back through the ranch and the canyon, the Millimotive (port only):
   goes, and the coroutine sets 0x1c29 (and clears 0x1c28 / 0x1c2d). Free play resumes in the canyon, with dropped
   parts and gas around.
 
+Back to Nefroburg, Rosemary's medicine (port only):
+- Driving west from the arena (x about 4, z -16) starts the fossil dig ("Heeey! Everyone, get over here!", "It's
+  HUGE!!", "back to work"), which leaves the machine in a pit at (135.8, 10, -116.2); the tunnel north at about
+  (110.7, -68) leads back to the arena. West from there: (60, -30), the slope to (10, -26), (0, -12), round the wall's
+  corner by (-14.5, -16), (-88.5, 27.5), and the gate at about (-102.7, 0, 32): "Enter Nefroburg?".
+- The town's card, then the Killer Elephants at the gate ("Hold it right there!", "We're gonna have to confiscate your
+  ride", "Take him away!") and "After being captured by the Killer Elephants, I was taken to Nefroburg Church by
+  Station Square." In the church, Belmondo the museum curator (a "Remember him" answer) and the priest ("...You're
+  friends with Connie, aren't you? Do you think you can reach her mother?"); Vanilla on foot at about 190400, at
+  (35.7, -0.6, 26.8).
+- The church is in the town's coordinates. Its double doors are at about (42, -0.2, 32); out of them, Vanilla stands
+  at (43.3, -0.2, 34.6). The town list is the Trotmobile's, so on foot it is walking.
+- Connie's home is up a stairwell from the street at about (-38, -1, 25). At its top, (-31.4, -4, 25.4), the left door
+  (LLEFT, CROSS) is the home: "Oh, good, you're safe.", Give her medicine / Hide the medicine from her (the first
+  taken), "I brought this from Dr. Nutmeg.", and Ms. Echinacea, the neighbour: "Their hideout is right behind the
+  Hayabusa Carpet Mill." Free again at about 194700, in the home's yard at (-36.2, -4, 28.5). The home's front wall is
+  down, and a flat black block stands where it was (not compared with PCSX2). The yard's door (LUP, one CROSS) goes
+  back to the stairwell; the right door at its top leads to a closed yard.
+- What comes next is in M_03_01's text: Rosemary says "It's getting very late. You should rest at the inn."; a
+  Cheerful Killer Elephant hands out an application for the Chief of Personnel, who is at the museum; his interview
+  ends with the K.E. logo for the Trotmobile and "You'll have to head to the hideout by yourself ... behind the
+  Hayabusa Carpet Mill". The Siberian Musk Hotel's spot (11, -0.2, 58.5) offers Call Trotmobile ("Not currently
+  possible."), Play Instrument and Save Data.
+- On foot the stick is camera-relative and the town's cameras are fixed per place, so one stick direction moves
+  Vanilla differently from place to place. `build/tmp/footastar.py` searches over saved states: each node tries the
+  8 stick directions for 30 frames and keeps the results that reach a new 2.5-unit cell, nearest the goal first.
+  `SBC_CHEAT_TELEPORT_AT` doesn't help here: the camera stays where it was and the town's sections around the new
+  point aren't loaded, so Vanilla stands on a flat sand plane and walks through walls (talks and spot menus still
+  work).
+- The NPC table (*(0x58eba0), above) has the character's id in the low 16 bits of +0xc. The game's lines are one
+  table of (speaker, text) pointer pairs from 0x6d2268 in M_03_01.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
@@ -1179,7 +1211,9 @@ Some states crash at the same frames whatever the input (frame 144416: within 14
 and others pass on a second try. A ten-minute watch with no runs of the port saw no resets while another session's
 PCSX2 and VP2S ran. The engine's shader loops are all bounded (the flat box filter at 8 x 8). The fight scene draws
 1,700 to 2,100 batches a frame. The scripts work around it: a segment that fails twice is replayed differently from
-two segments earlier.
+two segments earlier. It isn't only the fight: on the canyon's slope west of the arena, the state at 184755 with
+`184756:LDOWN/1,184756:RUP/1,184757:LUP/8,184757:RUP/8` crashed before 184765 three times out of three (other input
+there passes).
 
 ## Movies
 
