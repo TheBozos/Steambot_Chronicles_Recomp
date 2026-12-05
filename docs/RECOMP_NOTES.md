@@ -1277,6 +1277,50 @@ Back to Nefroburg, Rosemary's medicine (port only):
   walled lots east of the railway (cells 2210/2215, reached by the underpass at (100, 28): its stairs up at x 129 are
   behind bars, so the test route teleported 4 units past them); building 36 there, a workshop. The underpass (building
   37) is described as "Leads to the Materials Lot".
+- The plate goes on through the "Killer Elephant Painting" menu, opened by talking to the KE member who stands by the
+  parked Trotmobile (character 219). Leaving that menu: CIRCLE, CROSS (Exit), CIRCLE, DOWN, CROSS (Finish); a CROSS
+  after the first CIRCLE goes back into Customize Colors. State `ke_plate_fitted_217500`.
+- Nefroburg's exit is the last line of the town's list, "Seagull Beach Exit" ("Seagull Beach, Egret Brook, Hayabusa
+  Exit"). At the gate the KE checkpoint stops the Trotmobile ("Hold it!"), sees the plate ("...Hey! That's our
+  logo!") and lets it by. The exit loads M_02_01 at entrance 13, (282, -24.2, 302.5): "Egret Brook, Midstream", a
+  river once the route between Nefroburg and Seagull Beach, "now bandits roam the area". The gate east of there
+  ("Enter Nefroburg?") goes back in. In M_02_01, y grows downward: the river's water is at y 1, the gate at -24, the
+  village at -33.5.
+- The river couldn't be crossed toward the village on the port: the road west from the gate is walled at x 192; the
+  plain below it ends at barred gates in the cliff (190, 170); the river (z 107-128 between x 124 and 225) ends west
+  in a bandits' palisade with a catwalk, and its south bank is a ledge the Trotmobile does not climb. A 576-HP
+  machine at (153, 1, 97) and others on the catwalk shoot at it (two GAME OVERs without the HP cheat). The coast road
+  further south (z -6.5) has a barred tunnel between x 143 and x 172 (checks 62 and 182 show a message). Whether the
+  palisade or the bars open (a fight, a later flag) is not known; not checked against PCSX2. The test route took the
+  game's own stage change instead: `SBC_WARP=<frame>:2:1:10`, with the Trotmobile, puts it at the brook's west end
+  (-181, 0, -55, facing east), on a farm road under the windmill. Entrance 6 puts it at (185, 1, -6.5) and 5 at the
+  Nefroburg gate.
+- From there the road: east along z -55 to x -55, north along x -54 to z 50, east along z 57 to the village (30, 55),
+  parking at (48, -33.5, 43): the "VV" mark, then CROSS gives "Hayabusa Plateau: Park Trotmobile / Stay on
+  Trotmobile / Save Data". About 1100 frames.
+- Hayabusa village: the Carpet Mill is the long green building; protesters queue at its side door (52, 30-32.5)
+  ("Come out and face the music!"). Behind it, on a walled ledge, a Killer Elephant member stands at (70, -37.5, 5.5):
+  talked to, "Vanilla showed him the mark." "Yup, that's it alright... S'all yours, then!", flag 0xc38, and he
+  leaves. Where he stood the parapet has a gap with a ladder down the outer wall (walk south, then hold down) to a
+  landing over a water channel at (72, -33.5, 3.8); wooden stairs zigzag down from it (one flight west to x 68,
+  the next starting to the right). Their foot is a landing at (43-45, -19.5, 4.5) with a door in the cliff and the
+  "Difficult Killer Elephant" (character 7): "Don't recognize you." - "I'm new." / "I have info for Boss." / "I'm
+  lost..."; the first gets "Hmph, no wonder I don't know ya. Don Elephant II's almost complete-- get yer ass in gear
+  and help 'em." The door (CROSS at (43.2, 6.4), facing it) opens "- Killer Elephant Hideout -", a map group of the
+  same M_02_01 (about 35 more characters, (8-63, -18 to 0.5, 35-70)). The test route teleported from the stairs' first
+  landing to their foot (the flights are short; camera-relative steering on them is slow by script). States:
+  `ke_mill_guard_passed_235250`, `ke_hideout_door_238340`, `ke_hideout_inside_238900`.
+- Other people there: a Sociable Mechanic (66.5, -37.9, 12.5) inside the mill's back ("Did you have a talk with Pops
+  at the Carpet Mill?") and a Carpet Mill Laborer (66, -37.9, 16.6) hiding from the protesters.
+- `SBC_CHEAT_DRIVE_AT=<frame>:<x>:<z>[:<x>:<z>...]` drives the player's Trotmobile in the field through those points
+  with both sticks: both up goes forward, left up with right down turns the heading (+0xf94 of the machine at
+  *(0x58f660)) up, the other way down; off by more than 0.6 it turns in place, by more than 0.12 it arcs (one stick
+  up). In the field the heading is the way it goes (atan2(dx, dz)); a small offset is learnt from free moves only (a
+  machine sliding along a wall goes another way). Wedged for 45 frames it backs off for 30; still for 240 frames, or
+  3600 on one point, the drive ends ("stopped short"). About 0.4 units a frame.
+- A run's game process can die with no crash report when the GPU resets: Windows logged LiveKernelEvent 141 (a
+  display driver timeout) while three PCSX2 instances ran beside the port, and five runs in a row died right after
+  their state load. Run alone, the same run finished.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
