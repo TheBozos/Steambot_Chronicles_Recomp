@@ -1130,6 +1130,36 @@ Wagtail Canyon to Vision Ranch, the letter (played on the port only, not compare
   the window and the Flap Flyer, "You obtained Rosemary's Medicine!"; control returns at about 117850 (from 113600)
   and 0x7d3 is set.
 
+Back through the ranch and the canyon, the Millimotive (port only):
+- Out of the workshop: standing at (-34.3, -48.5, 68) facing +x, the door's "!" shows after about 30 frames, then
+  CROSS. Boarding at the workshop's spot works from its +x side facing -x: on the -x / south side the garden's look
+  spot (check ids 25 / 26, script 0x674990) takes the CROSS first. The fences and the dip on the way back need R2
+  jumps; west on the rails past x -108 at z -258 brings "Continue to Wagtail Canyon?", which lands on the canyon's
+  rails at (220, -11.5, -127).
+- With 0x7d3 set and 0x1c29 clear, the westward drive's trestle (about (56, -39)) starts M_04_01's fight, coroutine
+  0x665660: it sets 0x1c28 and 0x1c2d, spawns group 134 (0x150fa0(0x86, 0x13, 0, 0x20): one enemy entry, HP a float
+  60 at +0x14 / +0x18), waits for that group to go, then for thread 0x665380, then sets 0x1c29. The Millimotive is a
+  walking train: the boss entry is its engine (on the ground, y 13), circling the central rock at about 0.2 units a
+  frame (a lap about 850 frames), and its nine cars are platforms bobbing between y -6 and 9, each with a cannon
+  tower. The towers are the entry's nine parts (count at +0x2f8, pointers at +0x2fc + 0x10 k); a part's matrix at
+  +0x40 is its tower (translation +0x70, rotation its aim), a car's floor about the tower's y + 2.5. A destroyed
+  tower's matrix stops changing, which is how the scripts here tell it. Punching a tower (L1 / R1 from within about
+  4.5) blows it up in a few hits; the other "kills" first counted (+0x58a248, which rises with every shot fired)
+  are the cannon's shells. Cars have railings: the next car is reached with an R2 jump when its floor is not
+  higher. From the ground (y 13) a 15-frame R2 jump tops out at y 8.8 for a moment, below every car's floor. Held for
+  40 frames, the machine floats at about 8.1 from 18 to 32 frames in, and a car can be boarded if it is still coming
+  down at takeoff (floor 7.4 to 8.8; the floor stays above 8.4 for only about 40 frames). A car's bob is about 250
+  frames and a lap 840, so a car is low at a given spot only every few laps. A tower can also be punched from the
+  ground when its car is low: the last one went down that way, from 5.8 away.
+- Riding a car is fragile. A beam over the south side (x 74 to 80) and the trestle in the south-west knock the
+  machine off when the car is high there. The north side is clear. A dead car's position can't be read (its frozen
+  matrix is the one from its tower's death), so the machine can't tell which dead car it stands on. The scripts jump off
+  the train's outside and board again from the ground.
+- With all nine towers down, the boss entry's HP is 1 (of 60) and the engine stops (here at (59.4, 13, -25.4)). The
+  machine is held off about 7.4 from its position, and a punch from there (L1 / R1) takes the last point. The entry
+  goes, and the coroutine sets 0x1c29 (and clears 0x1c28 / 0x1c2d). Free play resumes in the canyon, with dropped
+  parts and gas around.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
@@ -1140,6 +1170,16 @@ the state load's own frame). The port now also does what
 Amplitude_Recomp's window does: all output also goes to `<user folder>/logs` (the last three runs; `PS2X_LOG_FILE`),
 and a crash writes `<user folder>/crashes/crash-<time>.txt` (the stack and the last log lines), named in a message box.
 A hidden window or a pad script sets `PS2X_NO_DIALOGS`, so an unattended run does not wait on that box.
+
+A crash during the Millimotive fight, still open: about one 10-frame segment in 50 of the fight ended in nvoglv64.dll
+(0xC0000409; twice 0xC0000005, once a hang at the first frame after a display reset). Each crash also reset the display
+driver for the whole machine (System log: nvlddmkm 153, Display 4101). It isn't the capture race above. Two presents
+in flight at most (TheBozos/BozoEngine#238) didn't stop it, and neither did half render scale (`PS2X_RENDER_SCALE=0.5`).
+Some states crash at the same frames whatever the input (frame 144416: within 144426..144437, five runs out of five),
+and others pass on a second try. A ten-minute watch with no runs of the port saw no resets while another session's
+PCSX2 and VP2S ran. The engine's shader loops are all bounded (the flat box filter at 8 x 8). The fight scene draws
+1,700 to 2,100 batches a frame. The scripts work around it: a segment that fails twice is replayed differently from
+two segments earlier.
 
 ## Movies
 

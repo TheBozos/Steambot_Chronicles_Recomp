@@ -185,6 +185,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-05-vision-ranch-card.png" width="400" alt="The Vision Ranch title card over the Trotmobile on the railway: I've come here with a letter Connie gave me for Dr. Nutmeg, the inventor of the Trotmobile">
   <img src="docs/screenshots/2026-12-05-nutmeg-letter.png" width="400" alt="Vanilla faces Dr. Nutmeg in his workshop: You handed over Letter to Dr. Nutmeg!">
   <br><sub>2026-12-05: through Wagtail Canyon to Vision Ranch. The canyon's way out is its railway: the Trotmobile drops onto the trestle after the spiked train goes by and follows the rails to the ranch's gate (left). At the ranch, Otto and Willie crash their Flap Flyer and point Vanilla to the workshop on the hill. Dr. Nutmeg reads Connie's letter (right), checks Vanilla over, and sends him back with Rosemary's medicine. Played on the port only.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-millimotive-tower.png" width="400" alt="Seen from above, the Trotmobile's cage stands on the ground beside a pink car of the Millimotive with its cannon tower">
+  <img src="docs/screenshots/2026-12-05-millimotive-blast.png" width="400" alt="The last cannon tower on the Millimotive's car blows up in red fire and black smoke">
+  <br><sub>2026-12-05: back through Wagtail Canyon, the Millimotive. The Killer Elephants' walking train circles a rock in the canyon. It has nine cars, each with a cannon tower, and the Trotmobile boards the cars by jumping when one dips low. Each tower takes a few punches. The last one is punched from the ground as its car comes down (left, right). With every tower gone, the engine stops and goes down to one hit. Played on the port only. These runs sometimes crash the NVIDIA OpenGL driver during the fight; that is still open.</sub>
 </div>
 
 ## Building
