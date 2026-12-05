@@ -312,6 +312,24 @@ namespace sbc::cheats
                         writeFloat(ram, e + 0x18, 1.0f);
                 }
             }
+            // SBC_TRACE_ENEMIES=<n> (tests): every n frames, the player's machine and the field's enemies in use (list
+            // index, position at +0xb0); where they go shows which ground joins which.
+            if (static const int every = std::getenv("SBC_TRACE_ENEMIES") ? std::atoi(std::getenv("SBC_TRACE_ENEMIES")) : 0;
+                every > 0 && frame % static_cast<unsigned>(every) == 0)
+            {
+                std::printf("[sbc:enemies] %llu me %.1f %.1f %.1f", static_cast<unsigned long long>(frame),
+                            readFloat(ram, player + 0xf80), readFloat(ram, player + 0xf84), readFloat(ram, player + 0xf88));
+                const uint32_t enemies = pointerAt(ram, kEnemies);
+                const int32_t count = readInt(ram, kEnemyCount);
+                for (int32_t k = 0; enemies && k < count && k < 256; ++k)
+                {
+                    const uint32_t e = enemies + kEnemySize * static_cast<uint32_t>(k);
+                    if (e + kEnemySize < kRamSize && ram[e])
+                        std::printf(" | %d %.1f %.1f %.1f", k, readFloat(ram, e + 0xb0), readFloat(ram, e + 0xb4),
+                                    readFloat(ram, e + 0xb8));
+                }
+                std::printf("\n");
+            }
             if (enabled(Cheat::InfiniteMoney) && readInt(ram, kMoneyAt) != kMoney)
                 std::memcpy(ram + kMoneyAt, &kMoney, 4);
             if (enabled(Cheat::NeverHungry) && readInt(ram, kStomach) != kSated)
