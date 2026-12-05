@@ -1227,6 +1227,27 @@ Back to Nefroburg, Rosemary's medicine (port only):
   answered with him 0.7 away, facing the spot.
 - The NPC table (*(0x58eba0), above) has the character's id in the low 16 bits of +0xc. The game's lines are one
   table of (speaker, text) pointer pairs from 0x6d2268 in M_03_01.
+- Leaving the James Inn (port only): the inside door spot answers CROSS when its "!" shows (Vanilla at
+  (-17.9, -1, 99.3), facing -0.785), not a walk into it. The door passes -10000, so the shadow layer is back on outside.
+  The building west of it is Vladimir Real Estate, locked, with a note on the door.
+- The Aphrodite Bar (port only), where the Employment Application is: it is under the Siberian Musk Hotel, south of
+  the hotel's parking spot (11, -0.2, 58.5). Height is negative upwards: the street is at -0.2, the lobby at -0.6, the
+  basement corridor at 3.0 and the bar at 11.0. The way in is the alley under the "BAR" sign on the hotel's south face
+  (sign spot (11, -0.5, 32.5)). Walking into it at about (12.7, -0.2, 35.6) loads map group 2015 and then the lobby
+  (cell 2015; KE members stand around it). A stair at about (8, -0.6, 39) goes down to the basement (cell 2011), where
+  the "Drunk at the Entrance" (NPC 172) sits by the barrels at (3.5, 3, 37.6). The corridor's door at (4.5, 3, 43.6) is
+  the locked sewer door (Door_0301_Bar_To_Sewer_Close). A lit arch with a "Bar" sign off that corridor leads down a
+  long stair to the bar (cell 2013), titled "- Aphrodite Bar -". The bar's people are only loaded when walked in, so
+  teleporting to its arrival spot (8.2, 10.8, 49) finds an empty room. In the bar, the Quiet Killer Elephant (161)
+  says to "go talk to the guy at the other table". That is the Cheerful Killer Elephant, NPC 159 at (4.5, 11, 48),
+  facing pi; he is talked to from (4.5, 11, 49). "Whaddaya want!?" opens Is something going to happen? / Tell me about
+  the KE Logo. / How can I join the Killer Elephants? / Never mind. The third gives "You obtained Employment
+  Application!" and says the Chief of Personnel is at the museum. Story flags 309 and 3457 are set after this
+  (compared with the inn morning). The other KE members here are 162 (Depressed), 163 (Repairman), 164 (Laughing),
+  160 (Timid) and 166 (Brooding); 113 is the bartender. In the lobby: 221 (Standing Stock Still), 222 (Noisy),
+  223 (Doesn't Listen).
+- A long teleport in town (Connie's street to the hotel) leaves the hotel's section unloaded. It then draws as black
+  slabs, and Vanilla walks through its walls. Walking in from Station Square loads it properly.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
