@@ -197,6 +197,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-05-james-inn-bed.png" width="400" alt="In the James Inn's upstairs room, Vanilla stands by the bed: Sleep here? Sleep until night, Sleep until the morning, Sleep til morning (w/ sausage: 12UR), Cancel">
   <img src="docs/screenshots/2026-12-05-james-inn-morning.png" width="400" alt="Morning light in the James Inn's bar, Vanilla at the counter before James: People have started referring to Vanilla as the Po">
   <br><sub>2026-12-05: a night at the James Inn. Rosemary sends Vanilla to the inn, which shares a tram stop with Vladimir Real Estate in North Nefroburg. James lets him use the room on the second floor. The bed offers to sleep until night or until the morning (left), and in the morning James asks how he slept (right). Played on the port only.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-aphrodite-cheerful-ke.png" width="400" alt="In the Aphrodite Bar, by a pool table, the Cheerful Killer Elephant: Whaddaya want!? Is something going to happen? Tell me about the KE Logo. How can I join the Killer Elephants? Never mind.">
+  <img src="docs/screenshots/2026-12-05-ke-application.png" width="400" alt="In the Aphrodite Bar: You obtained Employment Application!">
+  <br><sub>2026-12-05: the Killer Elephants' application. In the morning Vanilla leaves the inn and crosses Station Square to the Siberian Musk Hotel. An alley under its BAR sign leads into the lobby, then down to the basement and a long stair to the Aphrodite Bar. There the Killer Elephants drink and play pool, and a quiet one points to "the guy at the other table". That is the Cheerful Killer Elephant (left). Asked how to join, he hands over the Employment Application (right) and sends Vanilla to the Chief of Personnel at the museum. Played on the port only.</sub>
 </div>
 
 ## Building
