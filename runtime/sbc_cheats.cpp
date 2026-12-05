@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
 namespace sbc::cheats
 {
@@ -97,7 +98,140 @@ namespace sbc::cheats
             const char *e = std::getenv(name);
             return e ? std::strtoull(e, nullptr, 0) : 0;
         }
+
+        // The walk (SBC_CHEAT_WALK_AT): the stick angle walkStick pushes (0 up, pi / 2 right), set on the game thread
+        // and read there by the pad.
+        std::atomic<bool> g_walking{false};
+        std::atomic<float> g_walkAngle{0.0f}, g_walkPush{1.0f};
+
+        float wrapAngle(float a)
+        {
+            constexpr float kPi = 3.14159265f;
+            while (a > kPi)
+                a -= 2 * kPi;
+            while (a < -kPi)
+                a += 2 * kPi;
+            return a;
+        }
+
+        // One frame of the walk. His step this frame (the angle atan2(dx, dz), as his facing) came from the stick angle
+        // pushed before it: step = s * angle + offset, with s +1 or -1 (the camera's handedness) and the offset its
+        // turn. Both mappings are kept, each corrected by the step, and the one that predicted the steps best steers.
+        void stepWalk(const char *spec, const uint8_t *ram, uint32_t vanilla, bool hasPosition, uint64_t frame)
+        {
+            static bool parsed = false;
+            static unsigned long long start = 0;
+            static std::vector<std::array<float, 2>> points;
+            static size_t next = 0;
+            static uint64_t since = 0;
+            static bool stepped = false;
+            static float lastX = 0, lastZ = 0, pushed = 0;
+            static float offset[2] = {0, 0}, error[2] = {0.5f, 0.6f};
+            if (!parsed)
+            {
+                parsed = true;
+                start = std::strtoull(spec, nullptr, 10);
+                for (const char *p = std::strchr(spec, ':'); p && *p;)
+                {
+                    float x = 0, z = 0;
+                    if (std::sscanf(p, ":%f:%f", &x, &z) != 2)
+                        break;
+                    points.push_back({x, z});
+                    p = std::strchr(p + 1, ':');
+                    p = p ? std::strchr(p + 1, ':') : nullptr;
+                }
+            }
+            if (frame < start || next >= points.size() || !hasPosition)
+            {
+                g_walking = false;
+                stepped = false;
+                return;
+            }
+            const float x = readFloat(ram, vanilla + kPosition), z = readFloat(ram, vanilla + kPosition + 8);
+            if (stepped)
+            {
+                const float dx = x - lastX, dz = z - lastZ;
+                if (std::hypot(dx, dz) > 0.005f)
+                {
+                    const float step = std::atan2(dx, dz);
+                    for (int h = 0; h < 2; ++h)
+                    {
+                        const float s = h == 0 ? 1.0f : -1.0f;
+                        const float miss = wrapAngle(step - (s * pushed + offset[h]));
+                        error[h] = 0.85f * error[h] + 0.15f * std::fabs(miss);
+                        offset[h] = wrapAngle(offset[h] + 0.3f * miss);
+                    }
+                }
+            }
+            if (since == 0)
+                since = frame;
+            const auto &to = points[next];
+            const float distance = std::hypot(to[0] - x, to[1] - z);
+            // Held still for 90 frames (a wall, a kerb, a talk): near the point counts as reached, else the walk ends.
+            static float stillX = 0, stillZ = 0;
+            static uint64_t stillFrame = 0;
+            if (std::hypot(x - stillX, z - stillZ) > 0.1f || stillFrame == 0)
+            {
+                stillX = x;
+                stillZ = z;
+                stillFrame = frame;
+            }
+            const bool still = frame - stillFrame > 90;
+            if (still && distance >= 1.5f)
+            {
+                std::printf("[sbc:walk] stopped short of point %zu (%.2f, %.2f) at %.2f, %.2f (frame %llu); walk ended\n",
+                            next, to[0], to[1], x, z, static_cast<unsigned long long>(frame));
+                next = points.size();
+                g_walking = false;
+                return;
+            }
+            if (distance < 0.4f || still)
+            {
+                std::printf("[sbc:walk] reached point %zu (%.2f, %.2f) at %.2f, %.2f, frame %llu\n", next, to[0], to[1], x,
+                            z, static_cast<unsigned long long>(frame));
+                since = frame;
+                stillFrame = frame;
+                if (++next >= points.size())
+                {
+                    g_walking = false;
+                    stepped = false;
+                    return;
+                }
+            }
+            else if (frame - since > 1800)
+            {
+                std::printf("[sbc:walk] stuck short of point %zu (%.2f, %.2f) at %.2f, %.2f (frame %llu); walk ended\n",
+                            next, to[0], to[1], x, z, static_cast<unsigned long long>(frame));
+                next = points.size();
+                g_walking = false;
+                return;
+            }
+            const auto &target = points[next];
+            const int h = error[0] <= error[1] ? 0 : 1;
+            const float s = h == 0 ? 1.0f : -1.0f;
+            const float heading = std::atan2(target[0] - x, target[1] - z);
+            pushed = wrapAngle(s * (heading - offset[h]));
+            g_walkAngle = pushed;
+            g_walkPush = std::hypot(target[0] - x, target[1] - z) < 1.0f ? 0.6f : 1.0f;
+            g_walking = true;
+            stepped = true;
+            lastX = x;
+            lastZ = z;
+            if (frame % 60 == 0)
+                std::printf("[sbc:walk] frame %llu at %.2f, %.2f, %.1f to point %zu, mapping %+.0f %.2f (miss %.2f / %.2f)\n",
+                            static_cast<unsigned long long>(frame), x, z, distance, next, s, offset[h], error[0], error[1]);
+        }
     } // namespace
+
+    bool walkStick(uint8_t &lx, uint8_t &ly)
+    {
+        if (!g_walking)
+            return false;
+        const float a = g_walkAngle, push = 127.0f * g_walkPush;
+        lx = static_cast<uint8_t>(std::lround(128.0f + push * std::sin(a)));
+        ly = static_cast<uint8_t>(std::lround(128.0f - push * std::cos(a)));
+        return true;
+    }
 
     // Every map on the disc (M_<area>_<map>; area 10 has no map file). The names: what each one shows at its entrance 0
     // (warps from the beach, every one loading into play); Seagull Beach and Neuhafen are the game's own. Left out: M_19_02
@@ -438,6 +572,12 @@ namespace sbc::cheats
                 if (p)
                     ++p;
             }
+        // SBC_CHEAT_WALK_AT=<frame>:<x>:<z>[:<x>:<z>...] (tests): from that frame Vanilla walks to each point in turn by
+        // the left stick (walkStick), as a player would; the sections load as he crosses their edges, which a teleport
+        // skips. The stick is camera-relative and the camera changes on its own, so the stick-to-world mapping (a turn,
+        // and which way round) is learnt from his steps each frame.
+        if (static const char *e = std::getenv("SBC_CHEAT_WALK_AT"); e)
+            stepWalk(e, ram, vanilla, hasPosition, frame);
         if (const int slot = g_loadRequest.exchange(-1, std::memory_order_relaxed); slot >= 0)
         {
             if (hasPosition && g_hasSaved[slot])

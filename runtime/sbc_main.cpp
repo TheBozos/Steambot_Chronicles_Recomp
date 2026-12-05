@@ -249,6 +249,31 @@ int main(int argc, char **argv)
     if (window && options.padScript.empty())
         host.libraries().pad.input = &devices;
 #endif
+    // A walk (SBC_CHEAT_WALK_AT): player 1's left stick taken from the walk while one is under way, the rest of the
+    // input (the script's or the devices') as it was.
+    struct WalkInput final : bozo::libs::PadInput
+    {
+        bozo::libs::PadInput *inner = nullptr;
+        void read(uint32_t frame, int player, bozo::libs::PadInputState &out) override
+        {
+            if (inner)
+                inner->read(frame, player, out);
+            else
+                out.connected = player == 0;
+            if (player == 0)
+                sbc::cheats::walkStick(out.lx, out.ly);
+        }
+        void rumble(int player, bool small, uint8_t large) override
+        {
+            if (inner)
+                inner->rumble(player, small, large);
+        }
+    } walkInput;
+    if (std::getenv("SBC_CHEAT_WALK_AT"))
+    {
+        walkInput.inner = host.libraries().pad.input;
+        host.libraries().pad.input = &walkInput;
+    }
     host.onAudio = [&](uint64_t, const int16_t *pcm, size_t count)
     {
         if (recording.isOpen())
