@@ -1215,6 +1215,19 @@ two segments earlier. It isn't only the fight: on the canyon's slope west of the
 `184756:LDOWN/1,184756:RUP/1,184757:LUP/8,184757:RUP/8` crashed before 184765 three times out of three (other input
 there passes).
 
+What the walk searches in Nefroburg showed (still open). The crash is a GPU hang the driver times out (TDR). The
+System log's LiveKernelEvent 141 names the hung process in its P5, and each time it was a hidden run of the port
+(`build/tmp/state/tdr_slope_197252.state` with its `_pad.txt`: six hangs in six runs at the time, at frame 197256, the
+first full frame after the load). The process then dies in nvoglv64.dll (0xC0000409), or later at an "execute at 0"
+access violation (a crash report). Every other GL process on the machine sees the same reset. A robust context still
+reset. A `glFlush` anywhere in that frame's batches stopped those six (BozoEngine#244, now a draft). But the same
+state later passed without it, and a walk search with it still hung once in its first 40 seconds, so the flush isn't a
+proven fix. Timed with an idle GPU (`glFinish` around each part): every batch of that frame takes under about 2 ms,
+and the present is done before the swap. About 95 ms of GPU work shows up only after `SDL_GL_SwapWindow` of the
+hidden window. With four hidden runs and other sessions' emulators on the GPU, frames ran 40 to 270 ms, against
+0.7 ms alone. Heat haze (`BOZO_HEAT_HAZE=0`) doesn't change that frame's time. Every hang seen came from hidden, unpaced
+test runs on a shared GPU, never from a shown window.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's
