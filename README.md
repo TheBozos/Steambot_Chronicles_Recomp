@@ -189,6 +189,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-05-millimotive-tower.png" width="400" alt="Seen from above, the Trotmobile's cage stands on the ground beside a pink car of the Millimotive with its cannon tower">
   <img src="docs/screenshots/2026-12-05-millimotive-blast.png" width="400" alt="The last cannon tower on the Millimotive's car blows up in red fire and black smoke">
   <br><sub>2026-12-05: back through Wagtail Canyon, the Millimotive. The Killer Elephants' walking train circles a rock in the canyon. It has nine cars, each with a cannon tower, and the Trotmobile boards the cars by jumping when one dips low. Each tower takes a few punches. The last one is punched from the ground as its car comes down (left, right). With every tower gone, the engine stops and goes down to one hit. Played on the port only. These runs sometimes crash the NVIDIA OpenGL driver during the fight; that is still open.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-nefroburg-confiscated.png" width="400" alt="Killer Elephant machines block Nefroburg's gate at sunset: ...We're gonna have to confiscate your ride.">
+  <img src="docs/screenshots/2026-12-05-rosemary-medicine.png" width="400" alt="Vanilla holds out the medicine to Connie's mother, sitting up in bed: I brought this from Dr. Nutmeg.">
+  <br><sub>2026-12-05: back in Nefroburg, the medicine. Past a fossil dig in the canyon, the Trotmobile reaches the town's gate, where the Killer Elephants take it (left) and lock Vanilla in the church by Station Square. On foot, he leaves the church, goes up the stairwell to Connie's home and gives her mother the medicine (right). The neighbour says the gang's hideout is behind the Hayabusa Carpet Mill. Played on the port only.</sub>
 </div>
 
 ## Building
