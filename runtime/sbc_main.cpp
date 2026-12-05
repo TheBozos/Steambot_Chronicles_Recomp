@@ -260,8 +260,10 @@ int main(int argc, char **argv)
                 inner->read(frame, player, out);
             else
                 out.connected = player == 0;
-            if (player == 0)
-                sbc::cheats::walkStick(out.lx, out.ly, out.rx, out.ry);
+            if (player == 0 && sbc::cheats::walkStick(out.lx, out.ly, out.rx, out.ry, out.buttons))
+                for (size_t k = 0; k < out.pressure.size(); ++k)
+                    if (out.buttons & bozo::libs::kPadPressureOrder[k])
+                        out.pressure[k] = 255;
         }
         void rumble(int player, bool small, uint8_t large) override
         {

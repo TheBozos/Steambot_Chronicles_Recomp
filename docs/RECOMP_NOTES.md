@@ -1317,10 +1317,51 @@ Back to Nefroburg, Rosemary's medicine (port only):
   *(0x58f660)) up, the other way down; off by more than 0.6 it turns in place, by more than 0.12 it arcs (one stick
   up). In the field the heading is the way it goes (atan2(dx, dz)); a small offset is learnt from free moves only (a
   machine sliding along a wall goes another way). Wedged for 45 frames it backs off for 30; still for 240 frames, or
-  3600 on one point, the drive ends ("stopped short"). About 0.4 units a frame.
+  3600 on one point, the drive ends ("stopped short"). About 0.4 units a frame. `<frame>:chase` in place of the
+  points follows the nearest other machine slot with HP left (re-aimed every frame); within 3.5 it only turns to face
+  it. It presses buttons too: L1 and R1 in turn (6 frames each) within 4.5 when the target is in front, and the
+  L2 + R2 dash when it is more than 8 away straight ahead.
 - A run's game process can die with no crash report when the GPU resets: Windows logged LiveKernelEvent 141 (a
   display driver timeout) while three PCSX2 instances ran beside the port, and five runs in a row died right after
   their state load. Run alone, the same run finished.
+- Inside the hideout: the entrance tunnel's stair (44.8, -11.9, 29) leads to a walkway round Don Elephant II with a
+  Power-Hungry pair at (26-27, -8.5, 38.5) (passed on their south side), a deck at y -5.5 (x 6.4-11.6, z 33.4-61.5)
+  and, at its north end, the Boss's door with two bodyguards (8.5 / 10.5, -5.5, 63.5): "Boss is eatin'. Sorry, I
+  can't let you in." ... "You! Tell those nobs in the kitchen to get it in gear, alright?". Below, on the floor at
+  y 0.5, a KE on Break (8, 0.5, 59) says "The kitchen's just through that door": the door is at x 9.5, z 63 (walk
+  north into it). The test route teleported from the deck down to the KE on Break.
+- The kitchen and canteen (about (12-25, 0.5, 64-74)): the cook (character 45, (22, 0.5, 65.6)) talked to: "Ooooh!
+  P-Perfect! Y'gotta switch with me...", "Th-The meat's over there. Cook up something good, okay?", "You obtained
+  Chef's Hat!" and he runs off. Checks 157 / 158 (the fireplaces, x 25) and 159 / 160 (z 73.3) only show text
+  ("Soup is boiling on the fireplace.", "A large chunk of meat's on the grill.", "Seasonings are lined up."); 154 is a
+  poster. The cooking is checks 152 / 178 / 179 on the counter ((22.2, 0.5, 69.5) facing east, (23.8, 69.5),
+  (21, 68.2); script 0x668390, blocked by flag 0xc7f): "Try cooking?" then four menus (meat, seasoning, method,
+  finishing touch). The first option of each made "Super Spicy Stewed Meat" ("You obtained Cooking Recipe!", flag
+  0xc7f set); Vanilla wears the hat and carries the covered dish. State `ke_dish_cooked_246990`.
+- Back at the Boss's door (teleported to (9.5, -5.5, 62)): "S'about time! Boss is inside.", and north through the door
+  the throne room. Walking up to the throne starts the scene: "Yer late! I almost ran outta food, here!", "...Eh?
+  What's this?", the dish named, "When'd our chef learn to cook!?", "...Wait... I've never seen you around here...",
+  "Plead with him." / "Stay incognito." / "Nefroburg doesn't belong to you!" (the first taken here, which answers with
+  the third line), "Aha, I see how it is...", "Alright. Prepare my Trotmobile! ...I'm gonna take this kid on.", then
+  "Battle Against Boss Elephant" and BATTLE START with a 120-second clock: stage [2, 1, 17], the same M_02_01 at
+  another entrance. The Boss's machine is slot 0x5ae0c0 (624 HP); the player's stays 0x58f6a0. States
+  `ke_boss_room_248890`, `ke_boss_battle_249890`.
+- The fight, a dark hangar (x 20-70, z 40-80): the Boss keeps moving, throws a flail and bombs, and glows between
+  hits. The clock counts about 36 frames a second; at 0 "TIME UP", "Draw". Played with `SBC_CHEAT_HEALTH=1` and the
+  drive cheat's chase (punching in reach, dashing when far), in 300-frame segments from saved states (the fight
+  script `build/tmp/fightke.py`, not committed): about 240 of the 624 HP each try, so both tries were draws. The
+  draw is one of the game's outcomes: "My battle with the boss of the Killer Elephants ended in a draw.", then in the
+  hangar "Untie him." - "Huh!? B-But, it'll be a lot harder to toss him downstream if--" - "Shut yer yaps! This
+  kid's more of a man than both of ya put together.", Don Elephant III, the name asked, "Okay, Vanilla. I respect
+  you, so we'll withdraw from Nefroburg.", "...Yer welcome here any time, kid. You remind me of me.", "I'm sure yer
+  hungry, too..." (the stomach status changes). Free play then at (47, 0.5, 65), stage [2, 1, 18]. A win has its own
+  lines ("Yer somethin' else, kid... You actually beat me.", Vanilla made the Elephants' boss); not reached.
+  States `ke_boss_draw_253790`, `ke_after_boss_255490`. A display driver reset (Display 4101) killed one run of the
+  scene, as in the fights before.
+- Every load of M_02_01 (and M_03_01, and the boot's) logs about 170 "MemutilAllocAlign: Alloc Error %d bytes over"
+  and two "LightLoadImd: IMD Load Error" (IMD\Light\Light_02_01_00_C3_C.imd, ..._M3_C.imd), the same in every run
+  since the first warp there. They look like the game's own heap misses (its maps have matched PCSX2 elsewhere);
+  not checked against PCSX2 here.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's

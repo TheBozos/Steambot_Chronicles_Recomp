@@ -57,9 +57,10 @@ namespace sbc::cheats
 
     // Once a frame, on the game thread (the frame boundary): the enabled cheats' writes to the game's state.
     void apply(uint8_t *ram, uint64_t frame);
-    // The sticks a walk (SBC_CHEAT_WALK_AT: the left one) or a drive (SBC_CHEAT_DRIVE_AT: both) pushes now; false
+    // The sticks a walk (SBC_CHEAT_WALK_AT: the left one) or a drive (SBC_CHEAT_DRIVE_AT: both; "<frame>:chase"
+    // follows the nearest other machine, and adds its punches and dash to `buttons`, PadButton bits) pushes now; false
     // when none is under way (the sticks left as they were).
-    bool walkStick(uint8_t &lx, uint8_t &ly, uint8_t &rx, uint8_t &ry);
+    bool walkStick(uint8_t &lx, uint8_t &ly, uint8_t &rx, uint8_t &ry, uint16_t &buttons);
     // The window's Cheats tab (only in the window build).
     void registerMenu();
 } // namespace sbc::cheats
