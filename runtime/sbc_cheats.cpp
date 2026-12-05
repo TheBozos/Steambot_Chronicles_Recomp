@@ -225,6 +225,8 @@ namespace sbc::cheats
         // The drive (SBC_CHEAT_DRIVE_AT): the two sticks' push up (-1 to 1, up positive), tank steering.
         std::atomic<bool> g_driving{false};
         std::atomic<float> g_driveLeft{0.0f}, g_driveRight{0.0f};
+        std::atomic<uint16_t> g_driveButtons{0}; // a chase's punches and dash (bozo::libs::PadButton bits)
+        constexpr uint16_t kL2 = 1u << 8, kR2 = 1u << 9, kL1 = 1u << 10, kR1 = 1u << 11;
 
         // One frame of the drive: the player's Trotmobile (its position +0xf80, its heading +0xf94) steered through the
         // points. Its way (atan2(dx, dz) of a frame's move) is the heading (plus a small offset, learnt while it moves);
@@ -238,11 +240,16 @@ namespace sbc::cheats
             static size_t next = 0;
             static uint64_t since = 0, stillFrame = 0;
             static float lastX = 0, lastZ = 0, stillX = 0, stillZ = 0, stillHeading = 0, offset = 0;
-            static bool moved = false;
+            static bool moved = false, chase = false;
             if (!parsed)
             {
                 parsed = true;
                 start = std::strtoull(spec, nullptr, 10);
+                // "<frame>:chase": the target is the nearest other machine with HP left, followed every frame.
+                const char *colon = std::strchr(spec, ':');
+                chase = colon && std::strncmp(colon + 1, "chase", 5) == 0;
+                if (chase)
+                    points.push_back({0.0f, 0.0f});
                 for (const char *p = std::strchr(spec, ':'); p && *p;)
                 {
                     float x = 0, z = 0;
@@ -277,6 +284,65 @@ namespace sbc::cheats
                 stillZ = z;
                 stillHeading = heading;
                 stillFrame = frame;
+            }
+            if (chase)
+            {
+                float best = 1e9f;
+                bool found = false;
+                for (uint32_t k = 0; k < kMachineCount; ++k)
+                {
+                    const uint32_t m = pointerAt(ram, kMachines + 4 * k);
+                    if (!m || m == machine || readFloat(ram, m + kHpMax) <= 0 || readFloat(ram, m + kHp) <= 0)
+                        continue;
+                    const float mx = readFloat(ram, m + 0xf80), mz = readFloat(ram, m + 0xf88);
+                    if (mx == 0 && mz == 0)
+                        continue;
+                    const float d = std::hypot(mx - x, mz - z);
+                    if (d < best)
+                    {
+                        best = d;
+                        points[0] = {mx, mz};
+                        found = true;
+                    }
+                }
+                if (!found)
+                {
+                    g_driving = false;
+                    return;
+                }
+                // In reach (a punch's about 4.5): face it, else close in; never "reached", never given up.
+                const float aim = wrapAngle(std::atan2(points[0][0] - x, points[0][1] - z) - heading - offset);
+                float left = 1.0f, right = 1.0f;
+                if (std::fabs(aim) > 0.6f || (best < 3.5f && std::fabs(aim) > 0.25f))
+                {
+                    left = aim > 0 ? 1.0f : -1.0f;
+                    right = -left;
+                }
+                else if (best < 3.5f)
+                    left = right = 0.0f;
+                else if (std::fabs(aim) > 0.12f)
+                    (aim > 0 ? right : left) = 0.0f;
+                if (best >= 3.5f && frame - stillFrame > 45 && frame - stillFrame <= 75)
+                    left = right = -1.0f;
+                if (best < 3.5f)
+                    stillFrame = frame;
+                // In reach and in front: L1 and R1 in turn (6 frames each); far off and straight ahead: the dash.
+                uint16_t buttons = 0;
+                if (best < 4.5f && std::fabs(aim) < 0.5f && frame % 12 < 6)
+                    buttons = (frame / 12) % 2 ? kR1 : kL1;
+                else if (best > 8.0f && std::fabs(aim) < 0.3f)
+                    buttons = kL2 | kR2;
+                g_driveButtons = buttons;
+                g_driveLeft = left;
+                g_driveRight = right;
+                g_driving = true;
+                moved = best >= 3.5f;
+                lastX = x;
+                lastZ = z;
+                if (frame % 60 == 0)
+                    std::printf("[sbc:drive] frame %llu chasing (%.1f, %.1f) from %.1f, %.1f: %.1f away, aim %.2f\n",
+                                static_cast<unsigned long long>(frame), points[0][0], points[0][1], x, z, best, aim);
+                return;
             }
             const auto &to = points[next];
             const float distance = std::hypot(to[0] - x, to[1] - z);
@@ -327,7 +393,7 @@ namespace sbc::cheats
         }
     } // namespace
 
-    bool walkStick(uint8_t &lx, uint8_t &ly, uint8_t &rx, uint8_t &ry)
+    bool walkStick(uint8_t &lx, uint8_t &ly, uint8_t &rx, uint8_t &ry, uint16_t &buttons)
     {
         if (g_driving)
         {
@@ -335,6 +401,7 @@ namespace sbc::cheats
             lx = rx = 128;
             ly = stick(g_driveLeft);
             ry = stick(g_driveRight);
+            buttons |= g_driveButtons;
             return true;
         }
         if (!g_walking)
