@@ -201,6 +201,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-05-aphrodite-cheerful-ke.png" width="400" alt="In the Aphrodite Bar, by a pool table, the Cheerful Killer Elephant: Whaddaya want!? Is something going to happen? Tell me about the KE Logo. How can I join the Killer Elephants? Never mind.">
   <img src="docs/screenshots/2026-12-05-ke-application.png" width="400" alt="In the Aphrodite Bar: You obtained Employment Application!">
   <br><sub>2026-12-05: the Killer Elephants' application. In the morning Vanilla leaves the inn and crosses Station Square to the Siberian Musk Hotel. An alley under its BAR sign leads into the lobby, then down to the basement and a long stair to the Aphrodite Bar. There the Killer Elephants drink and play pool, and a quiet one points to "the guy at the other table". That is the Cheerful Killer Elephant (left). Asked how to join, he hands over the Employment Application (right) and sends Vanilla to the Chief of Personnel at the museum. Played on the port only.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-ke-interview-moon.png" width="400" alt="In the yard behind the Nefroburg Museum, the KE Chief of Personnel asks: Lastly, of the following, which do you find most interesting? Machines. The moon. Fossils. Cooking. None of the above.">
+  <img src="docs/screenshots/2026-12-05-ke-logo-plate.png" width="400" alt="The KE Chief of Personnel beside Vanilla: You obtained the K.E. Logo plate!">
+  <br><sub>2026-12-05: the Chief of Personnel. The Nefroburg Museum is the ruined building under scaffolding east of the Siberian Musk Hotel. Its director and two others stand in the yard, and the man in the blue suit with a cane is the KE Chief of Personnel. Vanilla shows him the Employment Application, and he takes him behind the museum for three questions (left). The last answer is "The moon." He approves the application and gives him the K.E. Logo plate (right), proof of employment for the Trotmobile, then sends him alone to the hideout behind the Hayabusa Carpet Mill. Played on the port only.</sub>
 </div>
 
 ## Building

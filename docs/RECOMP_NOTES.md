@@ -1248,6 +1248,35 @@ Back to Nefroburg, Rosemary's medicine (port only):
   223 (Doesn't Listen).
 - A long teleport in town (Connie's street to the hotel) leaves the hotel's section unloaded. It then draws as black
   slabs, and Vanilla walks through its walls. Walking in from Station Square loads it properly.
+- `SBC_CHEAT_WALK_AT=<frame>:<x>:<z>[:<x>:<z>...]` walks Vanilla through those points with the left stick (a pad
+  input wrapped around the real one in `sbc_main.cpp`). The stick is camera-relative and the camera changes from
+  place to place, so it learns the mapping as it goes: each frame's step angle against the pushed angle, kept for both
+  handednesses (step = ±pushed + offset), the one with the smaller error steering. A point counts as reached within
+  0.4, or within 1.5 once Vanilla has stood still for 90 frames; still farther away than that, the walk ends
+  ("stopped short", a wall or a person in the way: add a point around it). About 30 units per 300 frames. Walking
+  crosses section edges, so the town's sections load as they do in play.
+- The same black slabs covered the ground on the way to the museum (the street east of the hotel, the plaza with
+  the monument at (40-60, -2.2, 67-90)): the route's states descended from teleports. Boxes at kick 5 of such a state
+  (`SBC_TRACE_BOXES`) list no ground meshes under Vanilla, only one two-triangle quad over the lower screen. A warp
+  into M_03_01 (`SBC_WARP=<frame>:3:1:<entrance>`, the game's stage change) reloads every section and the ground
+  is back. On foot the warp doesn't keep the entrance: 6 (the plaza) arrived at 79 (73, -0.2, 42.5, beside the
+  parked Trotmobile) and 8 (153.3, -0.2, -42.5) at 2 (-10.6, -0.2, -16.5). The entrance table at *(0x57c1a8) is
+  the map's spot table (0x40 bytes, the index at +0xe, the cell at +0xa, the type at +0xc).
+- The Nefroburg Museum is the ruined building under scaffolding (door (72, -0.5, 18.4), "It's locked."). Its yard
+  holds three people looking at it: 134 the Nefroburg Museum Director (70.8, -0.2, 27.5), 135 (71.8, -0.2, 29.2) and
+  136 the KE Chief of Personnel (72.6, -0.2, 27.6), the man in the blue suit with a cane ("Difficult Man" in the
+  profiles). Talks need Vanilla right behind them (a metre, facing south; from two metres CROSS does nothing). His
+  menu: I'd like you to look at something / It's a fine day, isn't it? / Er, no. It's nothing. The first opens the
+  item grid, where the Employment Application is the second item (RIGHT, CROSS: "You handed over Employment
+  Application!"); the first, the Memo Pad, gets "Mehhh I'm not interested." He walks Vanilla behind the museum for
+  three questions (where from / why join / what's most interesting). Every answer is approved; the last one only
+  changes his reply ("The moon." gets "Aha!"). Then "You obtained the K.E. Logo plate!" and the hideout behind the
+  Hayabusa Carpet Mill. States: `museum_yard_clean_213200` (in the yard after the warp and walk),
+  `ke_logo_plate_215300`.
+- Not the museum: the station's hall (building 45, its doors at about (89.7, 78), display windows of Trotmobiles); the
+  walled lots east of the railway (cells 2210/2215, reached by the underpass at (100, 28): its stairs up at x 129 are
+  behind bars, so the test route teleported 4 units past them); building 36 there, a workshop. The underpass (building
+  37) is described as "Leads to the Materials Lot".
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
