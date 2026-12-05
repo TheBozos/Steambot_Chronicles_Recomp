@@ -1210,6 +1210,21 @@ Back to Nefroburg, Rosemary's medicine (port only):
   Connie's street from a stick-only walk search that can walk through arch doors, so it most likely went into a
   building and was teleported out of it. Leaving a building by its door shows the layer again.
 - `SBC_CHEAT_FLAG_AT` takes a negative flag to clear it, for replaying a scene that already set its flag.
+- The James Inn (port only): its doors are at about (-18.2, -1, 100.2) in North Nefroburg, east of Vladimir Real
+  Estate's parking spot (-42.5, -0.2, 97; that spot's menu is Call Trotmobile / Play Instrument / Save Data). The doors
+  open by walking into them, not with CROSS (door 152 / 153: cells 1035 and 1030, the layer's 0 on the way in). In the
+  bar, James (NPC 128) stands behind the counter at (-13.5, -1, 98.5); his line is "You can use the room on the second
+  floor if you'd like t'rest." The stairs start behind the counter by (-12.9, -1, 100.75) and climb towards -z to
+  (-11.4, -5, 92.9). Upstairs, the room through the door at (-18.2, -5, 94.7) has the bed (spot type 1000 at
+  (-16.5, -5.5, 99.5)); the other room's bed has the man in black (NPC 150) on it. CROSS at the bed: "It's a bed.",
+  "Sleep here?", and the menu opens only after the next button press: Sleep until night / Sleep until the morning /
+  Sleep til morning (w/ sausage: 12UR) / Cancel. "Until the morning" ends with "I slept till the morning." and Vanilla
+  at the counter (-15.5, -1, 98.5) with James: "Mornin', how'd ya sleep?"
+- Spots (the table from about 0x7f1c00, 64-byte records: 0xffffffff, then at +10 the cell, type and id as 16-bit
+  words, the position at +16 and 1.0, 0, facing at +28): type 20 is a person's place, 1100 a door, 1110 / 1111 a
+  building's door outside / inside, 1200 a stair or arch camera point, 1400 a parking spot with the Trotmobile menu;
+  the inn's bed is a type 1000. Doors answer with Vanilla just short of the spot, facing the spot's facing; the bed
+  answered with him 0.7 away, facing the spot.
 - The NPC table (*(0x58eba0), above) has the character's id in the low 16 bits of +0xc. The game's lines are one
   table of (speaker, text) pointer pairs from 0x6d2268 in M_03_01.
 

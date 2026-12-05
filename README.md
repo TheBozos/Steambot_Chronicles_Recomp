@@ -193,6 +193,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-05-nefroburg-confiscated.png" width="400" alt="Killer Elephant machines block Nefroburg's gate at sunset: ...We're gonna have to confiscate your ride.">
   <img src="docs/screenshots/2026-12-05-rosemary-medicine.png" width="400" alt="Vanilla holds out the medicine to Connie's mother, sitting up in bed: I brought this from Dr. Nutmeg.">
   <br><sub>2026-12-05: back in Nefroburg, the medicine. Past a fossil dig in the canyon, the Trotmobile reaches the town's gate, where the Killer Elephants take it (left) and lock Vanilla in the church by Station Square. On foot, he leaves the church, goes up the stairwell to Connie's home and gives her mother the medicine (right). The neighbour says the gang's hideout is behind the Hayabusa Carpet Mill. Played on the port only.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-05-james-inn-bed.png" width="400" alt="In the James Inn's upstairs room, Vanilla stands by the bed: Sleep here? Sleep until night, Sleep until the morning, Sleep til morning (w/ sausage: 12UR), Cancel">
+  <img src="docs/screenshots/2026-12-05-james-inn-morning.png" width="400" alt="Morning light in the James Inn's bar, Vanilla at the counter before James: People have started referring to Vanilla as the Po">
+  <br><sub>2026-12-05: a night at the James Inn. Rosemary sends Vanilla to the inn, which shares a tram stop with Vladimir Real Estate in North Nefroburg. James lets him use the room on the second floor. The bed offers to sleep until night or until the morning (left), and in the morning James asks how he slept (right). Played on the port only.</sub>
 </div>
 
 ## Building
