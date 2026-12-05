@@ -414,16 +414,25 @@ namespace sbc::cheats
                     ++p;
             }
         // SBC_CHEAT_FLAG_AT=<frame>:<flag> (tests): a story flag set at that frame, the bit 0x117940 sets (byte
-        // 0x5662f0 + flag / 8, bit flag % 8), e.g. a bandit group's "beaten" flag. Several, comma-separated.
+        // 0x5662f0 + flag / 8, bit flag % 8), e.g. a bandit group's "beaten" flag; a negative flag clears it.
+        // Several, comma-separated.
         if (static const char *e = std::getenv("SBC_CHEAT_FLAG_AT"); e)
             for (const char *p = e; p && *p;)
             {
                 unsigned long long at = 0;
-                unsigned flag = 0;
-                if (std::sscanf(p, "%llu:%u", &at, &flag) == 2 && frame == at && flag < 10000)
+                int signedFlag = 0;
+                if (std::sscanf(p, "%llu:%d", &at, &signedFlag) == 2 && frame == at && signedFlag > -10000 &&
+                    signedFlag < 10000)
                 {
-                    ram[kStoryFlags + flag / 8] |= static_cast<uint8_t>(1u << (flag % 8));
-                    std::printf("[sbc:cheats] flag %u set (frame %llu)\n", flag, static_cast<unsigned long long>(frame));
+                    // A negative flag clears it instead (replaying a scene that already set its flag).
+                    const unsigned flag = static_cast<unsigned>(signedFlag < 0 ? -signedFlag : signedFlag);
+                    const uint8_t bit = static_cast<uint8_t>(1u << (flag % 8));
+                    if (signedFlag < 0)
+                        ram[kStoryFlags + flag / 8] &= static_cast<uint8_t>(~bit);
+                    else
+                        ram[kStoryFlags + flag / 8] |= bit;
+                    std::printf("[sbc:cheats] flag %u %s (frame %llu)\n", flag, signedFlag < 0 ? "cleared" : "set",
+                                static_cast<unsigned long long>(frame));
                 }
                 p = std::strchr(p, ',');
                 if (p)

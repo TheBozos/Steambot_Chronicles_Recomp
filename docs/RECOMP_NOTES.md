@@ -1189,6 +1189,27 @@ Back to Nefroburg, Rosemary's medicine (port only):
   `SBC_CHEAT_TELEPORT_AT` doesn't help here: the camera stays where it was and the town's sections around the new
   point aren't loaded, so Vanilla stands on a flat sand plane and walks through walls (talks and spot menus still
   work).
+- Missing buildings after the medicine scene: a test-route artifact, not a port fault. The town is loaded in
+  sections; walking across a section's edge plays the game's swap-in load ("差し替え読み込みイベント開始", printf
+  0x267a30), and the area card ("- South Nefroburg -") on the bigger ones. A teleport crosses no edge, so the
+  section at the new point stays unloaded. The route that reached Connie's home teleported to her street
+  (frames 190405 and 191905), so every state from there on showed open sand where her building and its neighbours
+  stand. From `street_196420`, 300 frames of walking in any direction crossed an edge, and her building, the plaza's
+  tree and the street came back.
+- The "common shadow" layer is cell 0x63: a 267 by 172 box (x by z) over the whole town, holding nine objects, eight never
+  drawn (+0x266 set) and one high above the town (-4.8, 20.9, 54.5). 0x1a79c0 shows or hides it with layer cells
+  0x5a to 0x60 by time of day ("***共通影表示／非表示_%d"): 0 hides it and calls 0x2f1370 (2, 0) and (6, 1)
+  ("SHADOW_OFF"), -10000 shows it ("LAYER_SHADOW"), anything else leaves it. Its callers are the door and arch
+  transitions 0x1a1b20 and 0x1a26e0, with the door command's 7th argument (*(*(0x566290) + 0x38)), and M_03_01's
+  area set-up 0x6a5260 with 0 when the place (*(0x57c180)) is 0xf or 0x1a. The door commands are script data
+  (handler, then arguments) from about 0x6e3100 in M_03_01: a building's way in passes 0 and its way out -10000
+  (102 / 103: cells 1055 and 1050), while Connie's stairwell, yard and home doors (185 to 192) pass -1. The old
+  route's states had the layer hidden from the medicine scene on, but a replay (`church_out_190900`, the yard door,
+  back to the stairwell, the home door) kept it shown through the whole scene: between the church and medicine states only flag 0xd94 changes, and the
+  scene's script (0x674c80, chosen by 0x679c50 when 0x18ef80 gives 2) calls none of the above. The old route reached
+  Connie's street from a stick-only walk search that can walk through arch doors, so it most likely went into a
+  building and was teleported out of it. Leaving a building by its door shows the layer again.
+- `SBC_CHEAT_FLAG_AT` takes a negative flag to clear it, for replaying a scene that already set its flag.
 - The NPC table (*(0x58eba0), above) has the character's id in the low 16 bits of +0xc. The game's lines are one
   table of (speaker, text) pointer pairs from 0x6d2268 in M_03_01.
 
