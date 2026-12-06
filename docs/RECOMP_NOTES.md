@@ -1480,6 +1480,71 @@ Out of Nefroburg: the Arena's license, the Arena garage, Zibala Hill and Fort Ra
   even with no capture and no cheat); a run that went on from the gate through the same frames was fine, and a state
   saved at 321960 in that run loads. Not looked into.
 
+Fort Raven to Kharija Oasis: the plate, Delsen's caravan, and the night at the oasis (port only):
+- After the Dudley fight Delsen of Deloche Emporium asks Vanilla to escort his caravan across the Sabbia Desert; his
+  men want the Merchant plate on the Trotmobile first. The plate goes on at Fort Raven's pit stop, a shelter in the
+  fort whose entrance is the ramp beside it: list 4 of the map (0x4c-byte records) holds the pit stop as record 2, a
+  door volume (type 4) lying along the ramp from about (-267, 251) to (-255, 252.6). Door volumes fire when Vanilla
+  or the Trotmobile crosses from one side to the other (0x11ba60 / 0x11ae60, state at 0x58ebf0), so the Trotmobile
+  has to drive up the ramp heading north-east; driving onto spot 64 (type 0x10006, routine 0x670290) or across the
+  ramp does nothing. Up the ramp the Zealous Mechanic greets him and opens the pit stop menu. In the plate grid the
+  orange Merchant plate ("owned by the Desert Caravan, and allows passage through the desert") is reached by going
+  right to the K.E. Logo, down, then left (up and down jump two rows in that column). Full Repair/Refuel cost 5 UR
+  (states `fort_raven_parked_329600`, `fort_raven_merchant_plate_334440`, `fort_raven_pit_stop_done_337080`).
+- Delsen, talked to from the Trotmobile, no longer complains: "We'll leave in the morning... rest for the night in
+  the bazaar." Parked at the fort's cone, Vanilla walks into the bazaar from its east side (a route search on foot
+  found the way past the fence and parked machines to (-346.3, 257.9), near the Sitting Man). A bed there asks
+  "Sleep here?" (Sleep until evening / Sleep until the morning / Cancel); the morning gives period 0, day 3, and the
+  title "People have started referring to Vanilla as the Scrap Cook." (state `fort_raven_morning_343368`).
+- Back in the Trotmobile, Delsen asks "Are you all ready to go?". The cursor starts on "Just a little bit longer";
+  LUP picks "Let's get moving" (state `fort_raven_delsen_ready_346188`). His men warn about thieves and the caravan
+  sets off across map 7_1 (M_07_01, the whole Sabbia Desert). The Trotmobile does not follow by itself: it stays at
+  (460, -462) while the caravan heads north-west to about (250, -300), then west and north from x 78. I followed it
+  with the drive cheat, re-aimed at the caravan's position every segment (`build/tmp/follow.sh`), until it stopped at
+  about (55, -5) (states `sabbia_desert_departure_348188`, `sabbia_oasis_camp_355588`). One run of the follow ended
+  on a dune with the process gone; the retry from the same state went through.
+- The camp: "We'll make camp here.", then "We roll out in the morning, so everybody meet back then!". The oasis has
+  a parking spot at (38, -2, 0) next to the camp; the wagons block the walk west, so the drive there goes round their
+  north end. Parking at it enters Kharija Oasis ("an oasis in the middle of the Sabbia Desert that depends on a
+  large spring"): entrance 15, which moves the time from day to evening and sets flag 0xede (set by 0x67aa40, which
+  starts thread 0x19f290 with (10, 15, 0x4a)).
+- The oasis sits in the middle of map 7_1. The map's name triggers (SJIS debug strings) put the oil field in the
+  south-west corner (trigger 53 at about (-360, -360)), the Desert Hornet hideout in the north-west (trigger 52), and
+  the great desert around. Spot 207 / group 400 (beds and a sleep volume 69 at about (-435, -343)) is not loaded at
+  this point of the story: a drive there found nothing.
+- The night chain is the oasis state function 0x68cf60: 0xede gives state 2; 0xee0 gives state 3
+  ("HR_0701_EVENT_POS_OASIS_SIT_ON_MUSHIRO"). 0xee0 is set by the map-entry switch at 0x687e00 for entrance 16 (case
+  at 0x6881c8). Entrance 16 is the spring's ladder: volume 16 at (19.1, -1, -8.6), handler 0x67eb70, asks whether to
+  go in ("Swim anyway."), which starts thread 0x19f290 with (10, 16, 0x4b) and the swim event E075 with Connie. In
+  the water the walk cheat does nothing; the on-foot route search (`build/tmp/footastar.py` with FA_DRIVE=80,
+  FA_CELL=1.5, then FA_DRIVE=25, FA_CELL=0.5, FA_NEAR=0.7 for the last strokes) swam Vanilla back to the ladder.
+  There "Get out of the water?", "Climb out." reloads the oasis with entrance 16, and the reload also moves the time
+  to night (period 3), with a diary page (state `kharija_night_after_swim_364732`).
+- Object 5 at (28, -2, 7) (object list *(0x573200), stride 0x60; touch handler 0x684150) needs 0xee0 and not 0xee4:
+  Vanilla's reflection by the spring under the moon (`kharija_night_reflection_366232`), then Connie's talk ("The
+  group is probably mad at me..."). The answers taken: asking about Chicory (CROSS to open the menu, LDOWN about 70
+  frames later). Connie then asks for a song and Vanilla plays one (`kharija_night_song_371632`); the rhythm part ran
+  with no input, so it failed, and the scene goes on anyway (`kharija_night_after_song_380132`). It sets 0xee4.
+- The mat: volume 21 at (30.2, -10.2), handler 0x67f400. Before night or without 0xee4 it says "It's still too early
+  to sleep."; at night with 0xee4, "Sleep until morning." (strings at 0x6ccb50). The walk there from the spring:
+  (27, 0), (33, -4), (33.5, -9), (29.4, -10.5) (`kharija_mat_slept_381632`).
+- Then flag 0xef4 and the kidnapping: thieves take Connie in the night. "If you want the girl back, she'll be at our
+  stronghold!", Vanilla's answer "Be brave." taken, "Pfff... I eat thieves for breakfast.", and a caravan man who
+  has done business at their hideout offers to show the way (`kharija_connie_taken_382632`). Flags 0xefc and 0xf03
+  and the morning departure (handler 0x674bc0 on object 47 at (54, -7, 0)) come next.
+- Time: 0x1ab9b0 advances the period and 0x1ab9f0 sets it. 0x19c4d0 advances it on a map change when flag 0x4f4 is
+  set and it is not night; 0x2f39ec in the transition routine 0x2f3320 sets 0x4f4. 0x19c070 is pass-time (sleep),
+  called from 0x19b9f4; 0x15b1f0(area, map, entrance) changes map.
+- Menus: press a button for 1 frame; longer presses repeat. The Board Trotmobile / Play Instrument / Save Data menu
+  ignores cursor presses for about 120 frames after it opens, and menus remember the cursor, which was on Save Data
+  (one early press saved the port's memory card; harmless, not committed). When a state ends on the line before a
+  choice, CROSS opens the menu and the cursor press needs about 70 frames more.
+- Not matched yet: some states saved in the evening at the oasis load to a black screen (the fog colour) while
+  others, and every night state, load fine; the spring's water draws white at night. Not looked into.
+- Cheats and shortcuts used: the drive cheat to follow the caravan and to the oasis parking, the walk cheat on foot
+  at the oasis, the route search on foot (the bazaar) and in the water (the swim back), and a detour drive to spot
+  207 that found nothing.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
