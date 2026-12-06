@@ -281,6 +281,19 @@ namespace sbc::draw2d
         }
         Screen g_screen;
         bool g_screenKnown = false;
+        // The screen as the game's globals have it now (each sprite, and each frame at the kick: a frame with no sprite,
+        // the first after a state load, still finds the 3D's origin, not 0, 0 with everything drawn off the screen).
+        void learnScreen(uint32_t gp)
+        {
+            const Screen s = screenOf(gp);
+            if (!g_screenKnown || std::memcmp(&s, &g_screen, sizeof s) != 0)
+            {
+                g_screen = s;
+                g_screenKnown = true;
+                if (trace())
+                    std::printf("[sbc:2d] screen offset (%g, %g) scale (%g, %g)\n", s.offsetX, s.offsetY, s.scaleX, s.scaleY);
+            }
+        }
 
         // ---- The town minimap ----------------------------------------------------------------------------------------
         // 0x301e70 builds it in the GS's memory each frame, through textures 27 and 28 (TEXimages *(0x636a2c) and
@@ -483,14 +496,8 @@ namespace sbc::draw2d
                     }
                 }
             }
-            const Screen s = screenOf(gp);
-            if (!g_screenKnown || std::memcmp(&s, &g_screen, sizeof s) != 0)
-            {
-                g_screen = s;
-                g_screenKnown = true;
-                if (trace())
-                    std::printf("[sbc:2d] screen offset (%g, %g) scale (%g, %g)\n", s.offsetX, s.offsetY, s.scaleX, s.scaleY);
-            }
+            learnScreen(gp);
+            const Screen &s = g_screen;
 
             const uint32_t flags = rd32(sprite + 8);
             const float w = rd16s(desc + 2), h = rd16s(desc + 4);
@@ -843,8 +850,13 @@ namespace sbc::draw2d
         return std::any_of(g_quads.begin(), g_quads.end(), [&](const Quad &q) { return before(q, bucket, quads); });
     }
 
-    void publish()
+    void publish(uint8_t *rdram, uint32_t gp)
     {
+        if (rdram && gp)
+        {
+            g_ram = rdram;
+            learnScreen(gp);
+        }
         Renderer &renderer = Renderer::instance();
         const bozo::render::Screen screen = rendererScreen();
         renderer.beginFrame(screen); // the frame's quads are kept until here (a movie's frames come between)

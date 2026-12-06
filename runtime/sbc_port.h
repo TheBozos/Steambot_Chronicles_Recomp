@@ -50,8 +50,9 @@ namespace sbc
     {
         // The game's sprites drawn natively (runtime/sbc_2d.cpp): g2dSpriteSetPkt answered, the renderer set up.
         void install(bozo::port::Registry &registry);
-        // The frame's quads to the renderer in bucket order, published (called by the kick, before the frame ends).
-        void publish();
+        // The frame's quads to the renderer in bucket order, published (called by the kick, before the frame ends). gp: the
+        // game's, for the screen's origin and scale.
+        void publish(uint8_t *rdram, uint32_t gp);
         // A TEXimage's texture, decoded from the game's TIM2 data (null when it is not decodable).
         std::shared_ptr<const bozo::render::Texture> textureOfImage(uint8_t *rdram, uint32_t image);
         // The town minimap's build (0x301e70): its first instruction and its end (sbc_2d.cpp).

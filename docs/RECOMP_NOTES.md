@@ -1539,8 +1539,19 @@ Fort Raven to Kharija Oasis: the plate, Delsen's caravan, and the night at the o
   ignores cursor presses for about 120 frames after it opens, and menus remember the cursor, which was on Save Data
   (one early press saved the port's memory card; harmless, not committed). When a state ends on the line before a
   choice, CROSS opens the menu and the cursor press needs about 70 frames more.
-- Not matched yet: some states saved in the evening at the oasis load to a black screen (the fog colour) while
-  others, and every night state, load fine; the spring's water draws white at night. Not looked into.
+- Some states saved in the evening at the oasis loaded to a flat screen: black with `SBC_NO_SCREEN_EFFECTS=1`, the haze's
+  yellow otherwise, while the 3D was sent as usual (about 500 meshes a kick, normal colours). The screen's origin and
+  scale (the game's globals at gp-0x7fec..-0x7fe0: 1728, 1824 and 1, 1) were learnt only when a 2D sprite was drawn
+  (`g2dSpriteSetPkt`). A load where nothing 2D is on screen (no dialogue, no HUD on foot) kept (0, 0), so the 3D went off
+  the screen and only the full-screen haze showed. The night states loaded fine because they open on dialogue text. Fixed:
+  the kick reads the globals every frame too (`draw2d::publish`). Other loads (the night reflection, the Arena garage
+  menu) are pixel-identical before and after.
+- The spring's water is light grey, almost white far off, in the evening and at night. That is the game's look:
+  PCSX2 with the opening warp to 7:1, entrance 15 shows the far water at about (174, 170, 171) by day (the port: about
+  (170, 166, 168)) and about (117, 117, 127) at night (the port: about (105, 107, 111)). For the night, the period word
+  was held at 3 on both: the PCSX2 cheat `2058BD10,extended,00000003`, and the port's new `SBC_CHEAT_PERIOD=3`
+  (tests). PCSX2's scripted presses had walked Vanilla elsewhere by the later frames, so only the far band was compared
+  (`build/tmp/pcsx2_map_e.sh <area> <map> <entrance>`, refs in `build/pcsx2_sweep/7_1_e15` and `7_1_e15_night`).
 - Cheats and shortcuts used: the drive cheat to follow the caravan and to the oasis parking, the walk cheat on foot
   at the oasis, the route search on foot (the bazaar) and in the water (the swim back), and a detour drive to spot
   207 that found nothing.
