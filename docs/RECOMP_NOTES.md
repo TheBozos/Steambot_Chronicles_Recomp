@@ -1400,6 +1400,39 @@ After the Boss: the Chief of Personnel, and back to Nefroburg (port only):
   (the first answer taken); afterwards Connie: "I can't believe you went to the Killer Elephant hideout all by
   yourself." State `connie_home_night_271264` (Vanilla at (-35.2, -4, 28.7)). Next in the text: the night's rest,
   then the station in the morning (the Quail Tunnel accident) and Connie's trip across the Sabbia Desert.
+
+The night's rest and the morning at the station (port only):
+- Out of Connie's home: CROSS at the inside door spot (Vanilla at (-31.5, -4, 26.9), facing south). The walk down
+  leaves the stairwell west along z 25.3 to x -41.5 and only then turns south; heading south earlier runs into the
+  stair's slab. The way back to the Trotmobile (parked at the bakery spot, (-12.5, -0.2, -20.5)) is the route search's
+  path in reverse, ending in front of it at (-12.5, -17.5). Board facing south: the first CROSS opens Board
+  Trotmobile / Play Instrument / Save Data, the second boards and opens the destination list.
+- The destination list drives itself. Pick an entry (its subtitle names what is there: "Vladimir Real Estate, James
+  Inn") and the Trotmobile drives the loop roads to it ("At a Traffic Signal", "Nefroburg, South Loop Line..."). Then
+  it stops at the place's spot with Park Trotmobile / Stay on Trotmobile / Save Data. Vladimir Real Estate is two
+  minutes' drive from the bakery (to (-42.5, -0.2, 97)). From the cursor on the bakery, the first DOWN of a run was
+  dropped; one entry at a time, checked on screen, works.
+- From that spot the inn's door is not straight east: a wall at x -40.8 blocks it. The route search went north round
+  the block: (-42, 94.3), (-40.9, 98.3), (-40.5, 101.5), (-37.8, 105.5), east along z 105 to (-23.6, 105.3), then
+  (-21.4, 101.4) to the door at (-19.8, 99.6). At night the door wants CROSS (the "!" shows). Inside, a man in black
+  stands at the counter. A teleport upstairs beside the bed ((-16.5, -5, 98.8), facing north) worked. CROSS: "It's a
+  bed.", "Sleep here?", then at night only Sleep until the morning / Sleep til morning (w/ sausage: 12UR) / Cancel
+  (the first taken). Then "I slept till the morning." and James at the counter: "Mornin', how'd ya sleep?", "Come
+  again.", and "People have started referring to Vanilla as the Munching Cook." (stage [3, 1, 15]). States
+  `james_inn_night_278962`, `james_inn_morning_279862`.
+- Morning: out of the inn, back to the Trotmobile, board facing south from (-42.5, 99.9). The list's Nefroburg
+  Station (UP three from Vladimir Real Estate) drives through Station Square to the station's spot (78, -0.2, 45)
+  (state `station_parking_morning_284887`). On foot: north-east to (89.7, 72); the "!" there is the station's sign.
+  The way in is round the pillar on its west (86.5, 72.4 -> 86.5, 78) and east along z 77.6. Crossing about x 93
+  starts the platform scene: Connie's goodbye to the GlobeTrotters' friends ("Be sure to stop by and cheer Mom up
+  from time to time.", the exhibits for the museum), the Station Manager: "It seems there was an accident in the
+  Quail Tunnel.", "...! How am I going to make it in time for the concert!?", "You'd have to make it across the
+  Sabbia Desert." Afterwards Connie only says "Crossing the Sabbia Desert...".
+- Her request comes as Vanilla walks back west off the platform (about x 93.5): "...Could you please take me to
+  Happy Garland? It's... across the desert.", Help her. / Help her reluctantly. / Ask her for money. (the first
+  taken: "Not a problem. We should get going.", "...Oh, thank you!"). State `station_connie_request_290487`. Next: the
+  list's Sabbia Desert Exit ("Sabbia Desert, Zibala Hill Exit"), where the officer lets people through because of
+  the train incident.
 - Every load of M_02_01 (and M_03_01, and the boot's) logs about 170 "MemutilAllocAlign: Alloc Error %d bytes over"
   and two "LightLoadImd: IMD Load Error" (IMD\Light\Light_02_01_00_C3_C.imd, ..._M3_C.imd), the same in every run
   since the first warp there. They look like the game's own heap misses (its maps have matched PCSX2 elsewhere);
