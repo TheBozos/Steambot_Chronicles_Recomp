@@ -1619,6 +1619,27 @@ Kharija Oasis to the Desert Hornet stronghold and back: the guide, getting caugh
   (up the torch ramp, out of the yard), route searches on foot, and the teleport down to Connie's floor. One accidental
   Body Repair (23 UR).
 
+Kharija Oasis to Alcazar de Condor: the morning and the end of the caravan's trip (port only):
+- The guide's farewell is the touch volume 47's script 0x674bc0 (54, -7, 0), which runs with 0xefc set and 0xf03
+  clear, and sets 0xf03. After it, the oasis state function 0x68cf60 gives state 3 at night (the mat) and 5 by day
+  (0x14e5c0, the period).
+- Parked at the oasis again (the drive cheat from the camp to (38, 0), "Park Trotmobile"), with Connie on foot beside
+  Vanilla. The walk cheat to the mat (33, -4), (33.5, -9), (30.2, -10.2). "It's a straw mat.", "Sleep here?",
+  "Sleep until the morning." gives "I slept till the morning.": period 0, entrance 17
+  (`kharija_morning_after_rescue_430752`).
+- Back to the Trotmobile (the walk cheat to (37.3, -0.8), then the stick into it; the menu comes about 300 frames
+  later, already on Board Trotmobile). Boarding starts the morning scene by the wagons: "Good morning, all. Anyone
+  seen my assistant?", the guide's thanks passed on, and "Alright! Off we go..." (`kharija_caravan_departs_436052`).
+- The caravan heads north-east across map 7_1 and the Trotmobile follows it with `build/tmp/follow.sh` (12 segments
+  of 600 frames, each re-aimed at the wagons): from (52, -3) by way of about (200, 190) and (380, 383) to the wagons
+  stopping at about (465, 470), the desert's north-east corner. "...And here we are." (`sabbia_caravan_arrival_443252`).
+- That moves to area 8, map 1, entrance 10, with the title "- Alcazar de Condor -" and "After a long journey across
+  the desert, we finally reached Alcazar de Condor with Delsen's caravan." In a hall of grey walls Delsen pays Vanilla 100 UR
+  for each of the caravan's Trotmobiles, less its damage ("Trotmobile No. 5 is damaged about 348, so that's 30 UR."). The money went
+  from 155 to 608 UR (`alcazar_de_condor_payment_446252`). Then Vanilla is free in the Trotmobile with its fuel low,
+  and Delsen only says "Crossing the desert isn't easy." (`alcazar_de_condor_free_449252`).
+- Cheats and shortcuts used: the drive cheat (parking, and following the caravan) and the walk cheat at the oasis.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
