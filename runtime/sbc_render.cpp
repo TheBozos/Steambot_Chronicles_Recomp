@@ -332,7 +332,7 @@ namespace sbc::render
             g_fields = fields >= 1u && fields <= 4u ? fields : 1u;
         }
         ++g_frames;
-        draw2d::publish();
+        draw2d::publish(rdram, ctx->r[28].uw[0]);
         bozo::port::host(rt).frameEnd(rt, ctx);
         return true;
     }

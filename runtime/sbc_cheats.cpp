@@ -27,6 +27,7 @@ namespace sbc::cheats
     {
         constexpr uint32_t kStomach = 0x587404, kMoneyAt = 0x587408;
         constexpr uint32_t kStoryFlags = 0x5662f0; // a bit per flag (0x117710 tests, 0x117940 sets)
+        constexpr uint32_t kPeriod = 0x58bd10;     // the time of day (0x1ab9b0 advances it, 0x1ab9f0 sets it)
         // The stage (StageSet 0x12db80: area, sub-map, entrance) and the request the main loop takes (0x12dbd0's flag,
         // read by 0x10d420, which switches the game to mode 7 and the stage load 0x1312d0).
         constexpr uint32_t kStageArea = 0x57c170, kStageSub = 0x57c178, kStageEntry = 0x57c180, kStageRequest = 0x57c2e8;
@@ -751,6 +752,13 @@ namespace sbc::cheats
                 if (p)
                     ++p;
             }
+        // SBC_CHEAT_PERIOD=<0..3> (tests): the time of day held every frame (0 morning, 1 day, 2 evening, 3 night), as
+        // a PCSX2 cheat's constant write does: the same lighting on both for a reference.
+        if (static const char *e = std::getenv("SBC_CHEAT_PERIOD"); e && *e >= '0' && *e <= '3' && !e[1])
+        {
+            const uint32_t period = static_cast<uint32_t>(*e - '0');
+            std::memcpy(ram + kPeriod, &period, 4);
+        }
         // SBC_CHEAT_WALK_AT=<frame>:<x>:<z>[:<x>:<z>...] (tests): from that frame Vanilla walks to each point in turn by
         // the left stick (walkStick), as a player would; the sections load as he crosses their edges, which a teleport
         // skips. The stick is camera-relative and the camera changes on its own, so the stick-to-world mapping (a turn,
