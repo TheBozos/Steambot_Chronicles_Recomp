@@ -241,6 +241,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-happy-garland-arrival.png" width="400" alt="The Trotmobile on a city street at sunset under a raised road: This is Happy Garland, the largest city in the country. We're finally here!">
   <img src="docs/screenshots/2026-12-06-lobster-inn-reunion.png" width="400" alt="Vanilla and Connie in front of the band on the Lobster Inn's stage: Vanilla and I crossed the Sabbia Desert in his Trotmobile.">
   <br><sub>2026-12-06: on to Happy Garland. The fort's gate opens onto Zig Zag Way, which climbs to the city's gate, and Connie and Vanilla arrive in Happy Garland (left). At the Lobster Inn the band is waiting on the stage (right), but Fennel has left. Played on the port only, with the walk and drive cheats and route searches (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-station-hotel-fennel.png" width="400" alt="Connie stands before Fennel, seated at a table in the Station Hotel's restaurant: It has nothing to do with you! I just wanted to write my own music!">
+  <img src="docs/screenshots/2026-12-06-lobster-inn-concert.png" width="400" alt="The band plays on the Lobster Inn's stage, with Connie on guitar and the crowd standing among the tables, and the rhythm lanes on the right.">
+  <br><sub>2026-12-06: the band's first concert. Connie finds Fennel in the Station Hotel's restaurant, but he will not come back (left). At the Lobster Inn Connie takes the guitar, and Marjoram starts the evening's show, with Vanilla on harmonica (right). The rhythm part was left unplayed, so the crowd boos, but the story goes on: Vanilla will drive Basil to Dandelion's shop tomorrow. Played on the port only, with the walk cheat and route searches (see the notes).</sub>
 </div>
 
 ## Building

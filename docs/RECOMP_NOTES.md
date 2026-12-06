@@ -1681,6 +1681,61 @@ Alcazar de Condor to Happy Garland: Zig Zag Way and the band at the Lobster Inn 
 - Cheats and shortcuts used: the drive cheat (the gates), the walk cheat (the inn's steps), and the route searches
   on the field and on foot.
 
+Happy Garland: Fennel at the Station Hotel and the band's first concert (port only):
+- Fennel sits in the Station Hotel's restaurant. Its door, left of the counter, starts the scene. From beside the
+  door, `LLEFT` for 12 frames, then `LUP` for 8 frames, then CROSS enters and sets 0x106f
+  (`station_bistro_fennel_492002`). The counter in front is list 0's check 137 (script 0x666b30), the bistro's menu
+  board: a CROSS on the way there opens it, and a state saved with it open ignores the stick.
+- Fennel: "It has nothing to do with you! I just wanted to write my own music!". The two choices taken:
+  - "Leave with Connie." (of Leave with Connie. / Plead with Fennel. / Offer to play guitar.);
+  - then "Leave without saying anything." (of that / Wish him luck. / Ask about his music.).
+
+  He asks Vanilla to make sure Connie is okay (`station_bistro_after_fennel_493502`).
+- Out of the restaurant: the walk cheat to (-55, 236.5), then (-57.6, 234.1), then CROSS. The hotel's fountain
+  stops a straight walk, so the foot route search (FA_PAR=4, FA_NEAR=2.5) found the way to the Trotmobile:
+  (-55.6, 228.7), then east along z 226 to (-26.3, 223.6), (-16.5, 218.1), (3.4, 218.0)
+  (`station_hotel_trotmobile_494734`).
+- A CROSS beside the Trotmobile does nothing: walk into it (to (7, 216)) first. Then CROSS opens Board Trotmobile /
+  Play instrument / Save Data. The destination list is Lobster Inn, Happy Bakery, H. Garland Station, Riverside Hotel,
+  GTW Factory, St. John's Ward, with the cursor on the current place. Lobster Inn drives there by itself, and a single
+  CROSS parks (`lobster_inn_return_park_menu_499434`).
+- Back inside the inn (the door's script 0x6affd0), the band rehearses without Fennel: Connie is on guitar now. This
+  sets 0x1070 (`lobster_inn_connie_guitar_501222`, `lobster_inn_after_rehearsal_503022`).
+- The concert does not come from sleeping. Upstairs, the room's door is at about (104.6, 100.9): the stairs, then
+  round the landing by (108.6, 102) and (106.5, 100.9). The bed answers "It's a bed. But, there's no time for
+  napping.":
+  - the sleep handler 0x19ad10 asks 0x19bd10 why, and its debug line (Shift-JIS at 0x541d6c) says sleeping on maps 8
+    and 9 is forbidden until the first concert is over (0x1071);
+  - the other refusals ("I should see Dr. Nutmeg first", "I need to see Connie off", ...) are the same chooser's
+    other cases.
+- The concert is Marjoram's, the drummer (character 904 at (110.8, -1.2, 100.5)). All four of his entries in the
+  event table (ids 0xbb, 0x1c8, 0x1ca, 0x1f0, at 0x7331c0) run script 0x6b26d0. Before chapter 11, without 0x1071,
+  that script takes id 0xbb. With 0x106f set and 0x8e2 clear, it starts 0x6b1c20, the show.
+  - Talk to him from his side, at (109.9, 99.4): the drum kit stops CROSS from the front.
+  - "Ready for the show?" "I'm all set." (`lobster_inn_marjoram_ready_504122`).
+- The show: 0x6b1c20 calls 0x116390 with the result callbacks at 0x734330, nine of them; the last, 0x6924f0, plays
+  0x6ab010 and sets 0x1071.
+  1. Instrument Select: the song title shows top right ("Impossible", not a verdict). Vanilla has only the
+     harmonica. SQUARE confirms.
+  2. Connie asks "Are you ready?", Yes (`lobster_inn_concert_ready_506922`).
+  3. The rhythm part ran with no input: the crowd boos, and the show goes on anyway, as at Kharija Oasis. About 4600
+     frames after Connie's question: "Finished playing song No. 1." (`lobster_inn_song1_done_515722`).
+  4. "Are you okay for more?": No ends the show (Yes goes to "In Your Voice"). The menu appears only after the line
+     finishes: CROSS at +10 and +190, DOWN at +265, CROSS at +305.
+  5. "That concludes today's performance." (`lobster_inn_after_concert_518122`).
+- After the show, someone recognises Vanilla's pendant as Mallow's. Basil's bass was off-tune, and he will ask
+  Dandelion to check it tomorrow.
+  - "Basil's Trotmobile hasn't worked right since Nefroburg. Could you give him a lift?": "Offer to help." taken (of
+    Offer to help. / Go along for the ride. / Shrug. / Grumble about it.).
+  - Vanilla gets the GlobeTrotters plate. The diary's page closes the first live performance.
+  - It is night (period 3), and Vanilla is back in the inn, entrance 21
+    (`lobster_inn_night_after_concert_521122`).
+  - Next: sleep (now allowed), then drive Basil to Dandelion's shop (area 15, whose scene 0x66a760 sets 0x138a, then
+    0x668140 sets 0x7da: chapter 7).
+- An earlier guess, corrected: 0x734330 is not a map 9 entrance table. It is the show's result callbacks.
+- Cheats and shortcuts used: the walk cheat, two foot route searches (the hotel and the inn's parking), and no input
+  during the song.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
