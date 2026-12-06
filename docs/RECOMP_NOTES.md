@@ -1605,8 +1605,16 @@ Kharija Oasis to the Desert Hornet stronghold and back: the guide, getting caugh
 - At the caravan's camp by the oasis, (50, 8), the guide takes his leave ("I must be going.", "I wish you much good
   luck.") and 0xf03 is set (`kharija_guide_farewell_427752`). Still night (period 3). The morning departure (object 47,
   handler 0x674bc0) is next.
-- Not matched yet: in the stronghold's courtyard the moon is drawn as a flat white square with a cyan glow (top right
-  of the view after the song), while at the oasis it is round. Not compared with PCSX2 yet.
+- The white square with a cyan glow at the top right of the courtyard view after the song is not the moon (I took it
+  for one at first). It is a lit window on one of the stronghold's walls (`hornet_connie_free_409193`; found with
+  `SBC_3D_PICK=10:615:145`, then `SBC_TRACE_MODES`, `SBC_TRACE_BLEND` and `SBC_DUMP_TEXTURE`). It has three layers about
+  1 x 1 in size: a black untextured quad (0x131daa0), a green one (0x132ae10), and the glow, 0x132ff80. The glow is
+  textured with a 32 x 32 image (TEXimage 0xab4140): a pale green rectangle with a blue-green halo fading to black.
+  It is drawn additively (ALPHA 0x48, depth tested, no depth write), through the unlit program (VU56 x w + VU57).
+  The game sets its emission, VU57, to 255, the only mesh in the view that has any. Its vertex colour is therefore
+  255, and the GS's modulate (texel x 255 / 128) doubles the texture: the pale core goes white, the halo cyan. Every
+  value comes from the game, through the same unlit program and blend as the other glows, so the port draws it as
+  the PS2 does. Not checked with PCSX2: the stronghold is 600 units of driving from the oasis entrance a warp can reach.
 - Cheats and shortcuts used: the drive cheat (following the guide, and the way back), Trotmobile route searches
   (up the torch ramp, out of the yard), route searches on foot, and the teleport down to Connie's floor. One accidental
   Body Repair (23 UR).
