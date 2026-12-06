@@ -1556,6 +1556,61 @@ Fort Raven to Kharija Oasis: the plate, Delsen's caravan, and the night at the o
   at the oasis, the route search on foot (the bazaar) and in the water (the swim back), and a detour drive to spot
   207 that found nothing.
 
+Kharija Oasis to the Desert Hornet stronghold and back: the guide, getting caught, Connie's song, and the gate (port only):
+- After the kidnapping Vanilla boards the Trotmobile at the oasis parking (38, -2, 0). Walking to it is blocked by its
+  body; walking into it opens the menu with the cursor already on Board Trotmobile. The caravan man who knows the
+  hideout (NPC 934, on a camel) says "Okay! Just keep quiet and follow me..." (state `kharija_guide_follow_385732`).
+  The drive cheat followed him north-west through about (-100, 110), (-226, 226), (-330, 330) and (-379, 378), with
+  desert bandits attacking on the way, to "Okay, we're here. This is the stronghold." and the title "- Desert Hornet
+  Stronghold -" (`hornet_stronghold_arrival_391332`). The Trotmobile stops at spot 300 (-399.5, 419.9).
+- Inside, the Trotmobile route search (`build/tmp/astar.py`, which now takes `AS_NEAR`, the distance to the goal that
+  counts as reached, 18 by default) went up the torch ramp to the y -8 level (`hornet_stronghold_inside_393132`).
+  Parking spot 6 there (type 1450) at (-452, -8, 431.5) offers "Park Trotmobile", and the guide leaves: "I'll go on
+  ahead. Make sure that nobody sees you, okay?" (`hornet_parked_on_foot_395446`). On the way, driving into volume 26
+  (the stronghold's pit stop, at (-431, -2, 427)) while pressing CROSS bought a Body Repair for 23 UR by mistake;
+  CIRCLE leaves that menu.
+- On foot, door spot 93 leads into a storeroom (y -10, x -442.5..-435.9, z 412.3..417.75) whose chest holds the
+  Desert Shoes (`hornet_storeroom_396206`). It is a dead end: the route search on foot found no way down to the y -15
+  floor where Connie (901) is held at (-443, -15, 409.5) with Hornets 114, 115, 128..132 around her.
+- The stronghold's code: touch volumes 40..43 (handlers 0x6780d0, 0x677c70, 0x677ac0, 0x677910) set flags
+  0xef8..0xefb and call 0x14de00(0x14, 0x40, 0x48). The map's list of 0x4c-byte records at 0x6cf3a0 is not only doors:
+  records 1 and 2 switch the camera (routines 0x1a1940 / 0x1a1a80, one per side, whose parameters are camera spots
+  of type 1200: 96 and 94 for volume 25, 103 and 96 for volume 27). Record 2 also has the handler 0x677890: with 0xefc
+  clear it starts the stealth event 0x675bb0 (thread 0x116570), which sets 0xefd..0xf00 and 0xefc; with 0xefc set it
+  checks 0xf16 and 0xf17.
+- The shortcut: the teleport cheat (`SBC_CHEAT_TELEPORT_AT=397110:-436:-15.4:415.2`) put Vanilla on the y -15 floor,
+  and the route search on foot (FA_GY=-15) walked him into volume 27 at (-449, -15, 419.7). Standing there pressing
+  CROSS did nothing; walking out of it with the stick up gets him seen: "You got a lotta guts, trying to sneak in
+  here." He is tied up and brought to the Hornets, who took him for Mallow ("Wait! That isn't Mallow!"), and learn who
+  Connie is, the lead singer of the Garland Globetrotters. Connie sings by the fire for the whole camp, and after it
+  she says "Let's get out of here." and follows Vanilla (flags 0xefc and 0xefd set;
+  `hornet_caught_397893`, `hornet_connie_song_404893`, `hornet_connie_free_409193`).
+- With Connie following, the route search on foot (FA_GY=-8) walked back to the Trotmobile, and boarding sets 0xf01
+  (0x67a850: with 0xefc set and 0xf01 clear; Connie rides along). The map's state function 0x68c9e0 then puts the
+  guide (934) on spot 31 by the gate inside the courtyard. The courtyard is closed: a Trotmobile route search found no
+  way out, and driving at the gate only pushes against the palisade.
+- The way out is a check (list 0 of the map, 0x6ce800, the 48-byte records described above): record 23, type 2,
+  facing 135 degrees, flag 0xa needed, script 0x67f930, on hit box 23 at (-396.75, 0, 401.75), size (5, 2, 3), turned
+  -0.79 rad. The Trotmobile tests these checks too: CROSS in it (0x164d10(0x40), 0x2116a0) goes through 0x1ebc10, which
+  calls 0x1a9db0 with the machine's own position (+0xf80) and heading (+0xf94), a 100-degree width. Pressed at
+  (-397.3, 404.7) nothing happens; at (-396.0, 401.7), heading 153 degrees (turned with LDOWN+RUP, then LUP+RUP for 20
+  frames), the gate asks "Open and continue?" (Continue / Cancel). With 0xf19 set, 0x67f930 runs 0x675050: the title
+  "- Sabbia Desert, NW Region -", Connie's "...I was really worried back there." and the choice about Mallow (the
+  first answer taken), and a hint that saving is done from the item menu or at parking spots. It sets 0xf02
+  (`hornet_gate_open_413352`, `sabbia_nw_after_stronghold_416352`).
+- The drive back to the oasis, with the drive cheat through (-379, 378), (-330, 330), (-226, 226) and (-100, 110):
+  near (-90, 120) a large ship-like machine with searchlights crosses the desert at night, with shells bursting
+  around it. The drive cheat climbed onto its deck twice (y -10 to -13.5). The deck moves under the Trotmobile, so the
+  cheat learnt a wrong way offset there and drove in circles; a new run from a later state went on to the camp.
+- At the caravan's camp by the oasis, (50, 8), the guide takes his leave ("I must be going.", "I wish you much good
+  luck.") and 0xf03 is set (`kharija_guide_farewell_427752`). Still night (period 3). The morning departure (object 47,
+  handler 0x674bc0) is next.
+- Not matched yet: in the stronghold's courtyard the moon is drawn as a flat white square with a cyan glow (top right
+  of the view after the song), while at the oasis it is round. Not compared with PCSX2 yet.
+- Cheats and shortcuts used: the drive cheat (following the guide, and the way back), Trotmobile route searches
+  (up the torch ramp, out of the yard), route searches on foot, and the teleport down to Connie's floor. One accidental
+  Body Repair (23 UR).
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
