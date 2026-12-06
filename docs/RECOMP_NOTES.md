@@ -1640,6 +1640,47 @@ Kharija Oasis to Alcazar de Condor: the morning and the end of the caravan's tri
   and Delsen only says "Crossing the desert isn't easy." (`alcazar_de_condor_free_449252`).
 - Cheats and shortcuts used: the drive cheat (parking, and following the caravan) and the walk cheat at the oasis.
 
+Alcazar de Condor to Happy Garland: Zig Zag Way and the band at the Lobster Inn (port only):
+- The story's chapter is 0x18ef80's: flags 0x7d2, 0x7d3, 0x7d5, 0x7d6, 0x439, 0x7d9, 0x7da, 0x7dd, 0x7df, 0x7e2,
+  0x7e4, 0x7e9, 0x7eb, 0x7ec, 0x7ee, 0x87f give chapters 1 to 16, and its debug lines name them (Shift-JIS at
+  0x540b57..0x540e05). At the arrival it is 5 (0x439): "60. After crossing the desert, until meeting the members
+  again in the big city". The fort's own events wait for later chapters: touch volume 36 (-180, -8, -155), script
+  0x66fb90, needs 0x18ee80 (the chapter 10 step) to be 1. Touch volume 44 (-220, -1, -176.5), script 0x66a810,
+  needs mission 5 started (0x3a2c90(5) == 1). The missions are 15 slots at 0x6417c0; 0x3a32b0 is BMSetMission
+  ("BMSetMission: Illegal Mission ID %d"), and map 7_1's 0x66fc80 sets mission 5 there.
+- The courtyard's way out is a check like the stronghold's: list 0 of the map (0x68d390), record 1, type 2, facing 45
+  degrees, script 0x6760b0, on hit box 16 at (-150.5, 0, -150.5), size (5, 2, 5), turned -0.79 rad. The drive cheat
+  to (-165, -165) then (-148, -148) stops at (-149.7, -150.3) facing 0.70 rad. CROSS gives "Open and continue?",
+  Continue, and "- Zig Zag Way -" outside the fort at (-137.5, -137.5) (`alcazar_gate_open_450300`,
+  `zigzag_way_451500`).
+- Zig Zag Way climbs east in switchbacks. `build/tmp/astar.py` found it (67 expansions): (-104, -137), (-87, -122),
+  (-57, -96), (-8, -117), (8, -63), (14, -116), (26, -65), (34, -102), (47, -50), (64, -93), (81, -38), (124, -66),
+  (137, -88), (140, 7), (178, 53), (244, 54), (310.6, -33, 54.6).
+- Record 2 (hit box 18, (319, -33, 50), facing 90 degrees, script 0x676030) is a second gate. "Open and continue?"
+  there leads east to "- Egret Brook, Pencil Railroad -", a closed strip (x 335 to 428, z -12 to 98) whose sign reads
+  "To Happy Garland - Southwest Outskirts"; it is the way back toward Nefroburg, not into the city.
+- The city's gate is touch volume 15 (263.5, -37, 160.5), script 0x678ea0 (0x116390 with 0xc, 0xa, 0x5a, 0x23,
+  0x33e, 0x22), north of the switchbacks' end; the route search reached it from (310.6, 54.6) in 11 expansions. Driving
+  into it asks "Enter Happy Garland?" (`happy_garland_gate_456972`); Continue: "- Happy Garland -", the city's card,
+  area 9, map 1, entrance 10, and Connie: "This is Happy Garland, the largest city in the country. We're finally
+  here!", then "Park there, by the Lobster Inn." (`happy_garland_arrival_459372`).
+- The town list (Lobster Inn, City Motors, Sabbia Desert Exit) opens with the cursor on Sabbia Desert Exit: a CROSS
+  too many drives straight out to "- Outskirts of Happy Garland -" (area 8, entrance 11). UP twice, CROSS: the
+  Trotmobile drives itself through "- East Happy Garland -" to the inn's spot and "Park Trotmobile"
+  (`lobster_inn_park_menu_464772`). Parked: "The others should be inside.", "C'mon, this way."
+  (`lobster_inn_parked_466372`).
+- Connie (character 901) waits on the inn's steps at (99.8, -0.8, 92.2), in touch volume 43 (99.6, -0.2, 92),
+  script 0x6afa40, which runs once (sets 0x106e): "Welcome to the Lobster Inn. ...Shall we?" (the walk cheat from the
+  foot route search's (98.4, 89.5) node). She goes in; at the double door (99.6, 92.1) the "!" shows and CROSS
+  enters (`lobster_inn_door_470596`, `lobster_inn_reunion_475996`).
+- Inside, the band is on the stage (characters 902 to 904): "Hey guys, look.", "Vanilla and I crossed the Sabbia
+  Desert in his Trotmobile.", Fennel has left and is at the Station Hotel ("probably in the restaurant"); the choice
+  Be concerned. / Reluctantly accept. / Make a deal. (the first taken). It sets 0x7d9: chapter 6, "70. After meeting
+  the members again in the big city, until meeting Dandelion" (`lobster_inn_after_reunion_479996`). Vanilla's
+  condition on the menu book is "Starving".
+- Cheats and shortcuts used: the drive cheat (the gates), the walk cheat (the inn's steps), and the route searches
+  on the field and on foot.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`

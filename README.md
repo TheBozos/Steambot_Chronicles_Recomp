@@ -237,6 +237,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-sabbia-off-we-go.png" width="400" alt="Delsen's caravan machines and the Trotmobile with Vanilla and Connie aboard set off in the morning desert: Alright! Off we go...">
   <img src="docs/screenshots/2026-12-06-alcazar-arrival.png" width="400" alt="The Trotmobile in a dim hall, with the title Alcazar de Condor: After a long journey across the desert, we finally reached Alcazar de Condor with Delsen's caravan.">
   <br><sub>2026-12-06: the end of the caravan's trip. Back at Kharija Oasis Vanilla sleeps on the mat until morning, and the caravan sets off again (left). The Trotmobile follows it to the desert's north-east corner and into Alcazar de Condor (right), where Delsen pays Vanilla 100 UR for each of the caravan's Trotmobiles, less its damage. Played on the port only, with the walk and drive cheats (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-happy-garland-arrival.png" width="400" alt="The Trotmobile on a city street at sunset under a raised road: This is Happy Garland, the largest city in the country. We're finally here!">
+  <img src="docs/screenshots/2026-12-06-lobster-inn-reunion.png" width="400" alt="Vanilla and Connie in front of the band on the Lobster Inn's stage: Vanilla and I crossed the Sabbia Desert in his Trotmobile.">
+  <br><sub>2026-12-06: on to Happy Garland. The fort's gate opens onto Zig Zag Way, which climbs to the city's gate, and Connie and Vanilla arrive in Happy Garland (left). At the Lobster Inn the band is waiting on the stage (right), but Fennel has left. Played on the port only, with the walk and drive cheats and route searches (see the notes).</sub>
 </div>
 
 ## Building
