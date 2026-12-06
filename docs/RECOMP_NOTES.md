@@ -1358,6 +1358,48 @@ Back to Nefroburg, Rosemary's medicine (port only):
   lines ("Yer somethin' else, kid... You actually beat me.", Vanilla made the Elephants' boss); not reached.
   States `ke_boss_draw_253790`, `ke_after_boss_255490`. A display driver reset (Display 4101) killed one run of the
   scene, as in the fights before.
+
+After the Boss: the Chief of Personnel, and back to Nefroburg (port only):
+- In the hangar the KE Trotmobile Inspector (by the Mad Elephant, (48, 0.5, 67.5)): "Amazing... There's no way you
+  coulda pulled out a draw against the Mad Elephant!".
+- The KE Chief of Personnel's scene is coroutine 0x664ec0, run by a box trigger (record at 0x77311c: (37, -11.5, 36),
+  half sizes about 2 x 4 x 6) on the upper walkway by the entrance tunnel, once 0x7d5 is set and 0xc94 is not (it
+  sets 0xc94). A teleport into the box does not start it; walking into it does. "You've really done it this time. I
+  feel partly responsible for recruiting you.", the Elephants' goal (Think "evil." / humanitarian / ambitious, the
+  first taken: "World domination via Trotmobiles?" "Heh, no."): "Our objective is to travel to the moon.", Nay-say
+  his moon plan / Buy into the moon idea (the first taken), Don Elephant was to be a mobile launching pad, the
+  robberies pay for the machines, and "Please give my regards to the citizens of Nefroburg." State
+  `ke_chief_moon_259350`.
+- Out: the tunnel's stair south (44.8, 33 to 8) to the exit door. Its CROSS works only right in front of it: at
+  (43.5, -19.5, 5.6), facing south ("Door_To_CamObject_Script"); from (43.4, 6.1) nothing. Outside, the landing at
+  (43.5, -19.5, 3.6). The test route then teleported to the parked Trotmobile (in front of it at (48, -33.5, 40.2),
+  facing north, CROSS: Board Trotmobile) and used the game's stage change to the brook's gate side
+  (`SBC_WARP=<frame>:2:1:13`, (282, -24.2, 302.5)); the river still blocks the drive. "Enter Nefroburg?" at about
+  (293, 303).
+- Nefroburg at night (stage [3, 1, 10]): the town's card, then a crowd round the Trotmobile at Station Square: "D-D-Did
+  you r-really defeat the Killer Elephants' boss!?", Act tough / Be modest / Admit defeat, "I always knew there was
+  something special about you...", "...I can't take it anymore. I have to go tell everyone!", "Well, Rosemary was
+  worried about you, y'know. You should probably go see her." The next lines in the town's text: Rosemary ("Oh!
+  Vanilla... Thank goodness you're safe!"), Connie come from Happy Garland, her train back in the morning, "Be a
+  gentleman." / "May I see you off, then?", and at the station "It seems there was an accident in the Quail Tunnel."
+  State `nefroburg_hero_return_265170`. A CROSS too many after the scene opens "Exit to Egret Brook - Midstream?"
+  (Continue / Cancel). The destination list's Nefroburg Bakery is the top entry (UP from the bottom 13 times); the
+  minimap's yellow arrow points to the story's next place (here Connie's home, north-west of the bakery).
+- Doors in town are spots with handler 0x178b10, two per door (one each side). The bakery's double door (spots 99 /
+  100, (-11.4, -1, -0.8) / (-12.2, -1, -1.6)) opens facing west from its porch (-10.9, -0.8, -1.2); inside, an empty
+  shop. A teleport to Connie's landing left its section unloaded (a grass plane), and its door (spots 76 / 77 at
+  (-31.5, -4, 24.25 / 26.25)) did not answer.
+- On foot instead: `footastar.py` found the way from the parking (north of the square, west along z about -3, up the
+  west road to (-38.9, 22.8)) in 14 expansions. The stairwell is entered from the west along z 25.3; from its front a
+  black slab (the stair's collision, at (-37.5, 23.7)) stops the walk. State `below_connie_stairwell_268404`. On the
+  landing (-32.2, -3.8, 25.2) the south door (-31.5, 24.9, facing south) is Ms. Echinacea's room ("Have you gone to
+  see Connie yet? She just arrived in quite a hurry..."); the north one (-31.5, 25.6, facing north) is Connie's home.
+- Connie's home: "Oh! Vanilla...", Rosemary in bed, Connie come from Happy Garland ("...I heard you're the one who
+  convinced the Killer Elephants to leave."), "I can't keep the others waiting." (Be a gentleman. / Shrug., the
+  first taken), "May I see you off, then?", and "Have you been practicing that song I gave you? (In Your Voice)"
+  (the first answer taken); afterwards Connie: "I can't believe you went to the Killer Elephant hideout all by
+  yourself." State `connie_home_night_271264` (Vanilla at (-35.2, -4, 28.7)). Next in the text: the night's rest,
+  then the station in the morning (the Quail Tunnel accident) and Connie's trip across the Sabbia Desert.
 - Every load of M_02_01 (and M_03_01, and the boot's) logs about 170 "MemutilAllocAlign: Alloc Error %d bytes over"
   and two "LightLoadImd: IMD Load Error" (IMD\Light\Light_02_01_00_C3_C.imd, ..._M3_C.imd), the same in every run
   since the first warp there. They look like the game's own heap misses (its maps have matched PCSX2 elsewhere);
