@@ -233,6 +233,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-hornet-caught.png" width="400" alt="Vanilla, tied up, stands before the Desert Hornets with Connie sitting on the floor behind: Wait! That isn't Mallow!">
   <img src="docs/screenshots/2026-12-06-hornet-guests-leaving.png" width="400" alt="Vanilla and Connie by a torch with the Hornets' leader and the guide: Our guests are leaving. Take them back to the oasis.">
   <br><sub>2026-12-06: Connie rescued from the Desert Hornet stronghold. The caravan man leads the Trotmobile across the desert to the stronghold, Vanilla parks inside and sneaks in, finds the Desert Shoes in a storeroom, and gets caught. Tied up before the Hornets, it turns out they took him for Mallow (left). Connie sings for the whole camp by the fire, and the Hornets let their guests go back to the oasis (right). Back in the Trotmobile, the yard's gate opens from inside, and at the caravan's camp the guide takes his leave. Played on the port only, with the drive cheat, route searches in the Trotmobile and on foot, and a teleport down to Connie's floor (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-sabbia-off-we-go.png" width="400" alt="Delsen's caravan machines and the Trotmobile with Vanilla and Connie aboard set off in the morning desert: Alright! Off we go...">
+  <img src="docs/screenshots/2026-12-06-alcazar-arrival.png" width="400" alt="The Trotmobile in a dim hall, with the title Alcazar de Condor: After a long journey across the desert, we finally reached Alcazar de Condor with Delsen's caravan.">
+  <br><sub>2026-12-06: the end of the caravan's trip. Back at Kharija Oasis Vanilla sleeps on the mat until morning, and the caravan sets off again (left). The Trotmobile follows it to the desert's north-east corner and into Alcazar de Condor (right), where Delsen pays Vanilla 100 UR for each of the caravan's Trotmobiles, less its damage. Played on the port only, with the walk and drive cheats (see the notes).</sub>
 </div>
 
 ## Building
