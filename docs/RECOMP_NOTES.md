@@ -1431,12 +1431,54 @@ The night's rest and the morning at the station (port only):
 - Her request comes as Vanilla walks back west off the platform (about x 93.5): "...Could you please take me to
   Happy Garland? It's... across the desert.", Help her. / Help her reluctantly. / Ask her for money. (the first
   taken: "Not a problem. We should get going.", "...Oh, thank you!"). State `station_connie_request_290487`. Next: the
-  list's Sabbia Desert Exit ("Sabbia Desert, Zibala Hill Exit"), where the officer lets people through because of
-  the train incident.
+  list's Sabbia Desert Exit ("Sabbia Desert, Zibala Hill Exit"), below.
 - Every load of M_02_01 (and M_03_01, and the boot's) logs about 170 "MemutilAllocAlign: Alloc Error %d bytes over"
   and two "LightLoadImd: IMD Load Error" (IMD\Light\Light_02_01_00_C3_C.imd, ..._M3_C.imd), the same in every run
   since the first warp there. They look like the game's own heap misses (its maps have matched PCSX2 elsewhere);
   not checked against PCSX2 here.
+
+Out of Nefroburg: the Arena's license, the Arena garage, Zibala Hill and Fort Raven (port only):
+- At the Sabbia Desert Exit the officer does not let Vanilla through without a battle license (state
+  `sabbia_gate_no_license_295007`). The list's Nefroburg Arena (UP four from Sabbia Desert Exit) parks at the Arena's
+  spot (9.5, -0.2, 67, spot 596, type 0x802); CROSS: "Enter Nefroburg Arena?" (`arena_gate_298297`). Inside (map
+  3_2) Dino's tournament: the fight with Chucky (`arena_chucky_intro_300997`) won with `SBC_CHEAT_DRIVE_AT=<f>:chase`
+  and `SBC_CHEAT_HEALTH=1` (`build/tmp/fightgen.py`), then the Victory Medal and the Rank D Battle License
+  (`arena_won_chucky_303497`, `arena_rank_d_license_305297`). The Info Desk's Leave only leaves the desk.
+- The lobby's door (40, 0, +-0.5) is the way out on foot: "Exit to Nefroburg?" puts Vanilla at the Arena's street
+  door (9.98, -0.2, 74.5, stage [3, 1, 19], "Nefroburg Station Square"). The Trotmobile stays in the Arena: on the
+  town map it is at spot 576 (-4.2, -0.2, 88.3, type 0x802, its +0x34 word 0x12c naming the street door, spot 300),
+  inside the Arena's walls, where no walk reaches (route searches from the door, the north street and the stairs at
+  (-11.5, -4, 84) all stop at walls; the stairs end at a locked door: "Opening doors at random won't do you any
+  good."). The menu book's Map page shows it on the Arena building.
+- The way back is the Arena's garage. CROSS at the street door (from (9, 74.9) facing west): "Enter Nefroburg
+  Arena?" (stage [3, 2, 11]). In the lobby the stairs at about (30, 2, 21.5) climb east to (38, 6, 22.4), and the
+  upper floor runs south and west to the garage, where the Trotmobile stands at (26, 6, 9) with Connie beside it
+  (Vanilla came in there, at (29, 6, 9), on the first visit by Trotmobile, entrance 10). From (29, 6, 9) facing west,
+  CROSS: Board Trotmobile; it drives out through the Arena's tunnel onto Station Square (stage [3, 1, 18], the
+  Trotmobile at the Arena spot) with the destination list open (states `arena_garage_board_308659`,
+  `arena_driven_out_309459`).
+- From Nefroburg Arena, DOWN four (one at a time): Sabbia Desert Exit. The drive ends at the gate with "Exit to Zibala
+  Hill?" and no officer now; Continue (`sabbia_exit_zibala_312659`). The field (area 6, map 1, entrance 10,
+  "Nefroburg - NW Outskirts" on the Map page, then "Zibala Hill") starts at (258.5, -25, 36.4) facing north
+  (`zibala_hill_arrival_313559`). Bandit Trotmobiles roam the hill (the card: "Ruthless Trot riders capture and torture
+  wayfaring merchants"); the drives below ran with `SBC_CHEAT_HEALTH=1`.
+- The way west: north to the road at z 64, west to (186, 64), (150, 76), (100, 84), and into the hill's valley. The
+  valley's corridor north was found by `build/tmp/astar.py` (the field route search): (32.8, -27, 112.6),
+  (31.5, -31, 145.8), (18.9, 167.2), (-3.3, 189.9), (-36.5, -25.9, 189.6), then climbing west (-70.4, -19, 202.7),
+  (-103.6, -14.6, 202.4), (-151.4, -6.9, 201.8), (-184.6, 0.2, 201.5), (-225.1, 5, 234.6). The Map page's scale
+  there is about 1.7 pixels a unit, north up.
+- Fort Raven's wall: the shutter at about (-256, 5, 208), faced north-west (heading -0.77). Driving into it asks
+  "Open and continue?"; Continue: "- Fort Raven, Gate to the Desert -" (state `fort_raven_gate_318780`).
+- Inside, Dudley picks a fight: "Ah c'mon, yer all too weak!", "Eh? You here t'fight me?", Accept. / Act tough. /
+  Back down. (the first taken), the diary's "As soon as I entered Fort Raven, a Trot rider named Dudley picked a
+  fight with me.", BATTLE START (Dudley 615 HP). Without help the Trotmobile loses; won with the chase and the HP
+  cheat from 319560 (Dudley at 0 by 322860), "Winner", "I was able to take down Dudley.". Then Jimmy, "Wussy", thanks
+  Vanilla (Give your name. / Give your reputation., Ask if he's okay. / Blame him. / Ask for food., the first ones
+  taken); "Vanilla like... THE Vanilla? Didn't you beat the Killer Elephants!?". Back to the field at stage
+  [6, 1, 19] (state `fort_raven_after_dudley_324700`).
+- A state saved at 319570, just after BATTLE START, ended every load a moment after "[state] loaded" (exit 127,
+  even with no capture and no cheat); a run that went on from the gate through the same frames was fine, and a state
+  saved at 321960 in that run loads. Not looked into.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
