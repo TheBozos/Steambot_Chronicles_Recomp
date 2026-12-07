@@ -1321,6 +1321,10 @@ Back to Nefroburg, Rosemary's medicine (port only):
   points follows the nearest other machine slot with HP left (re-aimed every frame); within 3.5 it only turns to face
   it. It presses buttons too: L1 and R1 in turn (6 frames each) within 4.5 when the target is in front, and the
   L2 + R2 dash when it is more than 8 away straight ahead.
+- `SBC_CHEAT_DEFEAT_AT=<frame>:<index>[,<frame>:<index>...]` (tests) sets the current HP (+0x18) of a field enemy to 0
+  at that frame. The enemy list is at *(0x58a170), 0x4d0 bytes each, the count at *(0x58a158), numbered as
+  `SBC_TRACE_ENEMIES` numbers them. The game's own code sees the defeat and plays what follows. It is for an enemy the
+  machine's arms cannot reach (Dudley's platform in Eurydika, chapter 9).
 - A run's game process can die with no crash report when the GPU resets: Windows logged LiveKernelEvent 141 (a
   display driver timeout) while three PCSX2 instances ran beside the port, and five runs in a row died right after
   their state load. Run alone, the same run finished.
@@ -2104,6 +2108,69 @@ The license to Chives:
   Sailing, the hotel exit, the wreck's decks, the logbook, the chest and the way back down; the walk and drive cheats;
   the fuel and health cheats; one Trotmobile route search (the wreck) and foot route searches (Great Sailing, the
   station, the inn).
+
+Chapter 9, part 2: Mallow to Eurydika, Dudley's ambush and the Ultimate Trotmobile Championship (port only)
+
+To Eurydika:
+- `SBC_WARP=<frame>:17:1:10` lands in Eurydika at night with Mallow aboard in the Emergency Bed
+  (`eurydika_arrival_mallow_919195`). Driving east into town: "Hey! You in the Trotmobile!" (0x177d), and Dudley
+  fights (120 s, 615 HP). The chase, health and one-hit-kill cheats won it: "Winner", "I won the fight again."
+  (`eurydika_dudley_ambush_920395`, `eurydika_dudley_beaten_921895`).
+- Dudley then bombs from a platform on a tower (field enemy E171, enemy list index 0). His bombing sets 0x1781, and
+  while it is set the Trotmobile cannot park. The chain that ends it: E171's HP at 0 → 0x674540 puts the platform in
+  state 1 → 0x674bb0 → the hot-spring script 0x66bb00 → 0x178b, which clears 0x1781. The machine's arms do not reach
+  him: punches, jumps and bombs lured onto the platform all failed. The walkthrough says to shoot him with a missile
+  arm, which this save does not have.
+- `SBC_CHEAT_DEFEAT_AT=<frame>:<index>` (new) sets a field enemy's HP to 0 at a given frame. The game's own code sees
+  the defeat and plays what follows. With index 0, the platform collapses. "Look! It's a hot spring!" and 0x178b is
+  set (`eurydika_hot_spring_924295`).
+
+Mallow to the school:
+- Parking works only on the spots in the list at *(0x5e1dd0) (0x290 bytes each, position at +0x90). Eurydika has one,
+  at (61.8, -2, -18.9), facing -0.52. CROSS there shows Park Trotmobile / Stay on Trotmobile / Save Data. The drive
+  cheat went to (58, -8), then to the spot. Parking: "Is that the school?", "You unloaded Mallow.", "The Emergency Bed
+  is empty!" (`eurydika_mallow_carried_926745`). Connie's talk follows and is optional. Extra CROSS presses restart
+  it, so CROSS at +10, +55 and +100 frames, then walk.
+- A foot route search to the school door at (28.2, -28.65) took about 49 nodes. Vanilla carrying Mallow moves slowly:
+  `FA_DRIVE=80 FA_CELL=2`. A teleport to (29.1, -1.1, -28.4) facing 3.14 and CROSS goes in
+  (`eurydika_school_door_927565`, `eurydika_school_inside_927965`).
+- A teleport to (30.8, -1.1, -31.0) and CROSS: "There's a ladder. Climb it?", Climb. Upstairs Mallow is put to bed:
+  "...It looks pretty lonely." The choices were left on their defaults. Mallow asks Vanilla to tell his father not to
+  worry. This sets 0x7e1 (`eurydika_mallow_in_bed_928565`, `eurydika_mallow_delivered_930165`).
+- Teleporting from the school to the street broke the camera. Teleports stay inside one room or space; doors and
+  ladders do the rest. Down: a teleport to (30.8, -3.9, -32.6), CROSS, LDOWN held. Out: a teleport to (29.1, -1.1,
+  -30.0) facing 0, then CROSS. Then the walk cheat along the search's path, reversed, to (60.3, -18.4). A teleport
+  there facing 1.57 and CROSS: Board Trotmobile. In the destination list, LDOWN does not move the cursor; DOWN (the
+  D-pad) does. CROSS on Stay (`eurydika_back_aboard_933765`).
+
+The championship:
+- `SBC_WARP=<frame>:9:1:10` (Happy Garland, night). Fennel: "Yo, Vanilla!" He wants Vanilla in the Ultimate Trotmobile
+  Championship. On the "Don't ask any questions" choice, DOWN 4 and CROSS. The card: "At Fennel's suggestion, I entered
+  the Ultimate Trotmobile Championship." Vanilla is in the arena building, stage 9, 2 (M_09_02)
+  (`hg_arena_utc_entered_937465`).
+- Jimmy (from Neuhafen) talks first. Then the Garland Arena Garage menu (Repair/Refuel, Replace Frames, Customize
+  Colors, Exit Garage); repairs are free. CIRCLE leaves it, and the title card follows: "Round 1. My opponent is
+  Jimmy." The chase, health and one-hit-kill cheats won it within 300 frames: "Battle Results: Vanilla wins"
+  (`hg_utc_jimmy_down_940465`).
+- Fennel: he has been waiting to see what Vanilla is made of. Sir John asks about Mallow. "Mallow" is the first choice,
+  and he leaves for Neuhafen to find him (a flower girl with a parrot). The garage again, then "Round 2. My opponent
+  is Fennel."
+- Each round is the same: the garage (CIRCLE leaves), the title card, the arena intro, then
+  `SBC_CHEAT_KILLS=1 python build/tmp/fightgen.py <state> <frame> 16 300 <tag>` (the chase, health and one-hit-kill
+  cheats). Every match ended within 300 to 1,200 frames:
+  - Round 2, Fennel (Blue Thunder): `hg_utc_fennel_down_945465`. Fennel says Schneider is Nefroburg's champion.
+  - Semi-finals, Schneider (Maximum): `hg_utc_schneider_down_948965`. Fennel says Elder won last year.
+  - Finals, Elder, the White Phantom (Requiem): `hg_utc_elder_down_952465`.
+- "You did it! You're the champion!" and the Champion Belt (`hg_utc_champion_954465`). The three result flags 0x186e,
+  0x1870 and 0x1871 are all set after the final.
+- Comfrey (0x670530, the event Ev_0902_BM_KANYU) comes in: "That battle was superb!" He asks Vanilla to join his
+  organization. "Ask who he is." is the first choice. He is a consultant for the Bloody Mantis, a secret society. He
+  offers Vanilla the rank of private and points to the changing room of a store called Fashion Poseur. This sets 0x545,
+  0x7f0 and 0x7df, the end of chapter 9 (`hg_comfrey_recruit_956065`).
+- Cheats and shortcuts used: two `SBC_WARP` stage changes (Eurydika, then Happy Garland, instead of the drives);
+  `SBC_CHEAT_DEFEAT_AT` on Dudley's platform; the chase, health and one-hit-kill cheats in the Dudley fight and the
+  four championship matches; the drive and walk cheats; teleports at the school's door, ladder and way out, and at the
+  Trotmobile; one foot route search (the school).
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's

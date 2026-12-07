@@ -752,6 +752,31 @@ namespace sbc::cheats
                 if (p)
                     ++p;
             }
+        // SBC_CHEAT_DEFEAT_AT=<frame>:<index> (tests): the field enemy at that list index (as SBC_TRACE_ENEMIES numbers
+        // them) brought to HP 0 at that frame; the game's own code sees the defeat and plays what follows. For an enemy
+        // the machine's arms cannot reach (Eurydika's E171, Dudley on his tower, wants a missile arm). Several,
+        // comma-separated.
+        if (static const char *e = std::getenv("SBC_CHEAT_DEFEAT_AT"); e)
+            for (const char *p = e; p && *p;)
+            {
+                unsigned long long at = 0;
+                int index = -1;
+                if (std::sscanf(p, "%llu:%d", &at, &index) == 2 && frame == at && index >= 0 && index < 256)
+                {
+                    const uint32_t enemies = pointerAt(ram, kEnemies);
+                    const uint32_t foe = enemies + kEnemySize * static_cast<uint32_t>(index);
+                    if (enemies && index < readInt(ram, kEnemyCount) && foe + kEnemySize < kRamSize &&
+                        readFloat(ram, foe + 0x14) > 0)
+                    {
+                        writeFloat(ram, foe + 0x18, 0.0f);
+                        std::printf("[sbc:cheats] enemy %d defeated (frame %llu)\n", index,
+                                    static_cast<unsigned long long>(frame));
+                    }
+                }
+                p = std::strchr(p, ',');
+                if (p)
+                    ++p;
+            }
         // SBC_CHEAT_PERIOD=<0..3> (tests): the time of day held every frame (0 morning, 1 day, 2 evening, 3 night), as
         // a PCSX2 cheat's constant write does: the same lighting on both for a reference.
         if (static const char *e = std::getenv("SBC_CHEAT_PERIOD"); e && *e >= '0' && *e <= '3' && !e[1])
