@@ -2008,6 +2008,103 @@ Neuhafen: the arena match, Chives and Mallow, the end of chapter 8 (port only):
   - no input during the two songs;
   - a flag-cheat test at the shack (0x1d7e), discarded.
 
+Chapter 9, part 1: the Float, the wreck at Seagull Beach and the Sailing License (port only)
+
+The chapter list (the Shift-JIS debug strings at 0x540b40) puts chapter 9 ("90") from meeting Chives to the end of
+the Trotmobile tournament, when the Killer Elephants recruit Vanilla. Its flags: 0x7de (the license taken back to the
+Trotmobile, M_01_01 0x6755a0), 0x7e0 (the license handed to Chives, M_14_01 0x66b0e0) and 0x7df (Comfrey of the Bloody
+Mantis after the tournament, M_09_02 0x670530). `build/tmp/mkram.py BASE_BIN OVERLAY_ELF OUT_BIN` copies an overlay's
+PT_LOAD segments into a RAM dump, so `fntext.py` can read the strings and flags of a map that is not loaded.
+
+Leaving the shack and the Float:
+- Door 2 does not open from inside by walking. A teleport to (-29.7, -0.04, 84.4) and CROSS (any facing) goes out
+  (`neuhafen_shack_out_805903`).
+- Great Sailing's remains (check object 60 at (-36.5, 79), radius 2) sit behind a fence and a barrel. A foot search
+  found the way in. The prompt needs the right facing: a teleport to (-35.0, 0, 79.5) facing -1.57, -1.9 or 3.14, then
+  CROSS. "Will you take the Water-Resistant M and Float?", "Heck yes!" sets 0x1d6a (`neuhafen_float_parts_813403`).
+- Port Motors is 5 DOWN from Neuhafen Station in the list. The Garage Shop Menu has Repair/Refuel, Buy/Sell/Develop
+  Frames, Replace Frames, Customize Colors and Exit.
+  - Replace Frames → Body Frames → Water Resistant M (CROSS, then CROSS to skip). CIRCLE → Back Frames (DOWN 5) → Float
+    (CROSS). Exit is 2 DOWN, then CROSS on "Come again." (`port_motors_garage_822503`,
+    `port_motors_float_fitted_829803`).
+  - Not compared with PCSX2: the preview box of the frame list is white, and the new body looks like a pale block in
+    town.
+
+The gate and the inn:
+- Skylark Farms Exit (2 DOWN from Port Motors) is shut at first. The Main Officer (script 0x6790c0, character 148):
+  "Sorry, but I can't let you pass." He tells Vanilla to go kill some time (`neuhafen_gate_closed_834603`).
+- Blue Marine Inn: parking (-14.5, -58.5), a double door at (-23.6, -65.7).
+  - Going in plays the band's scene: they go back to Happy Garland in the morning and will be at the Lobster Inn.
+    "Take care of business." was taken (`blue_marine_band_night_846347`).
+  - Then Connie. "Ask her to go with you." gets "I'll be waiting by your Trotmobile" and sets 0x1d66
+    (`blue_marine_connie_comes_849947`).
+- Leaving the hotel: a foot search exhausted. A teleport to (-22.9, -0.4, -66.3) facing -0.785, LUP held 90 frames (the
+  orange marks show), then CROSS, goes out. Vanilla comes out at (-24.24, -64.37). The walk cheat to the parking stops
+  at the planter, so the path is (-22.4, -61.8), (-21.7, -59), (-19.5, -56.9), (-16.6, -56.4), (-15.6, -57.3).
+- Boarding opens the destination list on the current place, so a lone CROSS parks again. "Stay on Trotmobile" reopens
+  the list. Picking a place drives there by itself. DOWN 6 from Blue Marine Inn and CROSS reach Skylark Farms Exit
+  ((90, -2, 29)).
+- After the inn the gate is open: "Exit to Skylark Farms?", Continue (`neuhafen_skylark_exit_open_857447`). Vanilla
+  arrives at night at (-493, -3, 255.5), stage 13, 1, entrance 12 (`skylark_farms_from_neuhafen_night_861347`).
+
+Seagull Beach:
+- The way back through Skylark Farms, Happy Garland and Egret Brook was not driven. The game's own stage change stood in
+  for it: `SBC_WARP=<frame>:2:1:10` (Egret Brook, the end by the beach, as in chapter 3), then the drive cheat west
+  to (-215, -55): "Continue to Seagull Beach?" CROSS (`egret_brook_to_seagull_prompt_863147`).
+  - `SBC_WARP` to area 1 entrance 10 replays the opening ("Ugh... Too bright..."). Entrance 4 left the machine at
+    (0, 0, 0) and drew nothing. Use Egret Brook.
+- The title card, then Connie: "Seagull Beach... This is where we first met, remember?" and "Looks like the ship is
+  still there." (`seagull_beach_connie_865547`, `seagull_beach_night_867447`).
+- The wreck lies in the water west of the beach. A Trotmobile search (`astar.py`, AS_YWEIGHT=0) went (8, -7) → (-13.4,
+  -28.1) → (-42.8, -26.5) → (-71.6, -26.2) → (-101.5, -26.5) → (-122.8, -47.5) → (-141, -39.7), afloat on the
+  Water-Resistant body (`seagull_wreck_side_868095`). A straight drive stops at x -1.4 on a liftable object.
+- Type 2 checks need the player's own position inside the hit box, and the box sizes are full widths (half on each
+  side). The ship's box 12 ((-145.5, 0.1, -40.6), 5 by 4, turned -0.79) did nothing at (-142.8, -39.7). The drive
+  cheat to (-148.5, -41.3) stopped at (-145.6, -41.7), facing west, and the orange marks showed. "The ship's broken in
+  pieces." "Get off your Trotmobile and enter the ship?" Yes (`seagull_wreck_enter_prompt_868695`). CROSS while
+  driving only changes the camera.
+- Inside, Vanilla is on the lower deck at (-149, -0.8, -39.8) (`seagull_wreck_inside_869895`). A foot search to the
+  Captain's Room exhausted on that deck; it did not find the stairs. A teleport to the walkway at y -3.6 ((-164.2,
+  -48.2)) and a walk into door 196 ((-165.45, -49.43), facing -2.36) went in (`seagull_wreck_captains_room_870495`).
+  Door 198 ((-158.5, -37.5)) leads to a cabin with a bed.
+- The Captain's Room:
+  - The logbook (box 23 at (-168.55, -3.6, -53), 1 by 1) needs Vanilla inside that box. Walking stops at the desk.
+    A teleport to (-168.55, -3.6, -53.0) opens it: "There's a logbook on the desk.", Read it, three pages
+    (`seagull_wreck_logbook_page1_871895`). Reading it sets 0xbeb. This was a side run; the run that went on took
+    the chest without reading the logbook.
+  - The license is in the chest (kind 1260 at (-170.3, -3.6, -50), facing +x). A teleport to (-169.1, -3.6, -50.0),
+    LUP for 2 frames, CROSS: Item "Sailing License" obtained! (`seagull_wreck_sailing_license_872295`). The license is
+    item 0xe7.
+  - 0x6755a0 (getting back aboard) sets 0x7de only if the item count of 0xe7 (0x15aef0) is above 0. Getting back
+    aboard without the chest leaves 0x7de clear.
+- Back to the Trotmobile: a teleport down to (-147.07, -0.8, -39.56). The ship's record (270 degrees) wins while
+  Vanilla faces west. LRIGHT for 5 frames, then LUP for 1 frame, turns her to about 1.9 rad (east, the record's 90
+  degrees with a width of 100). Then "Get back into your Trotmobile?" Yes sets 0x7de
+  (`seagull_wreck_license_aboard_873495`).
+  - The teleport cheat's facing does not take here: the player's ry (+0x24) stays where it was. The stick turns
+    Vanilla about 1 rad a frame toward its direction.
+
+The license to Chives:
+- `SBC_WARP=<frame>:13:1:12` (Skylark Farms, the Neuhafen gate). The drive cheat into the 6 by 6 box at (-504, 255.5)
+  gives "Enter Neuhafen?", Enter (`neuhafen_back_with_license_878095`). Entrance 15 put the machine at (201, 32)
+  instead.
+- The list opens on Skylark Farms Exit. UP 7 and CROSS drive to Neuhafen Station. Park, then the walk cheat by the
+  chapter-8 path to door 2 at (-29.1, 84.3). The orange marks show; CROSS goes in
+  (`neuhafen_shack_door_license_885695`).
+- Chives: "You found the Sailing License!" This sets 0x7e0 (`neuhafen_chives_license_886895`). She thanks Vanilla.
+  All that is left for her is to save enough money to rebuild the ship.
+- Sir John comes in: "Oh, Vanilla! This must be the broken down old shack you told me about!" He is Mallow's father
+  and has heard that Mallow is here. While searching for Mallow, he heard that an organization is out to kill him
+  (`neuhafen_sir_john_889695`).
+- He asks Vanilla to take Mallow to Eurydika, to a place that has closed down. "Agree to take him." (of that /
+  Charge for the service.) He gives an Emergency Bed to attach to the Trotmobile. Vanilla is to tell him when ready.
+  This sets 0x90d (`neuhafen_eurydika_errand_892695`, still night).
+- Cheats and shortcuts used: two `SBC_WARP` stage changes, Egret Brook (instead of the drive through Skylark Farms,
+  Happy Garland and Egret Brook) and Skylark Farms (back to the Neuhafen gate); teleports at the shack door, Great
+  Sailing, the hotel exit, the wreck's decks, the logbook, the chest and the way back down; the walk and drive cheats;
+  the fuel and health cheats; one Trotmobile route search (the wreck) and foot route searches (Great Sailing, the
+  station, the inn).
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
