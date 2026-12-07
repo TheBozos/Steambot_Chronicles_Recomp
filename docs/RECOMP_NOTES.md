@@ -1803,6 +1803,211 @@ Happy Garland to Dandelion's shop: the night at the inn, the drive with Basil, t
   - a teleport onto the shop's porch;
   - the walk cheat.
 
+Happy Garland, chapter 8: Basil home, dinner with Savory, Marjoram's news (port only):
+- Chapter 8 is the debug line "80." (Shift-JIS at 0x540b40..0x540e40): from meeting Dandelion until meeting Chives in
+  the port town. Its flag 0x7dd is set by 0x66c8e0 in M_14_01 (Neuhafen, area 14); 0x681e20 also sets it, among many
+  flags at once (a debug jump, not a scene).
+- Leaving the shop: "(Ask him something?)", DOWN four times and CROSS: "Don't ask him anything."
+  (`dandelion_shop_free_556203`). The door (object 57 at (-283, -39, 192.1)) opens only when faced squarely: the
+  teleport cheat to (-283, -39, 192.8), facing pi, then CROSS (`dandelion_porch_out_557603`). A foot route search
+  leads from the porch down to Basil at the Trotmobile (`dandelion_basil_at_trotmobile_557679`).
+- The chapter 7 road reversed with the drive cheat (one stuck point near (-261.3, -136.8) skipped); at (-268.7, -291)
+  "Enter Happy Garland?" (`area15_exit_with_basil_570503`, `happy_garland_eurydika_gate_basil_571603`).
+- Lobster Inn (UP three times in the list): Basil's scene sets 0x1073 and 0x10a3
+  (`lobster_inn_back_with_basil_574603`). A foot search leads from the parking to the door (`lobster_inn_door_574891`,
+  (99.4, 92.3)).
+  - The door's script 0x6affd0 tests 0x7d9, 0x106f, 0x1070, 0x1073 and 0x1074. The door is diagonal: facing it and
+    CROSS did nothing, the walk cheat into the doorway (100.6, 93.6) went in.
+  - 0x6a8400: "Thanks for the assist. You're a decent guy." (sets 0x1074, `lobster_inn_basil_thanks_576091`). Savory
+    asks Vanilla to dinner; "Play it cool." (the first of five). She will wait at the Riverside Hotel Restaurant this
+    evening (`lobster_inn_savory_invite_577291`).
+  - The sleep refusals give the chapter's order (pointers at 0x3e8568..0x3e8580): meet Savory, talk to Marjoram, head
+    for Neuhafen.
+- Out of the inn: the teleport cheat to (100, -0.8, 93.1), facing -2.356, and CROSS open the door from inside.
+  Riverside Hotel is DOWN three times; the Trotmobile parks at (7, 216) (`riverside_hotel_parked_582991`; still day,
+  period 1).
+- The restaurant is closed by day. The waiter's scene 0x6a6610 runs from section-transition record id 0x40 (at
+  0x73a620, lobby 0xbb8 to restaurant 0xbbd), marker 64 at (6, -2, 185.6) by the menu board
+  (`riverside_lobby_restaurant_door_583631`).
+  - `SBC_CHEAT_PERIOD=2` did not open it. A real map change did: Sabbia Desert Exit (DOWN six times; Garland Arena is
+    in the list now), "Exit to Alcazar de Condor?" CROSS, then the drive cheat back into the gate ((262, 157), (263.5,
+    162)): period 2 (`happy_garland_back_evening_590791`).
+  - In the evening (Riverside Hotel is UP six times from there) the lobby route ends at (4.2, 185.5)
+    (`riverside_lobby_evening_597391`); the walk to (5.6, 190.3) and CROSS start the dinner (0x10aa,
+    `riverside_dinner_waiter_598091`).
+- The dinner: CROSS on the first answer each time ("Be polite.", "Order something expensive.", "Focus on the bad.",
+  the band questions). It ends at night by the river (period 3, entrance 20, `riverside_night_band_talk_603491`).
+  0x6a53a0 follows: Sir John passes by, and 0x7f1 and 0x1075 are set (`riverside_after_dinner_night_609491`).
+- The Trotmobile menu had kept its cursor on Save Data: the save screen opened twice and was left without saving. UP
+  twice before CROSS picks Board Trotmobile.
+- At the inn (`lobster_inn_night_after_date_619491`) Marjoram waits upstairs in the room. A foot search with
+  FA_GY=-6.8 found the stairs ((95.7, -1.2, 101.75), (102.3, -3.5, 104.5), (106.4, -6.2, 104.6), (108, 103.6)); the
+  walk cheat to (103, 101.5) opens the room. His 0x69c680 sets 0x107a: the next gig is in Neuhafen, on Don Puccini's
+  new ship, leaving from Happy Garland Station tomorrow morning (`lobster_inn_marjoram_gig_622147`).
+- The bed: the walk cheat to (100.5, 100.9), CROSS, "Sleep until the morning."
+  (`lobster_inn_morning_neuhafen_625347`). Leaving the room: the teleport cheat to (103.4, -6.8, 100.8), facing
+  1.5708, then CROSS.
+
+Happy Garland: the station, St. John's Ward and the missed train (port only):
+- H. Garland Station (`garland_station_park_menu_633047`): the hall is entered by the walk (-75.6, 156.9), (-77.7,
+  -1.7, 159.96), (-80.3, 160). Its scene 0x69b8f0 (record id 0x4b, section 0xfd7 to 0xfd2): "You're late!"
+  (`garland_station_band_late_636679`). It sets 0x107d, and nothing more happens
+  (`garland_station_after_talk_639679`):
+  - the Ticket Seller at the platform gate west of the hall (0x6b9370) says no train leaves any time soon;
+  - 0x69b8f0's later branches test 0x1076 and 0x107c (Sir John) before the train scene 0x699390.
+- St. John's Ward (DOWN three times from the station) parks at (62, 38) (`st_johns_ward_park_menu_648479`).
+  - The receptionist nurse (character 162, event record at 0x72ce14, spot 83 at (72, -0.6, 51.1), script 0x698d30)
+    answers only from (72, -0.6, 49.2), facing 0, walking into the counter: "I want to see Sir John...". The
+    director's room is on the 3rd floor, at the back (`st_johns_nurse_650471`).
+  - Extra CROSS presses reopened her menu, and a state saved in that dialogue crashes on every load at about +10
+    frames (the known GPU hang: nvlddmkm 153 and Display 4101 in the System log). It is kept as
+    `repro_crash_after_load_nurse_dialogue_650591`; the route was redone from the state before.
+  - Foot searches with FA_GY reach 2F (y -4) and 3F (y -7.4) by the stairs at the west end (x 51 to 52)
+    (`st_johns_third_floor_651431`). The walk cheat to (77.5, 44.6), (79, 44.2), (79, 41.5) enters the director's room
+    (`st_johns_director_room_652331`). Sir John's scene sets 0x1076 (`st_johns_after_sir_john_657131`).
+  - Out: the teleport cheat to (79, -7.4, 42.2), facing 0, and CROSS. The search down drifted east, so it went in two
+    legs: to the stairs, then to the exit (63.84, -0.21, 40.45).
+- D: filled up during these searches (thousands of 36 MB node states). About 160 GB of fa_*/as_* states were deleted;
+  one named state copied at that moment was truncated (15.6 MB) and deleted. `footastar.py` now counts a child only
+  with a full RAM dump.
+- Station again (UP three times); it is morning. The same walk starts 0x699390 (`garland_station_train_scene_664667`):
+  - "Finally! The train's about to leave." It leaves without Vanilla: Basil says he will have to walk to Neuhafen;
+  - "Mention Sir John's concern." (0x107e), "Thank Connie." (of that / Suggest Savory instead.) sets 0x1082, the sheet
+    music is given (0x1920, 0x1921), and 0x2245 is set. Connie waits by the Trotmobile and rides along
+    (`garland_station_after_train_667367`).
+- The town list now has "Neuhafen Exit" ("To Neuhafen and Skylark Farms"), DOWN eight times from H. Garland Station:
+  "Exit to Skylark Farms?" CROSS (`happy_garland_neuhafen_exit_672067`).
+
+Skylark Farms: Dudley's gate and the letters (port only):
+- Area 13, arrival at (285, -1, 0) in the morning (`skylark_farms_arrival_672967`); the Neuhafen exit is at the west
+  end, about (-503, 247). y is negative upward: the canals' floor is y 2.5, the high ground y -9 to -11.
+- The crossing (`astar.py`, AS_JOBS=2): the first search hit a wall along x -34 (z 51 to 139), another stalled near x
+  -190 (`skylark_farms_north_road_674632`), and searches on the canal floor stayed in it. From the high ground (the
+  drive cheat to (56.8, 85.9), `skylark_farms_high_ground_674667`), AS_MAXY=0.5 (bridges allowed) crossed a bridge
+  near (-30, -1, 105) to (-165.9, -9.1, 99.7) (`skylark_farms_west_road_675955`); near x -420 the road dips, so the
+  search went on without the limit from its nearest node.
+- Dudley's black and red Trotmobile blocks a palisade gate (character 14 at (-419.5, -1, 178.5); record char 0x0e,
+  object 60, handler 0x1a33c0, script 0x665e90). The farmers: "Some jerk in a Trotmobile is blocking the way".
+  - Talk from the Trotmobile works within about 3.5 units, facing him (LUP+RDOWN or LDOWN+RUP turns in place, about
+    0.08 rad a frame). "Hey, you're the guy I fought at Fort Raven!" Vanilla gets Dudley's Letter for Aloe (0x12c3,
+    `skylark_dudley_letter_678514`, `skylark_dudley_gate_after_letter_679214`).
+- The Small Farm parking (-250.5, -11, 113), by a search drive (`skylark_small_farm_679832`). Parking starts a scene
+  with Pete, a boy with an errand for Vision Ranch (`skylark_small_farm_on_foot_681532`).
+  - Aloe (character 11 at (-235.4, -13.2, 70.5), script 0x667350): a foot search to her house (FA_GY=-13.2), the walk
+    cheat to (-235.4, 71.2), CROSS, "Give her Dudley's letter?" Yes. She gives Aloe's Response and sets 0x12cd
+    (`skylark_aloe_give_letter_682720`, `skylark_aloe_response_683620` saved mid-dialogue,
+    `skylark_small_farm_board_687020`).
+- Back at the gate by the drive cheat: "Give him Aloe's Response?" Yes (`skylark_dudley_give_response_690470`). Then
+  "Reprimand him." (of that / Mock him. / Sympathize with him.), a diary page, and BATTLE START: 120 s, Dudley at 592
+  HP (`skylark_dudley_battle_start_691670`).
+- The chase and health cheats (`fightgen.py`) landed one hit in 120 s. With `SBC_CHEAT_KILLS=1` (other machines held
+  at 1 HP) Dudley was down at 692420: "Winner", "...No fair. My arm part broke." 0x12ca and 0x12c4 are set, and the
+  gate is open (`skylark_dudley_beaten_gate_open_693820`).
+- A search drive past an inner palisade to (-503.5, -3, 251.3) (`skylark_neuhafen_exit_695911`), then the drive cheat
+  north to (-503, 262): "Enter Neuhafen?" (`neuhafen_enter_prompt_696311`).
+
+Neuhafen: Strand Pier, Chives's shack, the concert on the ship and Jake (port only):
+- CROSS: the town card, "This is Neuhafen." (`neuhafen_arrival_697411`). Connie sends Vanilla to Strand Pier. List:
+  Strand Pier, Port Motors, Skylark Farms Exit. It ignores presses for about 120 frames after it opens, and CROSS spam
+  picked Skylark Farms Exit once. From 697711: CROSS at +10, UP at +200 and +225, CROSS at +260. The Trotmobile drives
+  to the Strand Pier parking (-103.5, 1.8, -70) (`neuhafen_strand_pier_park_menu_701011`); Connie: "Wow--a concert
+  onboard a ship!" (`neuhafen_strand_pier_connie_701711`, `neuhafen_strand_pier_on_foot_703211`).
+- Chives's shack. The Port District's card at (16.5, -3.7) freezes Vanilla for about 300 frames, so the foot search
+  saw no movement and stalled; it was restarted past the card (`neuhafen_port_district_705159`). The walk cheat ends
+  at (-29.25, 82.86) (`neuhafen_shed_door_706811`).
+  - CROSS there talks to the Man in the Way (character 147 at (-29, 83.5), script 0x67aa70), who sits in front of door
+    2 ((-29.1, 84)): the talk wins from every spot tried. Side door 146 (-33.8, 83.8) is behind crates and a fence.
+  - The door table (M_14_01) is at 0x6a9278: 0x74-byte records [id, c1 (required flag), c2], then entries A and B
+    (handler, marker, from and to section, ..., script) and a fallback. Door 2 has c1 0x1d7e, c2 0x1d62, and the
+    fallback 0x670610, which starts Chives's 0x66fee0 ("What are you doing there, y'bilge rat?"; sets 0x1d62). Door
+    146 runs 0x66dd30 (Mallow) from marker 149 and 0x66c8e0 (the wreck; sets 0x7dd) from marker 148.
+  - The cause is story order. The map's init 0x681e20 clears 0x1d7e while 0x1de6 is clear; with 0x1de6 set, 0x1d7e
+    is set at the shack and the man is gone (seen after the arena). 0x1de6 is set by M_14_02's 0x666930 (read by
+    copying m_14_02.elf into a RAM dump), where Jake is arrested: "You've gone too far, Jake." The concert and the
+    arena match come first.
+  - A test set 0x1d7e with `SBC_CHEAT_FLAG_AT` at the door. It skips content, so it was deleted and not used.
+- The ship: the walk cheat along the jetty to (-160, -88) (the gangway's railing stops a straight walk), then a foot
+  search with FA_GY=-2.5 up to the deck (-171, -2.5, -91.9). Walking on toward the ship's map link (-178, -7.5, -55)
+  starts the band's scene; CROSS took the first answers (`neuhafen_ship_band_707719`,
+  `neuhafen_ship_after_band_711169`).
+- The concert: Marjoram (character 904 at (-173, -2.5, -97.3), script 0x67a580), talked to from (-173, -98.4) facing
+  north. "Are you ready to play?" "Stop practicing.", the instrument (0x1d52; the harmonica, SQUARE), "Are you ready?"
+  Yes. The songs ran with no input, booed: "Finished playing song No. 1." (`neuhafen_ship_concert_song1_725969`), "Are
+  you okay for more?" Yes, song 2 (`neuhafen_ship_concert_song2_734669`), then No (DOWN at +5, CROSS at +40) sets
+  0x1d53. Night, entrance 20: the band stays at the Blue Marine, and the city cannot be left for now
+  (`neuhafen_ship_after_concert_night_737869`).
+- Jake waits on the jetty (talk 0x679170; threat 0x670690). The walk cheat stuck at the deck railing, and a search
+  with FA_GY failed (its height penalty kept it off the raised platform), so the climb was reversed in short legs,
+  with two small searches round the bodyguard at the platform's stairs; then (-156.8, -83.2), (-157.7, -81.6) and
+  CROSS (`neuhafen_jetty_jake_739753`). He wants a fixed match: "You'd best be at the arena tonight." CROSS took the
+  first answers ("Get offended", "Accept his offer", "Insult him"); 0x1d55 is set
+  (`neuhafen_jake_threat_done_741603`).
+
+Neuhafen: the arena match, Chives and Mallow, the end of chapter 8 (port only):
+- Back aboard at Strand Pier, the night list opens on Strand Pier (`strand_pier_destination_list_night_744903`): DOWN
+  four times (at +130, +170, +210, +250) and CROSS at +300 pick Neuhafen Arena. The Trotmobile drives to the arena's
+  door (about (-92.5, 111.5)): "Enter the Neuhafen Arena?" Heck yes! (`neuhafen_arena_enter_prompt_749703`). The card
+  recalls Jake's threat: "Should I go through with it or not?"
+- Inside (M_14_02) Vanilla is on foot by the Trotmobile, whose parking object is at (65, 0, 22)
+  (`neuhafen_arena_garage_750903`).
+  - The receptionist is character 102 at (57.8, 0, 47.5) (script 0x66bba0). Talking to her from (57.8, 45.6), facing
+    north, sets 0x1de3 and 0x1de4: "It's almost time for the match." The Trotmobile is then taken to the stage
+    (`neuhafen_arena_receptionist_752403`).
+  - The gladiator mechanic (character 103, 0x66b4e0) offers repairs; the bartenders and sailors are the bar's
+    regulars.
+- The match: Rank D, Jimmy the Weakling on the Olive Tortoise (`neuhafen_arena_jimmy_fight_754403`).
+  - Won with the drive cheat's chase and the health cheat (no one-hit kills), in about 3000 frames: "Winner", "I
+    ignored his threats and won." (`neuhafen_arena_jimmy_won_757403`).
+  - Throwing the match was not tried.
+- After the win, 0x666250: Jake, "Ohhhh you're in a world of trouble, kid." "Tell the truth." (of that / Make
+  excuses. / Keep your pride.) Then 0x666930: Don Puccini stops him, "You've gone too far, Jake.", and has him taken
+  away. The GlobeTrotters are safe, but should stay in town. This sets 0x1de6 (`neuhafen_arena_jake_arrested_759803`).
+- Out: the walk cheat to (63.4, 22) at the Trotmobile, then CROSS: "Neuhafen Arena", Board Trotmobile / Play
+  Instrument / Save Data. Boarding leaves for the Port District, at (-96.5, 107.5) (`neuhafen_arena_exit_763803`).
+  - The list opens on the current place (Neuhafen Arena), so a lone CROSS picks it again. UP four times gives Strand
+    Pier.
+  - "Stay on Trotmobile" in a parking's menu reopens the list.
+- The shack is nearer to Neuhafen Station, at the parking (21, -0.2, 47) (`neuhafen_station_park_menu_775403`).
+  - The list order: Neuhafen Station, Blue Marine Inn ((-14.5, -0.2, -58.5)), Strand Pier ((-103.5, 1.8, -70)), Faro
+    Lighthouse, Neuhafen Police, Port Motors, Neuhafen Arena, Skylark Farms Exit.
+  - On foot, a short search west of the station found (18.3, 44.6), (15.4, 45.4), (12.9, 45), (12.9, 42.3), (11.9,
+    39.8), (10.2, 37.3), (7.3, 37.2), (4.8, 38.8), (1.9, 39.4) and (0.1, 41.3). A wall stops the straight line.
+  - From there the earlier Port District search's path leads north, by (-4.6, 49.4), (-12.8, 56.5), (-17.4, 70) and
+    (-22.2, 77.6), to (-29.25, 82.86). The walk cheat stopped once at (-21.65, 76.95) and went on by (-23.5, 76.6).
+- At the shack the Man in the Way is gone, and 0x1d7e is set. CROSS facing door 2 does nothing: the doors open on
+  contact.
+  - Walking into door 2 ((-29.1, 84)) starts 0x66fee0. The flower seller turns out to be Chives: "It's me, Captain
+    Ciboulette." "Mallow's inside." "Don't recognize her." was taken (the first), and 0x1d62 is set
+    (`neuhafen_chives_met_782103`).
+  - Walking into door 2 again enters the front room (`neuhafen_shack_inside_785103`). Use no CROSS there: it only
+    talks to Chives again.
+- Door 146 ((-33.75, 83.83)) faces -2.36, at 45 degrees. Its two entries name the camera points 149 (Mallow's room)
+  and 148 (the front room).
+  - From the front room, the walk cheat to (-33.8, 83.2) goes in and starts 0x66dd30: Mallow, "...Who's there?"
+    (`neuhafen_mallow_reunion_792003`).
+  - CROSS took the first answers (Vanilla. / Mallow. / Not sure.; Start from the beginning. / ...). Mallow tells
+    Vanilla who he was, then falls asleep. This sets 0x1d63.
+- Leaving his room, a walk straight north stops at the doorway. A diagonal walk through it ((-34.8, 83), (-33.4,
+  84.2), (-32.6, 85)) goes out and starts 0x66c8e0.
+  - Chives: "Sorry, I couldn't help but overhear your conversation." She tells of the night the engine room exploded
+    past Seagull Beach.
+  - She asks a favour: "Accept." (the first) sets 0x1d6f. Vanilla is to bring the Sailing License from the Captain's
+    Room on the S.S. Juniper-Berry, with the Float and the Water-Resistant frame from her Trotmobile next to the
+    shack.
+  - This sets 0x7dd (the end of chapter 8), 0x1c85 and 0x1cac (`neuhafen_chives_overheard_800203`,
+    `neuhafen_chapter8_end_804203`).
+- Other problems: SELECT as padding in a pad script opens the big map (press it again); `astar.py` now needs both the
+  .bin and the .state of a run; the walk cheat sticks at railings and lampposts (extra waypoints, short searches).
+- Cheats and shortcuts used:
+  - the walk and teleport cheats; the drive cheat, with the fuel and health cheats;
+  - `SBC_CHEAT_PERIOD` (a test only; a real map change made the evening);
+  - Trotmobile route searches (Skylark Farms) and foot route searches (the porch, the inn, the hotel, the station, the
+    hospital, Aloe's house, the Port District, the ship's deck and the way down, Neuhafen Station);
+  - the chase, health and one-hit-kill cheats in the Dudley fight;
+  - the chase and health cheats in the arena match;
+  - no input during the two songs;
+  - a flag-cheat test at the shack (0x1d7e), discarded.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
