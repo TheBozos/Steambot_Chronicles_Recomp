@@ -245,6 +245,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-station-hotel-fennel.png" width="400" alt="Connie stands before Fennel, seated at a table in the Station Hotel's restaurant: It has nothing to do with you! I just wanted to write my own music!">
   <img src="docs/screenshots/2026-12-06-lobster-inn-concert.png" width="400" alt="The band plays on the Lobster Inn's stage, with Connie on guitar and the crowd standing among the tables, and the rhythm lanes on the right.">
   <br><sub>2026-12-06: the band's first concert. Connie finds Fennel in the Station Hotel's restaurant, but he will not come back (left). At the Lobster Inn Connie takes the guitar, and Marjoram starts the evening's show, with Vanilla on harmonica (right). The rhythm part was left unplayed, so the crowd boos, but the story goes on: Vanilla will drive Basil to Dandelion's shop tomorrow. Played on the port only, with the walk cheat and route searches (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-dandelion-meets-basil.png" width="400" alt="Vanilla and Basil stand before Dandelion in his log workshop, a double bass between them and violins on the wall: Ah, I see. Well, my name is Dandelion.">
+  <img src="docs/screenshots/2026-12-06-dandelion-workshop.png" width="400" alt="Dandelion in his apron beside a bench of violins: ...Crafting instruments is a lot more relaxing than performing music.">
+  <br><sub>2026-12-06: the end of chapter 7. After a night at the inn, Vanilla drives Basil out by Eurydika Exit and up a cliff road to Dandelion's shop, and Dandelion meets them (left). Upstairs, Vanilla talks with Tonio, the assistant. Dandelion fixes Basil's bass and loads it into the Trotmobile. Basil leaves, and Dandelion stays with his instruments (right). Played on the port only, with the drive, walk and teleport cheats and route searches (see the notes).</sub>
 </div>
 
 ## Building
