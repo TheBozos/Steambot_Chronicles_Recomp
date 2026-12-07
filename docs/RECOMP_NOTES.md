@@ -1730,11 +1730,78 @@ Happy Garland: Fennel at the Station Hotel and the band's first concert (port on
   - Vanilla gets the GlobeTrotters plate. The diary's page closes the first live performance.
   - It is night (period 3), and Vanilla is back in the inn, entrance 21
     (`lobster_inn_night_after_concert_521122`).
-  - Next: sleep (now allowed), then drive Basil to Dandelion's shop (area 15, whose scene 0x66a760 sets 0x138a, then
-    0x668140 sets 0x7da: chapter 7).
+  - Next: sleep (now allowed), then drive Basil to Dandelion's shop (area 15, where Tonio's talk 0x66a760 sets 0x138a,
+    then 0x668140 sets 0x7da: chapter 7; see the next part).
 - An earlier guess, corrected: 0x734330 is not a map 9 entrance table. It is the show's result callbacks.
 - Cheats and shortcuts used: the walk cheat, two foot route searches (the hotel and the inn's parking), and no input
   during the song.
+
+Happy Garland to Dandelion's shop: the night at the inn, the drive with Basil, the end of chapter 7 (port only):
+- The night: the bed upstairs now offers "Sleep until the morning." / "Sleep til morning (w/ lobster: 20UR)." / Cancel.
+  The first sets 0x1072, and the morning starts at the inn's entrance 18 (`lobster_inn_bed_sleep_here_527532`,
+  `lobster_inn_morning_529032`). Downstairs, Savory says Basil is waiting at the Trotmobile.
+- The Trotmobile: CROSS works only on its parking object (type 0xa at (116, 80.5)), so walk into it first. Basil
+  boards with Vanilla. The town list scrolls past the six names on screen: Lobster Inn, Happy Bakery, H. Garland
+  Station, Riverside Hotel, GTW Factory, St. John's Ward, Memorial Park, City Motors, Sabbia Desert Exit, Eurydika
+  Exit, Martlet Falls Exit. Eurydika Exit leads to area 15, entrance 10, at (-267.5, 0, -285)
+  (`trotmobile_basil_destinations_536486`, `trotmobile_to_eurydika_exit_537236`, `area15_arrival_541236`). One DOWN
+  too many picks Martlet Falls Exit (area 22).
+- Area 15's high road. The shop stands on a plateau at y -36, about 470 units north of the arrival. The road to it:
+  - first a narrow cliff trail with a fence over a gorge (x -261 to -283, z -184 to -135, y -6 to -8);
+  - then west to (-322, -5, -139), and north along x -350 to -366 (z -116 to 24, climbing to y -12);
+  - then back east to (-323.5, -10.5, 40), and up by (-341, -19.5, 100), (-341, -26, 131) and (-335, -32, 151) to
+    (-312, -36, 175).
+
+  The other ways the searches tried are dead ends:
+  - the river canyon along x -350 (y -3) ends below the plateau at a waterfall;
+  - Pipit Cemetery's parking (-150, 0, -236.5) is not on the way.
+
+  The area's touch volumes helped to find the road: their centres trace it, though not its height. States:
+  `area15_ramp_n41_541866`, `area15_road_n10_542096`, `area15_road_n42_542943`, `area15_workshop_road_543691`.
+- At the shop, the Trotmobile's spot is map object 40 at (-302, -36, 182.5). Driving onto it (the drive cheat to
+  (-304, 180), then (-301, 185)) and pressing CROSS opens "Dandelion's Shop": Park Trotmobile / Stay on Trotmobile /
+  Save Data. Parking sets 0x1389, and Basil runs into the shop calling "Dandelion!"
+  (`dandelion_shop_arrival_544191`, `dandelion_basil_inside_545691`).
+- The shop is a log house on stilts with three floors (doors at x -283, z 192.1, at y -39, -42.4 and -45.8). The
+  ground under it (y -37) has no way in. The shop floor's door is on the porch at y -39, up the outside stairs: the
+  test route teleported onto the porch (-283, -39, 190.6) and walked north into the door
+  (`dandelion_meeting_546847`).
+- The meeting: "It's been a while, Basil." Dandelion introduces himself, asks about Connie, and finds the neck of
+  Basil's bass a little bent. He asks Vanilla about his memory and his pendant. CROSS took the first answer each
+  time (Be positive. / Try to remember where you were. / Shrug.). Vanilla gets "Letter from Dandelion", and
+  Dandelion says "Just give me a minute..." (`dandelion_letter_549247`, `dandelion_free_551647`). Dandelion
+  (character 906) has nothing more to say yet.
+- Tonio, the assistant (character 103), is upstairs at (-277.5, -42.4, 196.5). His event entry (character 0x67, type
+  0x86, id 0x40) runs 0x66a760, and that talk sets 0x138a. Its other lines ("Dandelion went to Alcazar de Condor.",
+  ...) belong to later chapters.
+  - The way up: (-279.3, 196.9), (-281.4, 197.9), (-283, 195.6), then the inner stairs by (-284.3, -40, 197.3) and
+    (-282.7, -40.8, 199.3), then (-280.6, -42.3, 198.9) and (-277.1, -42.4, 194.7) (`dandelion_upstairs_553803`).
+  - The talk: "I'm Tonio, the assistant here." His menu is I want to know about Dandelion. / What do you make here? /
+    What is it you do, exactly? / I'm satisfied with my knowledge. Only the last one ends the talk.
+  - The menu appears only after a CROSS on the second line. From the state at 554103 (the line on screen): CROSS at
+    +10, DOWN at +60, +72 and +84, then CROSS at +100 and +150. A CROSS too early, or held on, picks the first
+    question again.
+- The end of chapter 7 is 0x668140. It does nothing until 0x138a is set, and nothing after 0x7da. Walking back to the
+  stairs starts it. The trigger is most likely volume 10 (2 units at (-281, -41.5, 199), at the top of the stairs),
+  since the record at 0x67d6c0 pairs id 0xa with 0x668140. Back downstairs:
+  - "Thanks, Dandelion." Basil asks whether he would come back to the band, and Dandelion tells them to have a little
+    confidence. He loads the bass into the Trotmobile, and Basil leaves.
+  - This sets 0x7da, 0x1390, 0x139c, 0x13a1 and 0x13a2. Dandelion stays behind: "...Crafting instruments is a lot
+    more relaxing than performing music." (`dandelion_bass_fixed_555003`, `dandelion_chapter7_end_555703`).
+- A crash that blocked the driving searches, the GPU hang from the Nefroburg walk searches. The game ends with exit
+  code 127 in bash, 0xC0000409 (a fail-fast) in Windows, and no crash report. Its log ends at the state load. The
+  System log shows a display driver reset at the same time (nvlddmkm 153, Display 4101), so it is the open hang below,
+  not a new bug.
+  - `build/tmp/as_dd12/n53.state` with `c53_7.txt` (both sticks down and up, then forward) died on every run.
+  - Driving searches in area 15 hit it often with four runs at once, and less with two (`AS_JOBS=2`).
+  - `astar.py` now counts a child that dies four times as one that did not move, instead of stopping.
+- Cheats and shortcuts used:
+  - fuel and health cheats on the drive;
+  - the drive cheat;
+  - three driving route searches (arrival to the cliff trail, then the west road, then the plateau);
+  - a foot route search;
+  - a teleport onto the shop's porch;
+  - the walk cheat.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
