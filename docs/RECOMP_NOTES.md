@@ -2893,6 +2893,70 @@ Cheats and shortcuts used:
 - Probes: `SBC_WATCH` on the event's words and Connie's mode, `SBC_TRACE_ENEMIES`, and RAM dumps.
 - The detours listed under the missteps.
 
+### Chapter 10, part 11: Marjoram's repairs, the duel with Savory on the lake, and the chase to Martlet Falls
+
+This part plays from the airship's wreck, where part 10 ended, to the start of the canal chase in the city
+downstream of Martlet Falls.
+
+Marjoram, at the wreck:
+- Talking works from inside the Trotmobile: CROSS talks to the nearest person in front. Straight on, that was Basil
+  ("Savory..."). A short turn to the left (left stick up and right stick down for 12 frames) faced Marjoram.
+- The talk scripts in the map's character records:
+  - Marjoram is character 904, script 0x664880;
+  - Basil is 903, script 0x664800;
+  - Bergamot is 916, script 0x664780 ("Aww... It's over...").
+- Marjoram: "You have to stop Savory!" HP and FP fully recovered. "Savory's in a different Trotmobile than usual. You
+  should power yours up, first." Her Garage Menu (repairs at no cost, Replace Frames) was closed unchanged with CIRCLE:
+  "Please stop her!" (`crash_site_marjoram_repair_1319225`).
+- The Sage of the Lake (0x66c060) sets 0x53c and opens a garage too. He wasn't visited.
+
+The way to Savory:
+- The map's volumes (*(0x573200), 0x60 each) give the next event: volume 28 at (-295, -5, 901.8), 30 by 60, handler
+  0x668cb0. It needs 0x190d set and 0x7ee and 0x190e clear, and starts with "Savory!".
+- Fences and the lake shore close the wreck's pocket to the west. The R2 jump over one fence only led to the next.
+- The route search (`astar.py`, seven expansions) found the way, along z ≈ 955. The drive cheat then drove it from
+  the saved state: (-149.9, 909.4), (-171, 931.6), (-193.1, 954.8), (-226.3, 955.6), (-259.5, 956.3), (-282, 932),
+  (-292, 905). The scene starts at (-295.5, 911.5) (`lake_savory_scene_1321225`).
+
+The duel on the lake:
+- "Stay out of this, Coriander." "Snap out of it, Savory! You're not a bad person!" "You don't know anything about
+  me." Then the diary: "Savory challenged me to a duel." BATTLE START, 120 seconds, on the lake.
+- Savory's machine is slot 3 of the machine list (0x58f690), with 437 HP. She is in the pink Bloody Mantis
+  Trotmobile.
+- Three tries from the battle's start:
+  - no input: lost in about 25 seconds. "Looks like you're not as tough as they say", then "Do you need to change
+    equipment?", Marjoram's garage again, and free control on the lake. The story offers the duel again after a loss.
+    Thrown away.
+  - the chase drive cheat alone: Savory went down to 235 HP, then she won. Thrown away.
+  - the chase drive cheat with `SBC_CHEAT_HEALTH=1`: won with about 80 seconds left. "Winner"
+    (`lake_savory_beaten_1324385`).
+- The diary: "After a fierce battle, I cornered Savory", and the wreckage blocking her way gives way. Savory: "Not
+  yet... ...It can't end here..." "We'll help; use whatever you need. Just find a way to stop her." Vanilla gets the
+  Claw Arm part, and Marjoram's garage opens. It was closed unchanged with CIRCLE (`lake_after_savory_duel_1327585`).
+  This sets 0x190e.
+
+Martlet Falls:
+- Volume 5 at (-350, 905), at the lake's west end (the drive cheat to (-330, 903), (-352, 905)): "Continue to Martlet
+  Falls?" Yes. The diary: "I chase after her toward Martlet Falls!"
+- A ride down the river follows, over the falls and into a city's canals (stage 16, area 2). The Trotmobile follows
+  Savory there by itself. With CROSS presses only, it came through, from 452 HP to 254
+  (`martlet_chase_white_machine_1331185`).
+- A white Trotmobile is waiting: "Don't take it out on her. She was only following orders..." "React in shock."
+  "...Our biggest mistake was you." "...We'll settle this eventually, but first I have to burn Nefroburg to the
+  ground!" "Be the hero.": "Vanilla! You have to stop him! Please!"
+- "HP and FP fully recovered!", and the chase through the canals starts (`nefroburg_canal_chase_start_1331905`).
+- Next: the canal chase. A run that went on with CROSS presses only came down to 13 HP in it.
+
+Cheats and shortcuts used:
+- The drive cheat for the drives at the wreck and on the lake, and CROSS presses for the dialogue (the first choice
+  each time).
+- The route search's runs, with its health and fuel test cheats. Its states were thrown away; the drive cheat drove
+  its route again from the saved state.
+- The chase drive cheat and `SBC_CHEAT_HEALTH=1` in the duel with Savory, after two tries without the health cheat
+  (thrown away).
+- Probes: RAM dumps (the volume list, the flags, the machine list), `SBC_TRACE_ENEMIES`, and a few short runs to find
+  the way: drives along the fences, an R2 jump, and turns to face Marjoram.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
