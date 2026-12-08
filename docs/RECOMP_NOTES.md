@@ -2592,6 +2592,56 @@ Cheats and shortcuts used:
 - The walk cheat for every walk.
 - Three short teleports, each onto a door spot: out of Rosemary's house, into the inn and out of it.
 
+### Chapter 10, part 7: Lake Owl, and Dudley and Fennel's plan
+
+The Bloody Mantis took Connie to Lake Owl, M_23_01 (area 23, overlay at 0x664700). The next story flag, 0x7eb, is
+set in two places:
+- M_23_01's map script (0x66a2c0, from the descriptor at 0x6baecc), on loading, once 0x18cf is set;
+- M_24_01, the inside of the Grand Finale (Connie and Mallow are in its cells there).
+
+Leaving Eurydika:
+- From `eurydika_mantis_gone_1207855` the walk cheat went to the parked Trotmobile: (52, -24), (57, -21), (59.8,
+  -18.6). Two CROSS presses: Board Trotmobile (`eurydika_night_aboard_1209155`).
+- `SBC_WARP=1209400:23:1:4` instead of the drive through Cuckoo Forest. Entrances 0, 1, 2, 6, 7 and 8 land in the
+  river under a waterfall at (194, 11, -61). Entrance 3 lands at (-114, -16, 194) and entrances 4 and 5 at (-133,
+  -14, 116), on the shore by the Bloody Mantis camp. All were tried; entrance 4 was kept.
+
+Dudley and Fennel:
+- M_23_01 has touch volumes like the fort's (centre, then size at +0x20, then the volume's number, a flag and the
+  script at +0x34..+0x3c, 0x60 bytes each, from 0x6ba160). Volume 0xb, centred (-125, -20, 130) and 30 by 10, runs
+  0x667000.
+  - That script needs the chapter (0x18ef80) under 15, 0x18d0 and 0x7eb clear, and 0x18ff20 to be 0.
+  - 0x18ff20 is 1 when Vanilla has joined the Bloody Mantis: 0x541 set, and 0x542 and 0x7ee clear.
+- The drive cheat from entrance 4 into the volume: "Yo Dudley, what're you doin' here?" (sets 0x18d0,
+  `mantis_lake_dudley_1211355`).
+  - Dudley saw Connie taken into a "weird building" floating on the water: the Grand Finale, an airship moored by
+    chains. A second kid was with them.
+  - He thinks it's where the Mantis keep their money. He wants to steal it and split the loot.
+  - The first choices: "Ask which building." (0x193c), then "Go along with the plan." (0x193d).
+- Fennel's plan: he and Dudley lure the guards out while Vanilla takes the bridge. Then Vanilla jumps off the
+  Trotmobile and sprints into the building. Vanilla is back in the Trotmobile beside Fennel's
+  (`mantis_lake_plan_1214355`).
+
+Not found yet: the way onto the bridge.
+- Volume 0xc, centred (-110, -20, 192) and 20 by 30, runs 0x665b50. That script sets 0x18cf (and so 0x7eb on the
+  next load), but only for a Bloody Mantis member (0x18ff20 must be 1). Its lines are the member's ("I have your next
+  mission, Vanilla."). This save is not a member.
+- The Lake Owl parking spot (-103, -16, 185) is inside that volume. Parking there leaves Vanilla on foot; walking
+  through the volume does nothing.
+- North, the fence and a gate at (-100, 208) stop Vanilla on foot and in the Trotmobile. Behind them are the Bloody
+  Mantis garage and, past the barbed wire, the water, the ship and a lit walkway.
+- The checks of the map's table 0 (script 0x667d90: "Enter the river?", "Climb onto the pier?") sit on boxes
+  around the low pier at (-56, 1, 205), which has a parking spot of its own. "Your Trotmobile cannot operate in water
+  with its current equipment." suggests the way may be by water. The pier is about 17 units below the shore.
+- Door spot 27 (type 0x458, group 0x1f4) is at (-9, -13.5, 158.8), facing -3.93. A test teleport there (discarded)
+  stood Vanilla on a wooden deck by the ship; CROSS did nothing.
+
+Cheats and shortcuts used:
+- One stage-change warp, Eurydika to Lake Owl (`23:1:4`), and test warps to entrances 0 to 8.
+- The walk and drive cheats.
+- Test teleports and walks around the bridge, the gate and the ship's deck while looking for the way in. They were
+  discarded.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
