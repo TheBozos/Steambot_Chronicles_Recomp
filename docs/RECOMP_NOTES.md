@@ -2705,6 +2705,96 @@ Cheats and shortcuts used:
 - Test walks against the barrier holding each button, and a drive east from the plan state, which the booth stops at
   x -101.
 
+### Chapter 10, part 9: Dr. Nutmeg's Mecha Lab, Pete and Eric's errands, and the flying parts
+
+This part plays from Lake Owl, where part 8 ended, to the flying parts at Dr. Nutmeg's workshop on Vision Ranch.
+
+Off the bridge and on to Vision Ranch:
+- From `lake_owl_grand_finale_rises_1242055`, the walk goes back along the bridge. The stairs down to the landing
+  start at about x -62 (the walk cheat through (-62, 188), (-62, 193), (-80, 194)). Vanilla boards at the camp's
+  spot.
+- A stage change stood in for the drive to Vision Ranch: `SBC_WARP=<frame>:5:1:5` lands parked on the workshop's
+  spot (-25.7, -47, 68), with Vanilla on foot (`vision_ranch_workshop_parked_1247455`).
+- Warp probes of Vision Ranch's entrances:
+  - 0 lands at (14, 3.8, -206), 2 at (150, 44.4, 830), 3 and 9 at (-21, -47, 68), 5 at the workshop's spot, 6 and 10
+    at (-100.3, 6, -284.1);
+  - 1, 7, 8 and 11 gave no machine;
+  - 4 is the launch ramp at (78, -37.6, 128.5). Arriving there plays the launch ("Alright... Launch!"), which belongs
+    after this part. That run was thrown away.
+
+The workshop, and the Mecha Lab:
+- In the workshop, the scene: "It's about time you showed up! Fennel sent us a pigeon." It sets 0x1ca8, 0x1cab and
+  0x1cac. Dr. Nutmeg's talk (0x667fc0) waits for 0x1ca7, which Eric's errand sets, and then runs 0x666eb0, the flying
+  parts (0x1ca9).
+- Boarding at the workshop: the garden fence closes the Trotmobile's west side. The walk cheat to (-26, 71) and on
+  into the machine, then CROSS about 400 frames later (once the walk has stopped) boards it.
+- Driving off, Dr. Nutmeg calls "Hey you, wait!". The "Mecha Lab" (a giant walking Trotmobile on the hill) gets up:
+  BATTLE START, 120 seconds, entrance 31 (`vision_ranch_mecha_lab_wait_1259355`).
+  - The text has three endings, won, lost and drawn. In each, the Mecha Lab "slowly sank back into its place as if it
+    had run out of fuel", and the story goes on.
+  - Lost twice: once with no fighting (CROSS only), once with the chase drive cheat. The first loss is the one kept
+    (`vision_ranch_mecha_lab_after_1262055`).
+
+Eric's cheese:
+- The drive to the Dairy Farm: from the Mecha Lab's foot (7.5, -45, 76.5) the drive cheat to (-42.5, -3, -75.9) at
+  the foot of the hill. A fence there takes an R2 jump (held 30 frames, 40 frames into the drive towards (-30, -90)).
+  A barn blocks the straight way, so the route goes round it: (-10, -75), (5, -90), the spot (-12.1, -102.1), and
+  CROSS twice to park.
+- The parking pen's fences stop walks to the pasture. The way out on foot is to the south-west (to (-27.6, -113.5)),
+  and it stops again at about (-30, -120).
+- Eric wasn't at his place by the dairy (3.8, -0.5, -125.3) this time. He was in the pasture at (73.7, -0.9, -134).
+  A teleport put Vanilla beside him, facing east.
+- "Give him Pete's letter?" Hand it over. "Oh hey, it's Pete's Letter!". Eric gives Eric's Cheese for Pete (0x1ca6,
+  inventory slot 0xe4), then offers sheep's milk. CIRCLE closes his shop menu (`vision_ranch_eric_cheese_1267755`).
+
+Pete and the Paper Dragonfly:
+- `SBC_WARP=<frame>:13:1:3` is Skylark Farms' Small Farm spot (-250.5, -11, 113). Of area 13's entrances 0 to 7, 5
+  is the Neuhafen gate (-494.5, -3, 255.5), 3 the Small Farm, and the rest the arrival (290, -1, 0).
+- Pete is character 9, at (-235.5, -13, 138.5) behind the windmill, on the higher ground north of the spot.
+  - His talk is 0x668680, from the map's character tables (0x24-byte records at 0x66d8c0: character id, spot, a
+    motion function, the talk script). It needs the period not 3 (night), 0x12c8 clear, and the cheese.
+  - Item counts are at 0x58c410 + slot * 20 + 1 (0x15aef0 reads them).
+- The way up: the walk cheat (-235, 105), (-225.4, 119.6), the stone stairs at about x -228 from z 121 to z 130 (y -11
+  to -13), then (-233, 132), (-235, 137.3).
+- "Hey, Mister! How was Eric doing?" The first choice, "Give him the cheese.", sets 0x12c8. "I know! Could you take
+  this Paper Dragonfly to him?" gives the Paper Dragonfly (slot 0xe5) (`skylark_pete_cheese_1272555`,
+  `skylark_pete_paper_dragonfly_1273455`).
+- Before Pete was found, the walk cheat and CROSS reached the farm's other people: the Old Man of the Small Farm,
+  Joseph, the Man and the Old Lady of the Large Farm, and the dog's kennel. None of them moves the story.
+
+The Paper Dragonfly, and the flying parts:
+- Back by `SBC_WARP=<frame>:5:1:5`. Boarding as before, then the drive cheat (-14, 68), (7.5, 76.5), (-42.5, -75.9),
+  the R2 jump, and round the barn to the dairy's spot (`vision_ranch_dairy_dragonfly_1283055`).
+- Eric was back at (3.8, -0.5, -125.3). A teleport to (5, -0.5, -125) facing him, CROSS: "Give him the Paper
+  Dragonfly?" Hand it over. This sets 0x1ca7: "This is sooo cool!"
+- Back to the workshop by `SBC_WARP=<frame>:5:1:5`. The walk cheat (-28, 71), (-31, 68.5), (-33, 68), (-35.5, 68) to
+  the door, and CROSS goes in. The scene starts at once (`vision_ranch_workshop_flying_parts_1287455`):
+  - Eric's paper dragonfly flies, and Dr. Nutmeg sees what matters: "it's the SHAPE of the wings!"
+  - "Dr. Nutmeg and his son Willy were working into the wee hours of the night", and the Flap Flyer gave its parts.
+  - Three flying parts: the Front Propeller, the Tail and the Wings. "If you don't use all three at once, you won't be
+    able to fly."
+  - "When you're ready to go, meet me in the garage." This sets 0x1ca9 and 0x1caa, at entrance 20
+    (`vision_ranch_flying_parts_done_1291355`).
+- Next: change over to the flying parts, then the garage and the launch.
+
+Missteps, all thrown away:
+- 0x14e5c0 read as night at first; the period (0x58bd10) was 0, morning, the whole time. Looking for a bed led to a
+  warp to the workshop (CROSS by the window talked to Otto), the launch warp above, and a drive to spot 8
+  (68.5, -33, 116) near the bed at (82.8, -33.5, 123).
+
+Cheats and shortcuts used:
+- Four `SBC_WARP` stage changes for travel in the played route: three to 5:1:5 (Lake Owl to the workshop, Skylark
+  Farms back to it, and the pasture back to it) and one to 13:1:3 (Vision Ranch to Skylark Farms' Small Farm). The
+  drives between Lake Owl, Vision Ranch and Skylark Farms weren't played.
+- Two teleports, both beside Eric in the Vision Ranch pasture: (71.5, -0.88, -134) and (5, -0.5, -125). The fences
+  round the dairy's parking pen stopped the walks there.
+- The walk and drive cheats for the walks and drives, with R1 held to sprint, R2 jumps over fences, and CROSS presses
+  for the dialogue (the first choice each time).
+- To find Eric the first time, test teleports (a0 to a30) round the ranch and menu checks. They were discarded.
+- Warp probes of entrances in areas 5 and 13; one (5:1:4) played the launch, out of order, in a run that was thrown
+  away.
+- The chase drive cheat in one Mecha Lab attempt (lost, thrown away).
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
