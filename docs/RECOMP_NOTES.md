@@ -2458,6 +2458,59 @@ Cheats and shortcuts used:
 - `SBC_CHEAT_HEALTH=1` through the battle. Vanilla did not attack; the ships' guns decided it.
 - No warps, teleports or route searches in this part.
 
+### Chapter 10, part 4: Connie's request and the Emergency Bed
+
+After the battle, Connie asks to see Vanilla at her home in Nefroburg. The next story flag, 0x7e8, is set by
+M_03_01's 0x669bd0, on her line "...Let's head to Eurydika!".
+
+Getting there:
+- `SBC_WARP=1132600:3:1:8` from `alcazar_free_after_battle_1132555`, instead of the drive from Alcazar. On foot the
+  warp lands Vanilla at (-10.6, -0.2, -16.5), beside the bakery spot where the Trotmobile is parked
+  (-12.5, -0.2, -20.5).
+  - A first try with entrance 6 landed at (73, -0.2, 42.5), east of the church. Walks from there got lost between the
+    districts and were discarded. A route search toward the stairwell went about 3 units a minute and was stopped.
+- The walk to Connie's stairwell: (-12.5, -3), (-38.9, -3), (-38.9, 22.8), (-41.5, 25.3), then east along z 25.6 up to
+  the landing (-32.2, -3.8, 25.6).
+  - From (-38.9, 24.4) the walk can't go straight west (a planter). A step to (-41.5, 24.4) comes first.
+- Connie's door answers from about (-31.9, 25.4) facing north (LLEFT, with the camera looking east). From x -32.2,
+  CROSS does nothing.
+
+Connie's home:
+- Connie, with her mother in bed: a letter from Dr. Nutmeg says her mother won't get better in the city's smoke.
+  Connie wants to take her back to Eurydika, her home town, where trains don't go.
+- Choices, the first taken each time: "Offer to help logically.", then "Happily accept." ("Glad to be of service.").
+- "You'll need an Emergency Bed in order to carry Mom." The objective line reads "Put the Emergency Bed on."
+  (`connie_emergency_bed_request_1147355`).
+- Vanilla is free inside, but Connie's last line stays open until a CROSS closes it; until then the walk doesn't
+  move her.
+- The way out is the inside door spot (-31.5, -4, 26.9), facing south. The walk stopped at x -32.5 (Connie stands
+  close), so a teleport of one unit put Vanilla on the spot. One CROSS leads out to the landing.
+  - A second CROSS there opens the south door, Ms. Echinacea's room. That run was discarded.
+
+The Emergency Bed:
+- The walk back to the Trotmobile reverses the route. Eastward along z -3 it stopped at (-30.4, -1.5), so it went
+  along z -4.5 instead, ending at (-12.5, -18.9) facing south. From (-12.5, -17.1), CROSS did nothing.
+- Two CROSS presses board and open the town list: Nefroburg Bakery, Fashion Ronde, Nefroburg Station, Siberian Musk
+  Hotel, Nefroburg Motors, Nefroburg Arena (`nefroburg_town_list_after_connie_1154155`).
+- Nefroburg Motors (4 DOWN): the Pit Mechanic opens the Garage Shop Menu (Vanilla has 9096 UR).
+  - Its Buy Frames list has 14 frames and no Emergency Bed.
+  - The part names are in a table of 8-byte records at 0x425380 (a name pointer, then 0). The Emergency Bed is
+    record 413, between the Wide Float and Explosion.
+- Vanilla already owns one. It was not bought on the port, so it most likely came with Sir John's request about
+  Mallow: M_14_01 has the line "...Attach this Emergency Bed and let me know when you're ready.".
+  Replace Frames, then Back Frames (5 DOWN), then the Emergency Bed (type R.D., 3 DOWN from the Tank). "Attached Emergency Bed" replaces the Flatbed
+  (`nefroburg_motors_bed_fitted_1159255`).
+- Back to the bakery with the list (4 UP), then Park Trotmobile. The same walk; once it stopped at (-38.6, 14.6), and
+  a step west to x -40 got past.
+- Connie: "...Let's head to Eurydika!" sets 0x7e8 (`connie_head_to_eurydika_1175755`, Vanilla inside the home). The
+  drive to Eurydika with her mother is the next part.
+
+Cheats and shortcuts used:
+- One stage-change warp, Alcazar to Nefroburg (`3:1:8`), plus the discarded try with entrance 6.
+- The walk cheat for every walk.
+- One teleport of one unit inside Connie's home, onto the door spot.
+- A route search on foot, stopped; its folder was deleted.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`

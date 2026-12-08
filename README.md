@@ -273,6 +273,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-sabbia-final-battle.png" width="400" alt="On the S.S. Symphony's deck, a pink Bloody Mantis Trotmobile strikes Vanilla's Trotmobile in a burst of sparks, under the battle timer and the SS Symphony and Dirge Cruiser bars">
   <img src="docs/screenshots/2026-12-06-sabbia-battle-end-card.png" width="400" alt="The end card of the Sabbia Desert battle: the Civilian Army destroyed the Dirge Cruiser and returned to Alcazar de Condor">
   <br><sub>2026-12-06: chapter 10, part 3. The final battle in the Sabbia Desert: Bloody Mantis Trotmobiles board the S.S. Symphony while the two battleships trade fire (left). The Symphony's guns sink the Dirge Cruiser, the end card names it the Clash at Sabbia (right), and the army sails home to Alcazar. Played on the port only, with the health cheat on Vanilla (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-connie-letter-nutmeg.png" width="400" alt="In Connie's home, Connie tells Vanilla about a letter from Dr. Nutmeg while her mother sits up in bed">
+  <img src="docs/screenshots/2026-12-06-nefroburg-motors-emergency-bed.png" width="400" alt="At Nefroburg Motors, the Trotmobile with a stretcher on its back beside the Pit Mechanic">
+  <br><sub>2026-12-06: chapter 10, part 4. Back in Nefroburg, Connie asks Vanilla to take her sick mother home to Eurydika (left). Vanilla already owns an Emergency Bed and fits it at Nefroburg Motors (right), and Connie is ready to leave. Played on the port only, with a stage-change warp from Alcazar, the walk cheat and one short teleport (see the notes).</sub>
 </div>
 
 ## Building
