@@ -241,14 +241,17 @@ namespace sbc::cheats
             static size_t next = 0;
             static uint64_t since = 0, stillFrame = 0;
             static float lastX = 0, lastZ = 0, stillX = 0, stillZ = 0, stillHeading = 0, offset = 0;
-            static bool moved = false, chase = false;
+            static bool moved = false, chase = false, chaseField = false;
             if (!parsed)
             {
                 parsed = true;
                 start = std::strtoull(spec, nullptr, 10);
                 // "<frame>:chase": the target is the nearest other machine with HP left, followed every frame.
+                // "<frame>:chasefield": the nearest of the field's enemies in use with HP left instead (a boss on the
+                // airship's deck is one of those, not a machine slot).
                 const char *colon = std::strchr(spec, ':');
                 chase = colon && std::strncmp(colon + 1, "chase", 5) == 0;
+                chaseField = colon && std::strncmp(colon + 1, "chasefield", 10) == 0;
                 if (chase)
                     points.push_back({0.0f, 0.0f});
                 for (const char *p = std::strchr(spec, ':'); p && *p;)
@@ -290,7 +293,32 @@ namespace sbc::cheats
             {
                 float best = 1e9f;
                 bool found = false;
-                for (uint32_t k = 0; k < kMachineCount; ++k)
+                // The field's enemies: records of kEnemySize from *(kEnemies), +0 in use, HP maximum / current at +0x14 /
+                // +0x18, the position at +0xb0 (a deck boss leaves that zero and keeps it at +0xf0).
+                if (chaseField)
+                {
+                    const uint32_t enemies = pointerAt(ram, kEnemies);
+                    const int32_t count = readInt(ram, kEnemyCount);
+                    for (int32_t k = 0; enemies && k < count && k < 256; ++k)
+                    {
+                        const uint32_t e = enemies + kEnemySize * static_cast<uint32_t>(k);
+                        if (e + kEnemySize >= kRamSize || !ram[e] || readFloat(ram, e + 0x18) <= 0 ||
+                            readFloat(ram, e + 0x14) > 5000.0f) // the airship itself (9999) is no target
+                            continue;
+                        uint32_t at = e + 0xb0;
+                        if (readFloat(ram, at) == 0 && readFloat(ram, at + 8) == 0)
+                            at = e + 0xf0;
+                        const float mx = readFloat(ram, at), mz = readFloat(ram, at + 8);
+                        const float d = std::hypot(mx - x, mz - z);
+                        if ((mx != 0 || mz != 0) && d < best)
+                        {
+                            best = d;
+                            points[0] = {mx, mz};
+                            found = true;
+                        }
+                    }
+                }
+                for (uint32_t k = 0; !chaseField && k < kMachineCount; ++k)
                 {
                     const uint32_t m = pointerAt(ram, kMachines + 4 * k);
                     if (!m || m == machine || readFloat(ram, m + kHpMax) <= 0 || readFloat(ram, m + kHp) <= 0)
@@ -622,7 +650,9 @@ namespace sbc::cheats
                 for (int32_t k = 0; enemies && k < count && k < 256; ++k)
                 {
                     const uint32_t e = enemies + kEnemySize * static_cast<uint32_t>(k);
-                    if (e + kEnemySize < kRamSize && ram[e] && readFloat(ram, e + 0x14) > 0 && readFloat(ram, e + 0x18) > 1.0f)
+                    // A record held at 9999 (the airship in chapter 10, set so by its script) is scenery, left as is.
+                    if (e + kEnemySize < kRamSize && ram[e] && readFloat(ram, e + 0x14) > 0 &&
+                        readFloat(ram, e + 0x14) < 5000.0f && readFloat(ram, e + 0x18) > 1.0f)
                         writeFloat(ram, e + 0x18, 1.0f);
                 }
             }
