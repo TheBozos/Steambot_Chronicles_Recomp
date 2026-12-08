@@ -2172,6 +2172,101 @@ The championship:
   four championship matches; the drive and walk cheats; teleports at the school's door, ladder and way out, and at the
   Trotmobile; one foot route search (the school).
 
+Chapter 10, part 1: the Civilian Army, Klein's escort and the talks at the Bloody Mantis refinery (port only)
+
+The chapter list puts chapter 10 ("200") from the end of the tournament to the preparations for the desert's decisive
+battle. 0x7e2 opens it and 0x7e4 opens the next one. 0x7e3, the start of the battle, is set by Ferguson's speech
+(M_08_01 0x66d0b0) or, on the Bloody Mantis side, by M_07_01 0x66c6f0. 0x18ee80 gives the chapter's phase:
+- 0 before chapter 10 and 5 from chapter 11 on.
+- Within chapter 10:
+  - 4 with 0xfbb or 0xf15;
+  - 3 with 0xfba or 0xf14;
+  - 2 with 0xfbf or 0xf13;
+  - 1 otherwise.
+
+0x18e720 is "the escort is on" (0xfa9 and not 0xfaa).
+
+Happy Garland, Marjoram and Basil:
+- The tournament ends at night. Marjoram, the band's drummer, does not stand outside at night. The Lobster Inn's owner
+  says he waits upstairs, but the room was empty. Vanilla slept there until morning ("Sleep until the morning").
+  Marjoram then helps in his family's shop, Happy Bakery.
+- The chapter's opening scene is not there. It plays at Happy Garland's Eurydika gate, on the way back from Eurydika:
+  - `SBC_WARP=<frame>:15:1:10` puts the Trotmobile on the Eurydika road just outside the gate.
+  - The drive into the gate plays it: Marjoram and Basil, then "A Civilian Army has formed" at Alcazar de Condor. This
+    sets 0x7e2 (`hg_civilian_army_gate_979189`).
+  - Too many CROSS presses after it drove out to Cuckoo Forest. The run was redone with fewer presses.
+- City Motors: Replace Frames, the Carriage ("Passenger Max 2", 971 UR, the 14th in the list), bought and fitted. The
+  escort needs a passenger seat.
+
+Alcazar de Condor (area 8, M_08_01):
+- `SBC_WARP=<frame>:8:1:10`, instead of the drive from Happy Garland.
+- The conscription is volume 36 at (-180, -8, -155): "Oh, you came." Taking the first choice each time, Vanilla joins
+  the Civilian Army (0x1526) (`alcazar_conscription_992789`).
+- Commander Ferguson then introduces Klein, the negotiator (0x7ff). Vanilla is to drive him to the talks, and
+  Ferguson marks the place on the map (0x8e4).
+- The way out to the desert is the south-west gate, volume 7 at (-253, -248). Driving in shows "Exit to Sabbia
+  Desert?", answered with CROSS twice (`alcazar_exit_sabbia_997589`). The desert is entered at entrance 11, (467, 472),
+  with Klein aboard (`sabbia_klein_aboard_999089`).
+
+The refinery (M_07_01, the south-west corner of the Sabbia Desert):
+- The drive cheat took the Trotmobile across the desert, past the oasis, to the oil field.
+  - Field enemies there shoot at it. Three of them were round (-289, -386), (-280, -381) and (-245, -370).
+  - The health cheat (`SBC_CHEAT_HEALTH=1`) kept it alive, and the fuel cheat (`SBC_CHEAT_FUEL=1`) was needed after
+    the long drives.
+- The compound has two fences:
+  - An outer fence along x + z = -513.
+  - Lamp-pair openings on the line x + z = -603: south (-248, -357) and north (-360, -241).
+  - Inside, a second fence along x + z = -620 to -640.
+- The way in is a gate in that inner fence: the check record at 0x6cedd0 (type 2, volume 70) at
+  (-241.3, -352.6).
+  - It requires flag 1 and is blocked by 0xf53. Its facing is 315 degrees, so the Trotmobile must drive north-west
+    into it.
+  - The Trotmobile stops on the volume with the action icon. CROSS drives it through
+    (`refinery_fence_gate_1012889`), to (-277, -352) inside.
+  - The route searches (`build/tmp/astar.py`) never found it: they only drive, never press CROSS.
+- The guard's door is the check record at 0x6ceb90 (type 2, handler 0x67f830): volume 60 at (-312, -375), 5 by 7 and turned 45 degrees,
+  facing 225 (south-west).
+  - +0x16 of the record is flag 10. 0x1a7c70 keeps flags 10 and 11 as "in a vehicle" and "on foot", so the guard only
+    answers a Trotmobile.
+  - +0x18 is 0xf1b, which the map's entry (0x687bb0) sets in phase 0 and on entrances 20 and 21. It is cleared
+    otherwise, so arriving by entrance 11 leaves the door open to the escort.
+  - Record 61 (volume 61, (-317, -380)) is the same door's second half.
+  - The drive cheat to (-296, -361), (-312, -375) brought the Trotmobile to the door with the icon
+    (`refinery_guard_door_1017089`). CROSS gives "Open and continue?", then Continue.
+- The scene (0x672cf0):
+  - The title card "- Occupied Oil Refinery -". The Trotmobile is parked on spot 215 at (-345, -377.5).
+  - The guard: "Who goes there?" Klein is let in ("Only the negotiator may proceed."), and 0xf04 is set.
+  - Comfrey the recruiter comes over. Answers taken:
+    - "Answer honestly." (first choice): Vanilla brought the lawyer who will negotiate.
+    - Then "Refuse." (first; "Enlist." is second): "No way, I'd never join you." Comfrey says they are now officially
+      enemies (`refinery_comfrey_choice_1021989`).
+  - Klein comes back: the Bloody Mantis never meant to negotiate, and he saw their battleship. "Agree." (first choice).
+  - Then "We should get back." Vanilla is back at the wheel on the parking spot (`refinery_klein_back_1026789`).
+- Back to Alcazar: `SBC_WARP=<frame>:8:1:10`, instead of the 1,100-unit drive.
+  - The map's entry (0x6766a0) always starts thread 0x679000. In phase 1, with 0xf04 set and 0xfaa clear, it runs the
+    debrief 0x66efe0.
+  - Ferguson: "How did negotiations go?" The Bloody Mantis are building a battleship, so the S.S. Symphony must be
+    finished soon.
+  - Vanilla is to haul supplies for it, and Marjoram is in charge of resources. This sets 0xfaa
+    (`alcazar_debrief_done_1032189`).
+  - The supply runs (phases 2 to 4) and the battle's start are part 2.
+
+Dead ends, not used for the story:
+- Warps to desert entrances 22 and 21 (in front of the north-west base, and inside the oil field). Neither entrance is
+  reached by a script during the escort.
+  - Entrance 22 played a scene with prisoners tied up, from later in the story.
+  - These runs were discarded, and the play went on from the state before them.
+- Parking at the oasis (38, -2, 0) does nothing for the escort.
+- The parking spot inside the compound cannot be reached from the south openings without the fence gate's CROSS.
+
+Cheats and shortcuts used:
+- Three `SBC_WARP` stage changes: 15:1:10 to the Eurydika gate, and 8:1:10 twice to Alcazar.
+- The health and fuel cheats in the desert.
+- The drive cheat across the desert and to the refinery's doors.
+- The walk cheat and two teleports in and out of the Lobster Inn.
+- Foot route searches (the inn's doorway and stairs, Marjoram) and Trotmobile route searches (the refinery's fences,
+  without result).
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
