@@ -281,6 +281,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-eurydika-rosemary-well-house.png" width="400" alt="Vanilla carries Rosemary past the well and its pump to her old house in Eurydika">
   <img src="docs/screenshots/2026-12-06-eurydika-daniel-rosemary.png" width="400" alt="Inside the house, Rosemary in bed recognises Daniel, the innkeeper's son, while Vanilla and Connie look on">
   <br><sub>2026-12-06: chapter 10, part 5. The Emergency Bed takes Rosemary home to Eurydika, and Vanilla carries her to her old house by the well (left). Inside, she recognises Daniel, the innkeeper's son (right), and Connie stays the night with her. Played on the port only, with a stage-change warp from Nefroburg, the walk and drive cheats and one short teleport (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-eurydika-night-trotmobiles.png" width="400" alt="A night card over the inn's back room: the sound of Trotmobiles wakes Eurydika and Vanilla jumps out of bed">
+  <img src="docs/screenshots/2026-12-06-eurydika-connie-kidnapped.png" width="400" alt="A pink Bloody Mantis Trotmobile in the dark square with Connie tied on top">
+  <br><sub>2026-12-06: chapter 10, part 6. Vanilla spends the night at the inn in Eurydika, and the sound of Trotmobiles wakes him (left). The Bloody Mantis have kidnapped Connie and drive off to their hideout (right). Played on the port only, with the walk cheat and three short teleports onto door spots (see the notes).</sub>
 </div>
 
 ## Building

@@ -2555,6 +2555,43 @@ Cheats and shortcuts used:
 - Teleports around the school, the alley and the house doors while looking for the check. They were discarded; one
   into a wall broke the camera.
 
+### Chapter 10, part 6: a night at the inn, and Connie kidnapped
+
+After the house scene Connie stays with her mother, and Vanilla goes to the inn. The next story flag, 0x7ea, has four
+setters in M_17_01. Two belong to scenes where Vanilla meets the kidnappers himself (Basil's "Wait! Give Connie back
+you jerk!" with its choices, and a fight, `SvF_1701_BASIL_BATTLE`). This run took the bed: 0x66e930, the check on
+the inn's beds.
+
+Out of Rosemary's house:
+- From `eurydika_rosemary_daniel_done_1195055` the walk toward the door stopped on the furniture. A teleport to
+  (72.8, -3.1, -29.0), just inside door 4, facing west (-1.57), then CROSS: out on the porch at (70.7, -3, -29.2).
+
+The inn (door spot 11 at (47.5, -2.1, -29.2), the "Hotel & Shop"):
+- The walk cheat: (67, -29.2), (60, -25), (52, -24), (47.5, -25), (47.5, -28.6). It stops at (47.8, -27.7), and
+  CROSS there does nothing. A short teleport to (47.5, -2.1, -28.4) facing south (3.14) and CROSS go in.
+- Daniel is at the counter: "Welcome to our remote little village." The beds are in the back room. CROSS near him
+  starts his lines again, so walks that brush the counter (z -31.4, x 47 to 49) end in a conversation.
+- The way to the back room is east of the counter: (50.5, -30.8), then south to z -36. The beds are spots 62 and 63
+  (type 0x3e8) at (46.9, -2.5, -37.8) and (49.2, -2.5, -37.8). Their checks are type 3 records (spot in +4, then
+  10.0, 100.0, 360.0) with the script 0x66e930. It needs 0x1775 (the house scene) and runs only while 0x7ea is clear.
+- At (50.2, -37.4), CROSS: "There's a bed here. Would you like to rest?" The first choice, "Sleep until morning.",
+  sets 0x7ea (`eurydika_inn_bed_1200255`).
+
+The night:
+- A card: the sound of Trotmobiles wakes the town, and Vanilla jumps out of bed. The map comes back as entrance 16
+  (stage 17, 1, 16), at night, with Vanilla by the inn's counter. Then: "It's Connie... They k-kidnapped her in
+  some Trotmobile!" (`eurydika_connie_kidnapped_1203255`).
+- The way out is the inside of the door: a teleport to (47.5, -2.1, -29.9) facing north (0), then CROSS. From
+  -30.3 nothing happens.
+- Outside, a Bloody Mantis Trotmobile with Connie tied on top: "Time to move out! Let's get back to the hideout."
+  (0x66e3d0, from table 1's type 6 record). It leaves and sets 0x178c, 0x17a6 and 0x1936. Vanilla is free in the
+  street at (47.5, -2, -27.8) (`eurydika_mantis_gone_1207855`). A line in Basil's scene says their backup waits
+  in Cuckoo Forest. The chase is the next part.
+
+Cheats and shortcuts used:
+- The walk cheat for every walk.
+- Three short teleports, each onto a door spot: out of Rosemary's house, into the inn and out of it.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
