@@ -2412,6 +2412,52 @@ Cheats and shortcuts used:
 - One test run let the walk cheat push into the parked Trotmobile. The menu cursor slid to Save Data, and a memory
   card save ran. The card is not committed, and the play went on from the state before it.
 
+### Chapter 10, part 3: the final battle in the Sabbia Desert
+
+The battle starts from `sabbia_final_battle_start_1108355` (stage 7:1:20). Vanilla is in the Trotmobile on the
+S.S. Symphony's deck. A cinematic shows the two battleships sailing, then "Commence fire!" and "Dispatch the
+Trotmobile unit!". After that the player has control on the deck, with a 999 timer and two bars, "SS Symphony" and
+"Dirge Cruiser". Pink Bloody Mantis Trotmobiles jump on board and attack.
+
+How the battle keeps score:
+- The battle object is at `*(0x586a00)` (0xb9c060 here). +0x60 is 29970 (999 × 30), and +0x64 counts down from it.
+  0x14daa0 returns true when +0x64 reaches 0, so this is the timer, not a ship's health.
+- Each ship has a table of parts with name pointers ("SS Symphony", "Dirge Cruiser"). The parts point at the ship's
+  health floats: the Symphony's at 0x1d82858 (maximum at 0x1d82854), the Dirge Cruiser's at 0x1d82d28 (maximum at
+  0x1d82d24). Both start at 11700.
+- Stage 7's code has three endings:
+  - 0x68d8c0 (called back through 0x691ee0, for the ship at stage +0x4ecc) sets 0x7e5;
+  - 0x6904a0 (through 0x692140, for the ship at stage +0x4208) sets 0x7e6;
+  - 0x690e90 sets 0x7e7 when the timer reaches 0 and none of 0x8a8, 0x7e5 or 0x7e6 is set.
+- In the run below, the Dirge Cruiser's health reached 0 and 0x7e5 and 0x8a8 were set. So 0x7e5 is the Civilian
+  Army's victory. 0x7e6 is then most likely the Symphony sunk, and 0x7e7 the time-out. A Bloody Mantis supply
+  officer has a line for 0x7e7 saying the Civilian Army was not defeated.
+- Correction to part 2: Alcazar's map entry 0x6766a0 sets 0x7e4 on several branches, not only after 0x7e7. It was
+  set after this victory.
+
+The run:
+- Vanilla stayed on the deck with `SBC_CHEAT_HEALTH=1` and did not fight. The Symphony's guns did the work: the Dirge
+  Cruiser fell from 11700 to 4788 by frame 1112155, and to 0 a little after, near 915 on the timer. The Symphony
+  kept 1847.
+- The same wait without the health cheat lost Vanilla's Trotmobile to the boarders near 950 on the timer. The game
+  went back to the title screen. That run was discarded.
+- After the victory: "We did it! We sunk their battleship!", then "C'mon, men. We're headin' home."
+  (`sabbia_battle_won_1119155`).
+- The end card "- End of the Sabbia Desert Battle -" names the battle the Clash at Sabbia. It says the Civilian
+  Army destroyed the Dirge Cruiser and went back to Alcazar de Condor.
+- The S.S. Symphony comes back into Alcazar's dock (stage 8:1:20), and 0x7e4 is set (`alcazar_after_battle_1123255`).
+  The army congratulates itself, and Vanilla is thanked for the victory.
+- A man in a suit with a briefcase finds Vanilla: Connie wants to meet her at her house before going back to
+  Nefroburg. Then Vanilla is free in the dock (`alcazar_free_after_battle_1132555`). That meeting is the next part.
+
+A tool note: in `padrun.sh`, every `+n` offset counts from the run's start, not from the previous press. A list of
+identical `+150:CROSS/4` entries is a single press. Several runs here seemed to hang on a dialogue line for that
+reason; they did not. Spaced offsets (`+120`, `+240`, ...) advanced every line.
+
+Cheats and shortcuts used:
+- `SBC_CHEAT_HEALTH=1` through the battle. Vanilla did not attack; the ships' guns decided it.
+- No warps, teleports or route searches in this part.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`

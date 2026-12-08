@@ -269,6 +269,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-gtw-steel-manager.png" width="400" alt="In the GTW Factory yard by stacks of steel beams, a burly man waves at Vanilla: The Civilian Army, right? Here you go!">
   <img src="docs/screenshots/2026-12-06-symphony-ferguson-speech.png" width="400" alt="Blue Civilian Army Trotmobiles line the finished S.S. Symphony: Today, the Bloody Mantis will discover they cannot trample over our lives!">
   <br><sub>2026-12-06: chapter 10, part 2. Vanilla hauls supplies for the S.S. Symphony: lumber from Cuckoo Forest, then, after the band's concert, steel beams from the GTW Factory in Happy Garland (left), and last the Civilian Army flag from the Hayabusa Carpet Mill. Ferguson declares the sand battleship finished and gives his speech to the army before the final battle in the Sabbia Desert (right). Played on the port only, with stage-change warps instead of drives, the fuel cheat, the drive, walk and teleport cheats and route searches (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-sabbia-final-battle.png" width="400" alt="On the S.S. Symphony's deck, a pink Bloody Mantis Trotmobile strikes Vanilla's Trotmobile in a burst of sparks, under the battle timer and the SS Symphony and Dirge Cruiser bars">
+  <img src="docs/screenshots/2026-12-06-sabbia-battle-end-card.png" width="400" alt="The end card of the Sabbia Desert battle: the Civilian Army destroyed the Dirge Cruiser and returned to Alcazar de Condor">
+  <br><sub>2026-12-06: chapter 10, part 3. The final battle in the Sabbia Desert: Bloody Mantis Trotmobiles board the S.S. Symphony while the two battleships trade fire (left). The Symphony's guns sink the Dirge Cruiser, the end card names it the Clash at Sabbia (right), and the army sails home to Alcazar. Played on the port only, with the health cheat on Vanilla (see the notes).</sub>
 </div>
 
 ## Building
