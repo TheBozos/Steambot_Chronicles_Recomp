@@ -2622,7 +2622,7 @@ Dudley and Fennel:
   Trotmobile and sprints into the building. Vanilla is back in the Trotmobile beside Fennel's
   (`mantis_lake_plan_1214355`).
 
-Not found yet: the way onto the bridge.
+Not found yet: the way onto the bridge (part 8 below found it).
 - Volume 0xc, centred (-110, -20, 192) and 20 by 30, runs 0x665b50. That script sets 0x18cf (and so 0x7eb on the
   next load), but only for a Bloody Mantis member (0x18ff20 must be 1). Its lines are the member's ("I have your next
   mission, Vanilla."). This save is not a member.
@@ -2641,6 +2641,69 @@ Cheats and shortcuts used:
 - The walk and drive cheats.
 - Test teleports and walks around the bridge, the gate and the ship's deck while looking for the way in. They were
   discarded.
+
+### Chapter 10, part 8: across the bridge into the Grand Finale, and tossed overboard
+
+This part finds the way onto the bridge that part 7 left open, and plays M_24_01, the inside of the Grand Finale.
+
+Fennel's plan is the way in. It begins with parking on the Bloody Mantis camp's spot.
+- That parking spot is spot 19, at (-103, -16, 185). It has a park event: the map's check table 3 holds one record,
+  type 0x37 for spot 0x13. It runs `ParkEve_2301_Millitia_Enter_Bridge` (0x664c50).
+  - The event needs the chapter under 15, 0x7eb clear, and Vanilla not a Bloody Mantis member (0x18ff20 is 0).
+  - It sets 0x145f. Fennel (character 0x38f) and Dudley (0x66) drive off along their paths, and the four guards
+    (0x68 to 0x6b) move off along two more paths.
+  - Vanilla is left on foot. "Board Trotmobile" now answers "Not currently possible."
+  - This had already happened in part 7's last state (`r7`, 0x145f set); part 7 only didn't find where to go next.
+- The bridge starts behind the guard booth, east of the parking spot.
+  - Stairs go down from the booth's deck. At their top sits volume 0x1f, centred (-98, -16, 192.8), 2 by 0.6 by 6.
+    Its type (+0x30) is 1, not 0 like the script volumes.
+  - A walk stops at x -97.1. Holding R1 to sprint goes through, as do SQUARE and R2; CIRCLE does not.
+  - Down the stairs is a landing at (-80, -12, 194), then the bridge itself at y -8. It has two lanes, at z 186 and
+    z 199.5, from x -95 to x -10. The z 199.5 lane passes the top of the pier's cut ladder at (-59.5, -8, 200).
+- At the ship's end, stairs at x -10.5 climb south to a closed landing at (-10.5, -12, 163.4). Beside them, about x
+  -12.4, a ramp climbs to the door deck at y -13.5.
+- Walking into door spot 27 from the north-west, toward (-7.5, 157), gives "Enter Mysterious Facility?". CROSS on
+  Enter loads M_24_01 (area 24, map 1, entrance 10), and the journal adds "Large, Strange Building".
+
+The whole route ran from `r7` with the walk cheat and R1 held:
+- the booth (-97, 196), through the volume to (-80, 194);
+- the z 186 lane to (-12, 186);
+- the stairs (-10.5, 186) to (-10.5, 175);
+- the ramp (-11.5, 171), (-12.4, 168), (-12.4, 164), (-11.5, 161.3);
+- the door.
+
+The saved states are `lake_owl_bridge_sprint_1219955`, `grand_finale_door_1220655` and `grand_finale_inside_1222155`.
+
+Inside the Grand Finale:
+- Vanilla comes in at (-4.5, 0, -8), on the floor of a hold full of bombs.
+- The hold's touch volumes 0 and 1 (from 0x679660) run from y -4.5 to -2.5, so the floor at y 0 never reaches them.
+  They're at the height of a catwalk 3 above the floor.
+  - Volume 0, centred (0, -3.5, -4) and 15 by 2 by 2, runs 0x669340. That script is for non-members (it ends if
+    0x18ff20 is 1).
+- Door spot 17, at (5, 0, 0) facing south, is a ladder. CROSS does nothing there; pushing up on the stick (or the
+  d-pad) climbs it to (5, -3, -2.6) (`grand_finale_catwalk_1233055`).
+- The catwalk is closed to the south except for a gap at x 0.6. Walking through the gap into volume 0 gets Vanilla
+  caught (0x195d). The screen goes black, and he wakes on the floor between two cells.
+- In the cells, Connie and Mallow talk about Chicory. The first choice is "(Watch silently.)".
+- Bergamot and an officer come in. Bergamot mistakes Vanilla for Mallow, then asks who he is. The first choice is
+  "Stick up for Connie.": "I'm here to save Connie!".
+- Bergamot has him thrown overboard, and the journal adds "Owl Woods". M_24_01's script sets 0x7eb.
+- Vanilla is back at Lake Owl, entrance 20, at (-12, -12, 167.7) on the bridge stairs. Fennel and Dudley find him
+  ("She's safe, but...", 0x195e) as the Grand Finale rises above the lake.
+- Where is it heading? The first choice, "Happy Garland!", is the right one (0x195f).
+- Fennel sends Vanilla to Dr. Nutmeg's place, and he and Dudley head into town to warn everyone (0x1962). The saved
+  state is `lake_owl_grand_finale_rises_1242055`.
+
+Cheats and shortcuts used:
+- The walk cheat for every walk, with R1 held to sprint, and CROSS presses for the dialogue (the first choice each
+  time).
+- To map the bridge, there were test teleports onto the door deck and walks from there in eight directions, then
+  along the bridge and its ends. To check the ramp, the walk was replayed in short pieces. All of them were
+  discarded. The played route doesn't use them.
+- A route search for a drive to the river boxes at (35, -50), from `mantis_lake_plan_1214355`. Its best node was 29
+  units away. It wasn't used, and its folder was deleted.
+- Test walks against the barrier holding each button, and a drive east from the plan state, which the booth stops at
+  x -101.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
