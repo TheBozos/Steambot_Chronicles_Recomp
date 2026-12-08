@@ -2267,6 +2267,151 @@ Cheats and shortcuts used:
 - Foot route searches (the inn's doorway and stairs, Marjoram) and Trotmobile route searches (the refinery's fences,
   without result).
 
+### Chapter 10, part 2: the supply runs for the S.S. Symphony
+
+Played on the port only, not compared with PCSX2. It goes from the debrief (`alcazar_debrief_done_1032189`) to
+Ferguson's speech and the title card of the final battle. The battle itself is part 3.
+
+How the map picks its people:
+- Alcazar's phase is 0x18ee80. It is only used in chapter 10. The phase is:
+  - 4 with 0xfbb or 0xf15;
+  - 3 with 0xfba or 0xf14;
+  - 2 with 0xfbf or 0xf13;
+  - 1 otherwise.
+  0xf13-0xf15 are set by scripts of M_07_01.
+- The people loader 0x678400 jumps through the table at 0x6dc4b0. The `case` order of the generated switch is not
+  the table's order. It loads lists of 0x34-byte records through 0x1577d0. A record holds:
+  - the character in its low half-word;
+  - its spot in the high half of the second word;
+  - a handler, four arguments, the talk script at +0x1c, and a word that is 1 for some townspeople.
+- Marjoram is character 910 in his yellow Trotmobile; 904 is Marjoram on foot. Both use the script 0x669e40.
+  - Phase 1: spot 61 (-179, 0, -160), handler 0x1a33c0, state 3. He answers the player's Trotmobile; the talk opened
+    at 2.4 units.
+  - Phase 2: spot 73 (-212, -3, -228.5), on the raised wooden quay along the ship's bow, handler 0x1a36c0, state 6.
+  - Phase 3: spot 72 (-175.5, -9.5, -177.5), further up the quay.
+  - Between the lumber and the concert, the concert lists 0x681230 and 0x681370 also hold 904 on the stage.
+- The supply menu is 0x66ec20, called from 0x669e40 when 0xfb2 is set. Its parts:
+  - 0x66dc60 offers two resources and sets 0xfb3, 0xfb4 or 0xfb5.
+  - The delivery 0x66e150 clears that flag and sets 0xfb9, 0xfba or 0xfbb in turn. It then asks "Are you going to
+    continue with the next supply run?".
+  - The Polite Bloody Mantis questions (0xfcf-0xfd7) sit in the delivery. They did not come up here.
+
+Run 1, lumber (phase 1):
+- Marjoram, talked to from the Trotmobile at (-181.2, -159), offers Lumber or Wheat. Lumber is from the Cuckoo Forest
+  lumber yard, and needs a Flatbed or a Wide Flatbed.
+- `SBC_WARP=<frame>:9:1:10` to Happy Garland instead of the drive.
+- City Motors sells the Flatbed, the 13th line, 571 UR, "Heavy Cargo Max 3". It is fitted in the garage.
+- The town list's Eurydika exit leads to Cuckoo Forest (area 15). The lumber yard is on a plateau at (-190, -40, -215).
+  Its parking at ground level (-150, 0, -236.5) is Pipit's grave, not a lift.
+- `SBC_WARP=<frame>:15:1:19` puts the Trotmobile on the yard's parking (-195.6, -40, -200.9).
+- A Trotmobile route search led to the lumberjack (character 105, (-137.9, -48.8, -98.6)). Talked to from the
+  Trotmobile, facing him: three loads of Lumber and a Light Pod Grill (`cuckoo_lumber_loaded_1052955`).
+- `SBC_WARP=<frame>:8:1:10` back to Alcazar. Marjoram: "Okay, Lumber is accounted for." He then sends Vanilla to
+  play with Dandelion, by the mess table.
+
+The concert (phase 1 to 2):
+- Dandelion (906, (-212.3, -168.3)) talks only to Vanilla on foot. The GlobeTrotters are back with Savory.
+- The concert is on a raised stage at about (-218, -5.6, -235). It is reached by the ladder at (-221.6, 0, -230.7),
+  going round the hull from the west.
+  - A few centimetres of teleport turned Vanilla to face the ladder.
+  - A 2.6-unit teleport went from the quay onto the stage, facing Dandelion.
+- Dandelion: "How do you feel up here, right before the performance?" Then the harmonica and "I Cry", and Connie's
+  "Are you ready?".
+- The songs were played with no input, so the crowd booed. "Are you okay for more?" No. The take was 5 UR, and the
+  title "Starving Cook" (`alcazar_concert_song1_1073655`).
+- After it, the scene 0x666140 (from 0x667650) with Dandelion, Connie, Basil and Savory sets 0xfbf: phase 2.
+  Dandelion gives Vanilla his violin (`alcazar_after_concert_1079355`).
+
+Run 2, steel beams (phase 2):
+- In the evening Marjoram is only placed; he does not answer. The bed is the check 0x19ad10, box 38, which needs
+  0x7e2.
+  - Walk to (-214.9, -167.2), facing about -0.79, then CROSS: "It's a bed.", then LDOWN to "Sleep until the morning".
+  - From part 1 on, the period moves only when the map changes with 0x4f4 set (0x19c4d0). 0x4f4 is set by the
+    performance routine 0x2f3390.
+  - Harmonica busking at the parking ("Harmonica Practice", "In Your Voice", both booed) did not set it.
+- In the morning, Marjoram at spot 73 does not answer the Trotmobile.
+  - The Trotmobile cannot reach him. Two Trotmobile route searches got no nearer than 6.8 units from the ground.
+  - The quay's south-east side is a slanted panel. A Trotmobile and a walking Vanilla both stop at its foot, and its
+    far end is blocked by an officer's Trotmobile at spot 74.
+  - On foot, Vanilla walks through his Trotmobile. CROSS at 2.5 to 3 units on four sides did nothing. At 0.7 to
+    1.4 units from his spot, every facing tried armed the talk: +0x1b4 holds Vanilla, +0x1d0 holds 0x669e40.
+- The ladder was gone after the concert, and a structure blocked the way to it. Vanilla was teleported onto the quay
+  in front of Marjoram, at (-213, -3, -229.5) facing 0.785.
+- "...We're counting on you again." Steel Beams from the GTW Factory in Happy Garland, or Honey from the Honeybee
+  Gardens in the Pantano Swamplands. Steel Beams sets 0xfb4 (`alcazar_steel_beams_accepted_1087555`).
+- The GTW Factory:
+  - Happy Garland is driven through its place list only. "Stay on Trotmobile" reopens the list, and CIRCLE brings
+    back the park menu. One test picked Lobster Inn by accident and was discarded.
+  - Park at the GTW Factory (-1, -0.2, 4.5). The Steel Manager (character 387, (-18, -0.2, -9), script 0x6b55a0)
+    stands in a fenced yard of steel stacks.
+  - A foot route search went round the fence but stopped 4.5 units from him. The yard's way in was not found.
+  - Vanilla was teleported into the yard beside him. He answers on foot only within about 1.5 units: "The Civilian
+    Army, right? Here you go!", three loads of Steel Beam, and a Horned Roof part
+    (`gtw_steel_beams_loaded_1093155`).
+  - Then a teleport back to the parked Trotmobile, and `SBC_WARP=<frame>:8:1:10` to Alcazar's south-west gate.
+- At Alcazar, Vanilla parks and is teleported to the same place on the quay:
+  - "Okay, Steel Beam is accounted for. Thanks Vanilla." This clears 0xfb4 and sets 0xfba (phase 3).
+  - "Continue." gives the last run, which sets 0xfb5: "The last thing we need is a Civilian Army flag from Hayabusa
+    Carpet Mill." (`alcazar_steel_delivered_1097255`).
+
+Run 3, the flag (phase 3):
+- A teleport back to the Trotmobile, then `SBC_WARP=<frame>:2:1:10` to the brook's west end.
+- The drive cheat follows the farm road (-55, -55), (-54, 50), (30, 57) to the Hayabusa Plateau parking (48, -33.5, 43).
+  This took about 1,500 frames, with the fuel cheat.
+- The Carpet Mill Laborer (character 31, (42, -33.5, 43.8), script 0x679ed0) stands outside the yard's picket fence.
+  - He does not answer on foot, because the fence and a lamp post stop Vanilla.
+  - "Stay on Trotmobile" keeps Vanilla aboard on this field map. Driving up to about 1.6 units of him and pressing
+    CROSS gives:
+    - "Oh, you're from the Civilian Army? Thanks for all you've done."
+    - one load of Civilian Army Flag, which sets 0xfb1, then a Pinwheel Roof part
+      (`hayabusa_flag_loaded_1101955`).
+  - Talked to again, he asks Vanilla to take carpets into town. "No thanks." was picked.
+- `SBC_WARP=<frame>:8:1:10` back, then the drive to the parking.
+  - The first try died with exit code 127 (the capture crash).
+  - A stale `al3.bin` from an older session then passed the retry loop's existence check. Stale files are now removed
+    before a retry.
+- In phase 3 Marjoram is at spot 72. A teleport to (-176.5, -9.5, -178.5) facing 0.785, then CROSS:
+  - The delivery clears 0xfb5 and sets 0xfbb (phase 4).
+  - Ferguson: "What a splendid flag, Vanilla! You've done well."
+  - The battleship is finished. "We have commenced the attack! Report to me as soon as you're ready!"
+    (`alcazar_flag_delivered_1105255`).
+
+The speech:
+- The bed now refuses: "But, I can't rest now. It's time for battle!"
+- Ferguson's script 0x668700 is on character 113, (-232, -6, -219.5), state 4. A walk toward him stops at the hull
+  near (-224, -204). He was reached by a teleport to (-230.5, -6, -218) facing -2.356.
+- The speech sets 0x7e3: "People, the time has come!"
+- Then the army on the S.S. Symphony, and the title card "- Sabbia Desert -", which announces the final battle.
+  Vanilla is in the Trotmobile on the battleship's deck, stage 7:1:20
+  (`sabbia_final_battle_start_1108355`).
+- 0x7e4 is set only by Alcazar's map entry 0x6766a0, on the way back from the battle (with 0x7e7 tested). So the
+  chapter's last flag waits for part 3.
+
+Cheats and shortcuts used:
+- Stage-change warps instead of drives:
+  - 9:1:10 twice, to Happy Garland;
+  - 15:1:19, to the lumber yard's parking;
+  - 8:1:10 three times, back to Alcazar;
+  - 2:1:10 once, to the brook's west end.
+- The warps skipped the roads, and any Polite Bloody Mantis met on them.
+- The fuel cheat on the Hayabusa road. The drive and walk cheats.
+- Teleports:
+  - turning Vanilla to face the ladder, and onto the concert stage;
+  - in the evening, to the ladder's foot;
+  - into and out of the GTW Factory's yard;
+  - four times onto the quay to Marjoram (once after he had moved), and three times back to the parked Trotmobile;
+  - a small one to face the Trotmobile when boarding;
+  - to Ferguson for the speech;
+  - the talk tests around Marjoram and the Steel Manager.
+- Route searches:
+  - for the Trotmobile: the lumber yard, Marjoram's quay (three searches, stopped), and the south-west gate (stopped);
+  - on foot: the GTW yard, stopped.
+  - Each search's folder was deleted afterwards.
+- `SBC_CHEAT_PERIOD=1`, as a diagnostic only. It showed that Marjoram stays at spot 73 by day, so his place depends
+  on the story, not the hour. That run was discarded.
+- One test run let the walk cheat push into the parked Trotmobile. The menu cursor slid to Save Data, and a memory
+  card save ran. The card is not committed, and the play went on from the state before it.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
