@@ -289,6 +289,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-lake-owl-dudley-fennel.png" width="400" alt="At night by Lake Owl, Vanilla's Trotmobile meets Dudley's red Trotmobile and Fennel's blue one among crates">
   <img src="docs/screenshots/2026-12-06-lake-owl-grand-finale.png" width="400" alt="The Grand Finale, a dark airship with the Bloody Mantis emblem, moored by chains above the trees">
   <br><sub>2026-12-06: chapter 10, part 7. Chasing Connie's kidnappers to Lake Owl, Vanilla runs into Dudley and Fennel (left). Dudley saw her taken into the Grand Finale, the Bloody Mantis airship moored on the lake (right), and the three plan a way in. Played on the port only, with a stage-change warp from Eurydika and the walk and drive cheats (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-grand-finale-cells.png" width="400" alt="Inside the Grand Finale: Bergamot in a red vest and an officer in green stand before the cells holding Mallow and Connie">
+  <img src="docs/screenshots/2026-12-06-grand-finale-rises.png" width="400" alt="The underside of the Grand Finale airship, with its Bloody Mantis emblem, rising into a pink morning sky">
+  <br><sub>2026-12-06: chapter 10, part 8. While Fennel and Dudley lure the guards away, Vanilla sprints across the bridge and slips into the Grand Finale, but he is caught and wakes up by the cells holding Connie and Mallow (left). Bergamot has him thrown overboard, and the airship rises from Lake Owl, heading for Happy Garland (right). Played on the port only, with the walk cheat (see the notes).</sub>
 </div>
 
 ## Building
