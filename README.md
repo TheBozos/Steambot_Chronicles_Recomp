@@ -285,6 +285,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-eurydika-night-trotmobiles.png" width="400" alt="A night card over the inn's back room: the sound of Trotmobiles wakes Eurydika and Vanilla jumps out of bed">
   <img src="docs/screenshots/2026-12-06-eurydika-connie-kidnapped.png" width="400" alt="A pink Bloody Mantis Trotmobile in the dark square with Connie tied on top">
   <br><sub>2026-12-06: chapter 10, part 6. Vanilla spends the night at the inn in Eurydika, and the sound of Trotmobiles wakes him (left). The Bloody Mantis have kidnapped Connie and drive off to their hideout (right). Played on the port only, with the walk cheat and three short teleports onto door spots (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-lake-owl-dudley-fennel.png" width="400" alt="At night by Lake Owl, Vanilla's Trotmobile meets Dudley's red Trotmobile and Fennel's blue one among crates">
+  <img src="docs/screenshots/2026-12-06-lake-owl-grand-finale.png" width="400" alt="The Grand Finale, a dark airship with the Bloody Mantis emblem, moored by chains above the trees">
+  <br><sub>2026-12-06: chapter 10, part 7. Chasing Connie's kidnappers to Lake Owl, Vanilla runs into Dudley and Fennel (left). Dudley saw her taken into the Grand Finale, the Bloody Mantis airship moored on the lake (right), and the three plan a way in. Played on the port only, with a stage-change warp from Eurydika and the walk and drive cheats (see the notes).</sub>
 </div>
 
 ## Building
