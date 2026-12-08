@@ -297,6 +297,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-mecha-lab.png" width="400" alt="Vanilla's Trotmobile faces Dr. Nutmeg's giant walking Mecha Lab on the hill">
   <img src="docs/screenshots/2026-12-06-flying-parts.png" width="400" alt="Dr. Nutmeg hands Vanilla the flying parts in the workshop">
   <br><sub>2026-12-06: chapter 10, part 9. Leaving Dr. Nutmeg's workshop, Vanilla is stopped by the doctor's giant Mecha Lab (left; Vanilla lost, and the story goes on). He trades Pete's Letter for Eric's Cheese, the cheese for Pete's Paper Dragonfly, and the dragonfly back to Eric. Watching it fly gives Dr. Nutmeg the idea, and he and Willy build the flying parts overnight (right). Played on the port only, with travel warps, two teleports and the walk and drive cheats (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-ch10-gondola-lifted.png" width="400" alt="The flying Trotmobile tears the gondola out of the Bloody Mantis airship's deck">
+  <img src="docs/screenshots/2026-12-06-ch10-savory-wreck.png" width="400" alt="Savory and the Bloody Mantis's pink Trotmobile on the airship's wreck">
+  <br><sub>2026-12-06: chapter 10, part 10. With the flying parts fitted at Dr. Nutmeg's lab, the Trotmobile flies to the Bloody Mantis airship, lands on its deck, beats Bergamot's machine and lifts Connie's gondola out. On the wreck, Savory turns out to lead the Bloody Mantis. Played on the port only, with a scripted pilot (stick presses only), the drive cheat and the one-hit-kill test cheat for Bergamot (see the notes).</sub>
 </div>
 
 ## Building

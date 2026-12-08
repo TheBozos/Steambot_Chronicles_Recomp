@@ -1321,6 +1321,8 @@ Back to Nefroburg, Rosemary's medicine (port only):
   points follows the nearest other machine slot with HP left (re-aimed every frame); within 3.5 it only turns to face
   it. It presses buttons too: L1 and R1 in turn (6 frames each) within 4.5 when the target is in front, and the
   L2 + R2 dash when it is more than 8 away straight ahead.
+  `<frame>:chasefield` follows the nearest field enemy with HP left instead (its position at +0xb0, or +0xf0 when
+  that is zero, as for a deck boss), skipping records with a maximum HP of 5000 or more (scenery such as an airship).
 - `SBC_CHEAT_DEFEAT_AT=<frame>:<index>[,<frame>:<index>...]` (tests) sets the current HP (+0x18) of a field enemy to 0
   at that frame. The enemy list is at *(0x58a170), 0x4d0 bytes each, the count at *(0x58a158), numbered as
   `SBC_TRACE_ENEMIES` numbers them. The game's own code sees the defeat and plays what follows. It is for an enemy the
@@ -2794,6 +2796,102 @@ Cheats and shortcuts used:
 - Warp probes of entrances in areas 5 and 13; one (5:1:4) played the launch, out of order, in a run that was thrown
   away.
 - The chase drive cheat in one Mecha Lab attempt (lost, thrown away).
+
+### Chapter 10, part 10: the flying Trotmobile, the Bloody Mantis's airship, and Savory
+
+This part plays from the flying parts at Dr. Nutmeg's workshop, where part 9 ended, to the airship's wreck, where
+Savory shows who leads the Bloody Mantis.
+
+Nutmeg's garage:
+- Willie: "Go attach the flying parts..." The Trotmobile was no longer at the workshop's spot. The Trotmobile menu's
+  "Call Trotmobile" brought it back, and CROSS boarded it.
+- Nutmeg's garage isn't a menu entry. It's a door volume (0xc, at (-30.9, -47, 77.5), just north of the workshop, with
+  handler 0x668650) that the Trotmobile drives through westwards. The drive cheat went through (-15, 69), (-16, 77),
+  (-36, 77.5): "Hmph, that Trotmobile looks pretty beaten up." Then the Garage Menu opened
+  (`vision_ranch_lab_garage_1295855`).
+- Replace Frames: the Wings on both arms (Wing Arm R and L), then the Front Propeller and the Tail, weight 452/474. A
+  wrong press first put on the Light Pod Grill, and the next one took it off.
+- Leaving, Nutmeg asks if Vanilla is ready. The first answer, the one about calming down, leaves Vanilla outside the
+  lab (`vision_ranch_flying_trotmobile_1300975`). From there the drives to the Experimental Flight Garage's ramp
+  stopped at an invisible wall at z 112, and Eric stood in front. That branch was thrown away, and a reload took
+  "It's go time!", the second answer: "That's the spirit! Off we go!", then "Alright... Launch!"
+  (`airship_flight_start_1301475`).
+
+Flying:
+- The first part of the flight is scripted: no input changes it. After that the flying Trotmobile answers both sticks
+  together, never one alone:
+  - both right turns the heading (atan2(x, z)) up, by about 0.77° a frame; both left turns it down;
+  - both down pitches up, and the climb keeps on after the sticks are let go; both up dives;
+  - opposite sticks turn it round.
+  - At the edge of the map it turns back by itself.
+- The airship is enemy 0 in the field's list. It flies west at y -80 along z ≈ 598.
+- A closed-loop pilot (`pilot.py`) steered it, in steps of 20 to 30 frames. Each step read the traced positions and
+  then sent stick presses only. It doesn't write any position.
+- Near the airship (its node in volume 10), the event in M_20_01 (0x675be0, its record at 0x1ba6140, the state at +8,
+  the jump table at 0x6bff50) starts the gondola scene: "Vanilla! Help!" (`airship_gondola_connie_1303935`).
+  - "Try to give Connie hope.": "I'll save you!" Connie: "Listen to me! If you can get underneath--"
+  - Bergamot: "Shut up, you little strumpet!" then "...Raise the gondola!" and the fight starts.
+
+The deck, and Bergamot:
+- State 3 waits for the machine to stand on the airship. That's the object under the machine (+0x11e0, a ray cast
+  down), id 0x1c2. From under the hull the Trotmobile couldn't climb (it hit the bottom 28 units below the centre).
+  The pilot climbed away first, then came back over the deck, and landed on it.
+- On landing, flag 0x1e61 brings Bergamot's machine (enemy id 0x2f, 585 HP) onto the deck. Its timed shot knocked the
+  Trotmobile off the deck each time.
+- One real hit landed (585 to 519). The kept run then used the L2 + R2 dash (`deckfight.py`) with
+  `SBC_CHEAT_KILLS=1`, and the next hit took the machine down (`airship_bergamot_down_1307505`). Its wreck dropped
+  Fuel 260 and 20 UR.
+
+Connie and the gondola:
+- After the fight nothing moved for 3000 frames. State 4 waits for Connie's character (actor type 0x65, handle 0x20,
+  the record at 0xa674d0) to leave mode 0.
+- What sets that mode is the machine's pick-up:
+  - 0x218a20 searches in front for a person of class 2 or 3 (+0x42; the event sets Connie's to 3). The reach is 5
+    units, within about 60° of the heading and 2.5 up or down.
+  - Then it sets that person's mode to 1.
+  - Its button is L3, the left stick's click.
+  - The arm grab 0x218600 is the same search for classes 0 and 1. R1 and L1 swing the wing arms.
+- The drive cheat to (438, 518), both sticks up for 50 frames to stop against the raised gondola at (440, 524), then
+  L3: the Trotmobile tears the gondola out. "Eeeeek! I told you not to do that!" (`airship_gondola_lifted_1312625`).
+- The airship crashes in the hills. Bergamot: "...and if Master finds out about this, it'll be all over for me!"
+  "Be a hero.": "Give it up, Bergamot!" and "Eeeeeeep! Please, forgive me..."
+- Savory's pink Trotmobile stands on the wreck. "Savory!? Is that really you...?" "Believe it.": "That's
+  right. I control the Bloody Mantis." She says she will "keep going until this country is in ashes", then leaves:
+  "Goodbye, everyone."
+- "Be aggressive.": "Yeah, we have to find a way to beat her!" Then control comes back at the wreck
+  (`crash_site_after_savory_1317125`).
+- Next: after Savory.
+
+Missteps, all thrown away:
+- Looking for the garage:
+  - a drive to the Experimental Flight Garage's spot 8 (its door didn't open to Vanilla on foot);
+  - a test map reload (`SBC_WARP=<frame>:5:1:5`);
+  - walks round the lab, and talks with Otto and Willie in the workshop;
+  - a drive to the dairy's Pit Stop, which took the drive cheat, an R2 jump over a fence, and the way round the barn.
+- On the airship:
+  - the `chasefield` approach (below), too slow to reach Bergamot before his shot;
+  - an orchestrator that flew back onto the deck after each fall. It read a wrong flight flag and circled above the
+    balloons.
+- With Connie: a drive past the gondola pressing CIRCLE, CROSS and SQUARE (TRIANGLE opened the menu), and the arm
+  buttons beside it.
+
+Engine change (runtime/sbc_cheats.cpp, test cheats only):
+- `SBC_CHEAT_DRIVE_AT=<frame>:chasefield` chases the nearest field enemy with HP left in place of the nearest machine
+  slot. Bergamot's deck machine is a field enemy. Its position is at +0xf0 when +0xb0 is zero.
+- `SBC_CHEAT_KILLS` and `chasefield` leave alone field enemies whose maximum HP is 5000 or more. The airship's record
+  is held at 9999 by its script, and is scenery.
+
+Cheats and shortcuts used:
+- One reload at Nutmeg's question: the first answer's branch (outside the lab, the Flight Garage walled off) was
+  thrown away for "It's go time!".
+- The walk and drive cheats for the walks and drives on Vision Ranch, the drive cheat on the airship's deck, and CROSS
+  presses for the dialogue (the first choice each time, apart from Nutmeg's question).
+- The closed-loop pilot scripts for the flight, with stick presses only.
+- `SBC_CHEAT_KILLS=1` for Bergamot's deck machine, after one real hit (585 to 519). The dash approach was
+  `deckfight.py`.
+- `chasefield` in one discarded deck attempt.
+- Probes: `SBC_WATCH` on the event's words and Connie's mode, `SBC_TRACE_ENEMIES`, and RAM dumps.
+- The detours listed under the missteps.
 
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
