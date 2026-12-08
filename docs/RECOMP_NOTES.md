@@ -2498,8 +2498,7 @@ The Emergency Bed:
     record 413, between the Wide Float and Explosion.
 - Vanilla already owns one. It was not bought on the port, so it most likely came with Sir John's request about
   Mallow: M_14_01 has the line "...Attach this Emergency Bed and let me know when you're ready.".
-  Replace Frames, then Back Frames
-  (5 DOWN), then the Emergency Bed (type R.D., 3 DOWN from the Tank). "Attached Emergency Bed" replaces the Flatbed
+  Replace Frames, then Back Frames (5 DOWN), then the Emergency Bed (type R.D., 3 DOWN from the Tank). "Attached Emergency Bed" replaces the Flatbed
   (`nefroburg_motors_bed_fitted_1159255`).
 - Back to the bakery with the list (4 UP), then Park Trotmobile. The same walk; once it stopped at (-38.6, 14.6), and
   a step west to x -40 got past.
