@@ -2511,6 +2511,50 @@ Cheats and shortcuts used:
 - One teleport of one unit inside Connie's home, onto the door spot.
 - A route search on foot, stopped; its folder was deleted.
 
+### Chapter 10, part 5: Rosemary home to Eurydika
+
+Connie's mother, Rosemary, rides in the Emergency Bed to Eurydika. The next story flag, 0x7e9, is set by M_17_01's
+0x66f960, the scene in her old house.
+
+Leaving Nefroburg:
+- From `connie_head_to_eurydika_1175755` the walk did not move Vanilla. A teleport put him on the inside door spot
+  (-31.5, -4, 26.9), facing south, and one CROSS led out to the landing.
+- The walk back to the bakery is the part 4 route, ending at (-12.5, -18.9) facing south. Two CROSS presses board,
+  with Rosemary in the bed (`nefroburg_mom_aboard_1182155`).
+
+Eurydika:
+- `SBC_WARP=1182200:17:1:10` instead of the drive. Connie: "So this is where Mom grew up..." (sets 0x1772,
+  `eurydika_arrival_rosemary_1186655`).
+- The drive cheat to the parking spot (61.8, -2, -18.9), then CROSS and Park Trotmobile. Vanilla carries Rosemary on
+  foot ("Let's keep going, Mom."), which sets 0x1773 and 0x1774 (`eurydika_carrying_rosemary_1189655`). Connie: her
+  mother's house is near the well.
+- The house is the one with the pump and the well, east of the parking spot. The way in is check record 0 of the map
+  (type 2, id 0x13, facing 90 degrees, flag 0x1774, script 0x66f1a0, which runs 0x66f960).
+  - Its id is hit box 0x13 (the pointers at 0x573210): centre (71.3, -3.5, -29.2), 1.5 by 1.2, on the porch in front
+    of door spot 4 (72.1, -3.1, -29.2). Facing 90 degrees is facing +x (east).
+  - The walk cheat from the parking spot: (55, -22), (60, -25), (67, -29.2), (72, -29.2). It goes around the parked
+    Trotmobile; a straight walk to the south-east stops against it at (61.1, -17.7). On the porch, the action marks
+    show and CROSS goes in (`eurydika_rosemary_house_1192055`).
+- The id is the hit box, not the spot with the same index. The chapter 1 notes on the old machine already say so
+  (a type 2 check is the player's position inside hit box `id`), but this time it was missed at first:
+  - Spot 19 (33.5, -3, -38.4) is a camera point of the school. Walks and teleports around the school, its doors and
+    the alley east of it did nothing.
+  - While Vanilla carries someone, doors don't open (the school's north door, the house door at (47.5, -29.2)). In
+    chapter 9 the school door did open with Mallow, so that one is probably a check of its own.
+
+The house:
+- Rosemary in bed thanks Vanilla. An old man comes in: "...Daniel!? You were the innkeeper's son!"
+- "How about you, young man?" The first choice: "I'm Connie's friend, Vanilla."
+- Connie stays the night with her mother; Daniel goes back to the inn, and Connie is sent to the hot springs.
+  This sets 0x7e9 and 0x1775. Vanilla is free in the house (`eurydika_rosemary_daniel_done_1195055`).
+
+Cheats and shortcuts used:
+- One stage-change warp, Nefroburg to Eurydika (`17:1:10`).
+- The walk cheat for every walk, and the drive cheat to the parking spot.
+- One teleport of one unit inside Connie's home, onto the door spot.
+- Teleports around the school, the alley and the house doors while looking for the check. They were discarded; one
+  into a wall broke the camera.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`

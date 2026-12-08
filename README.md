@@ -277,6 +277,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-connie-letter-nutmeg.png" width="400" alt="In Connie's home, Connie tells Vanilla about a letter from Dr. Nutmeg while her mother sits up in bed">
   <img src="docs/screenshots/2026-12-06-nefroburg-motors-emergency-bed.png" width="400" alt="At Nefroburg Motors, the Trotmobile with a stretcher on its back beside the Pit Mechanic">
   <br><sub>2026-12-06: chapter 10, part 4. Back in Nefroburg, Connie asks Vanilla to take her sick mother home to Eurydika (left). Vanilla already owns an Emergency Bed and fits it at Nefroburg Motors (right), and Connie is ready to leave. Played on the port only, with a stage-change warp from Alcazar, the walk cheat and one short teleport (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-eurydika-rosemary-well-house.png" width="400" alt="Vanilla carries Rosemary past the well and its pump to her old house in Eurydika">
+  <img src="docs/screenshots/2026-12-06-eurydika-daniel-rosemary.png" width="400" alt="Inside the house, Rosemary in bed recognises Daniel, the innkeeper's son, while Vanilla and Connie look on">
+  <br><sub>2026-12-06: chapter 10, part 5. The Emergency Bed takes Rosemary home to Eurydika, and Vanilla carries her to her old house by the well (left). Inside, she recognises Daniel, the innkeeper's son (right), and Connie stays the night with her. Played on the port only, with a stage-change warp from Nefroburg, the walk and drive cheats and one short teleport (see the notes).</sub>
 </div>
 
 ## Building
