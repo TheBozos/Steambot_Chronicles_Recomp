@@ -293,6 +293,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-grand-finale-cells.png" width="400" alt="Inside the Grand Finale: Bergamot in a red vest and an officer in green stand before the cells holding Mallow and Connie">
   <img src="docs/screenshots/2026-12-06-grand-finale-rises.png" width="400" alt="The underside of the Grand Finale airship, with its Bloody Mantis emblem, rising into a pink morning sky">
   <br><sub>2026-12-06: chapter 10, part 8. While Fennel and Dudley lure the guards away, Vanilla sprints across the bridge and slips into the Grand Finale, but he is caught and wakes up by the cells holding Connie and Mallow (left). Bergamot has him thrown overboard, and the airship rises from Lake Owl, heading for Happy Garland (right). Played on the port only, with the walk cheat (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-mecha-lab.png" width="400" alt="Vanilla's Trotmobile faces Dr. Nutmeg's giant walking Mecha Lab on the hill">
+  <img src="docs/screenshots/2026-12-06-flying-parts.png" width="400" alt="Dr. Nutmeg hands Vanilla the flying parts in the workshop">
+  <br><sub>2026-12-06: chapter 10, part 9. Leaving Dr. Nutmeg's workshop, Vanilla is stopped by the doctor's giant Mecha Lab (left; Vanilla lost, and the story goes on). He trades Pete's Letter for Eric's Cheese, the cheese for Pete's Paper Dragonfly, and the dragonfly back to Eric. Watching it fly gives Dr. Nutmeg the idea, and he and Willy build the flying parts overnight (right). Played on the port only, with travel warps, two teleports and the walk and drive cheats (see the notes).</sub>
 </div>
 
 ## Building
