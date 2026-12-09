@@ -2957,6 +2957,60 @@ Cheats and shortcuts used:
 - Probes: RAM dumps (the volume list, the flags, the machine list), `SBC_TRACE_ENEMIES`, and a few short runs to find
   the way: drives along the fences, an R2 jump, and turns to face Marjoram.
 
+### Chapter 10, part 12: the canal chase, Dandelion at Seagull Beach, and the ending
+
+This part plays from the start of the canal chase, where part 11 ended, to the ending, the All Clear save and the
+title screen. It is the end of the story.
+
+The canal chase:
+- The chase runs by itself. The Trotmobile follows the white Trotmobile through the city's canals, its tunnels and
+  sluice gates, and out down the river, and takes its shots on the way (stage 16 area 2, then stage 1).
+- With no input, the HP ran out near the end of the river: GAME OVER and the title screen. Thrown away.
+- The kept run held the HP with `SBC_CHEAT_HEALTH=1` the whole way, with no other input. The diary: "Chasing after
+  Dandelion and Savory, I came to Seagull Beach, the place where I was found washed ashore."
+  (`seagull_beach_dandelion_1335505`)
+
+Dandelion, at Seagull Beach:
+- "Heh, Seagull Beach... This is the first place I ever saw you, Vanilla." "Dandelion... That was you!?" "You're the
+  reason I couldn't do it, Connie." Then BATTLE START, 120 seconds.
+- Dandelion's "White Phantom" machine is slot 3 of the machine list, with 631 HP.
+- Three tries from the battle's start:
+  - no input: lost in about 25 seconds. Thrown away.
+  - the chase drive cheat: Dandelion went down to 525 HP, then he won: "Smoke rises from my Trotmobile, and sadly, it
+    grinds to a halt." (`seagull_dandelion_fight_lost_1337505`). This is the run kept.
+  - the chase drive cheat with `SBC_CHEAT_HEALTH=1`: won ("Smoke rises from Dandelion's Trotmobile, and finally, it
+    moves no more."), at entrance 14 in place of 15. Thrown away.
+  - The win and the loss lead into the same scene. The kept run is the loss without the health cheat.
+- "Move away from him, Connie. You don't have to die too!" "Run, Dandelion." "Please let him go, Connie." Then
+  "Nobody move!": the others arrive with their machines. "It's over, Dandelion! He told us all about your evil
+  scheme!"
+- "Demand surrender." Dandelion: "If it wasn't for our damn fascination with machines, Chicory would be alive!"
+  "...So you created Bloody Mantis!"
+- "Piece everything together." Then "Forgive him.": "Can't you see his agony...?"
+- Savory: "I'm sorry, Dandelion. It looks like I couldn't save you." "...This will be my final song..." "Just let me
+  wait... for the sunset." Dandelion carries her away along the shore at sunset.
+
+The ending:
+- A harbour with a tall ship (stage 14 area 1, entrance 30), and the credits over it with the ending song and its
+  subtitles. The last scene is Connie by the sea below a lighthouse (`ending_credits_1347505`).
+- Then a book, "Young Man", "Vanilla's Recollection". It waits on its first page for CROSS ("X: Skip"). It isn't
+  stuck: 5000 frames with no input showed only that page. With CROSS, the pages sum up the story:
+  - 54 km driven, 19 enemies defeated;
+  - Nefroburg saved from the Killer Elephants, the Garland GlobeTrotters' harmonica, the rigged matches at the
+    Neuhafen Battle Arena;
+  - the Grand Finale, the flying Trotmobile, Connie and Mallow rescued, and Dandelion cornered.
+- "From then on...", then "Save All Clear data?": Save Data, slot 1, "Save successful.", and the title screen
+  (`all_clear_title_1360505`).
+  - The test runs keep their memory card in memory: no card file was written to disk (none in
+    `%APPDATA%\Steambot_Chronicles_Recomp`).
+
+Cheats and shortcuts used:
+- `SBC_CHEAT_HEALTH=1` through the canal chase, after one run without it was lost (GAME OVER).
+- The chase drive cheat in the battle with Dandelion (lost, kept). The runs with no input and with the health cheat
+  (won) were thrown away.
+- CROSS presses for the dialogue (the first choice each time) and the recollection's pages.
+- Probes: RAM dumps of the machine list, and `SBC_TRACE_ENEMIES`.
+
 A crash in some runs, from a screen capture: about half of the runs with `PS2X_CAPTURE_WINDOW_DIR` ended a few frames
 after a capture in nvoglv64.dll (0xC0000409, a fail-fast; once 0xC0000005), exit code 127 in bash's low byte. NVIDIA's
 threaded driver (595.97) was still copying into the capture's pixels when the writer thread took them; a `glFinish`
