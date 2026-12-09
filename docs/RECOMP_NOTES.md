@@ -3080,9 +3080,14 @@ The GPU hang, measured again (2026-12-09):
     - four runs at once: 4 display resets in 120 runs without, 1 in 160 with.
   - So the hang is much rarer but not proven gone: the driver's own cause isn't visible from here.
   - The pictures are unchanged: 7 of 7 captures pixel-identical with and without. Frame times weren't measured.
-- **The port still pins 0.7.25.** The change reaches it with the next engine release and a pin bump. The port builds
-  and links against 0.7.49 (`BOZO_ENGINE_DIR`); its pictures on 0.7.49 aren't checked yet.
-- Until then, route searches are safer with fewer runs at once.
+- **The port pins BozoEngine 0.7.50 (released for this, from 0.7.25).**
+  - The pictures are unchanged: 13 saved states across the story, captured 3, 10 and 30 frames after the load on
+    0.7.25 and 0.7.50, are pixel-identical wherever both captured the same frame, and a Neuhafen scene captured on
+    every frame matched in all 15.
+    - Sparse captures can land a frame apart between engines (a capture names the frame it was presented after),
+      so compare frames of the same name, or dense captures.
+  - On the pinned build: none of 20 single runs and none of 40 runs four at once hung.
+  - A shown (played) window on 0.7.50 isn't checked yet.
 - The diagnosis's switches (`BOZO_TRACE_PRESENT`, `BOZO_TDR_FINISH`, `BOZO_TDR_FINISH_KIND`, `BOZO_TDR_CAPTURE_MODE`)
   were in a local diagnostic build only.
 
