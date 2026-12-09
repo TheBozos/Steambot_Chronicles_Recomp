@@ -62,6 +62,9 @@ namespace sbc
         // FRAME_1's frame mask (0x2629a0) and TEST_1's destination-alpha test (0x262aac, after its ZTE branch), set for
         // the sprites drawn after them (sbc_2d.cpp: the map page's magnifier).
         bool gsStateSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+        // 0x2837b0's first instruction: the garage's frame preview placing its texture (the TEXimage its sprite samples
+        // the off-screen image for).
+        bool offscreenCopySite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frame's sprites made so far, and whether one of them comes before (bucket, quads) in the drawing order:
         // a screen effect called after them goes over them (draw3d::takeLateEffects).
         uint32_t quadsMade();
@@ -102,6 +105,9 @@ namespace sbc
         bool skinnedSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // The frame's meshes to the renderer (inside the frame publish opens).
         void submit(bozo::render::Renderer &renderer, const bozo::render::Screen &screen);
+        // The renderer's auxiliary image the meshes drawn into an off-screen GS target go to (the garage's frame preview,
+        // drawn into 0x2300 and shown as a sprite: draw2d samples it there).
+        constexpr uint8_t kOffscreenImage = 2;
         // Whether the frame has anything for submit to draw (meshes or screen effects).
         bool pending();
         // The game's full-screen effects (ScrnEffHueAdd(object): the distance haze, the palette grading), drawn by submit

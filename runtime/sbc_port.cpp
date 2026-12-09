@@ -176,6 +176,8 @@ namespace sbc
             case 0x002629a0u: // native site: dsll v1,a1,0x10, FRAME_1's set-up (a3 its FBMSK)
             case 0x00262aacu: // native site: dsll v1,a1,1, TEST_1's set-up past its ZTE branch (t0 DATE, t1 DATM)
                 return draw2d::gsStateSite(rdram, ctx, rt, pc);
+            case 0x002837b0u: // native site: addiu sp,sp,-0x20, the frame preview's copy (0x632d0c's; a0 its object)
+                return draw2d::offscreenCopySite(rdram, ctx, rt, pc);
             case 0x0025fb40u: // native site: lwc1 f3,(a3) in the camera matrices 0x25fb30: the clip window's half width (widescreen)
                 return wide::projectionSite(rdram, ctx, rt, pc);
             case 0x00261a20u: // native site: addiu sp,sp,-0x50, TexLoadImagePacket2's first instruction (the image it loads)

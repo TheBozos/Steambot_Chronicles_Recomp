@@ -110,6 +110,11 @@ namespace sbc::draw3d
             // frames' poses (drawTracked with the matrix).
             std::vector<uint32_t> pose;
             float camera[16], object[16];
+            // Drawn into an off-screen GS target (kOffscreenImage), not the frame: the target's XYOFFSET (GS pixels) and
+            // size, which submit maps onto the renderer's screen so the image holds what the target would.
+            bool offscreen = false;
+            float offscreenX = 0, offscreenY = 0, offscreenWidth = 0, offscreenHeight = 0;
+            bool offscreenWide = false; // its camera widened (wide::projectionSite: x 0.75 about the middle), undone
         };
         std::vector<Mesh> g_meshes;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
@@ -1626,7 +1631,37 @@ namespace sbc::draw3d
                 }
                 return;
             }
-            if (!noFrameMask && spr && (gsRegister(spr, 0x4c) >> 32) != 0)
+            // An off-screen target: FRAME narrower than the screen (FBW 1 to 4: up to 256 pixels) with the colour written
+            // and the alpha kept (FBMSK 0xff000000). The garage's frame preview (the frame list's box, 0x2dfd40): the part's
+            // model drawn into 0x2300 (FBP 0x118, FBW 2, XYOFFSET 1984 / 1984, SCISSOR 128 x 128), copied to 0x35c0 by way
+            // of the frame's alpha (PSMT8 to PSMT8H and back: a byte copy) and drawn as texture 31 (PSMCT32, DECAL, no
+            // texture alpha). Natively the meshes go into an image of the renderer's, which that sprite samples
+            // (draw2d). SBC_3D_NO_OFFSCREEN=1: left out, as masked draws are (the white box before).
+            const uint64_t frameRegister = spr ? gsRegister(spr, 0x4c) : 0;
+            const uint32_t frameBufferWidth = static_cast<uint32_t>(frameRegister >> 16) & 0x3Fu;
+            static const bool noOffscreen = SBC_ENV("SBC_3D_NO_OFFSCREEN") != nullptr;
+            if (!noOffscreen && spr && (frameRegister >> 32) == 0xFF000000u && frameBufferWidth >= 1 && frameBufferWidth <= 4)
+            {
+                const uint64_t offset = gsRegister(spr, 0x18), scissor = gsRegister(spr, 0x40);
+                uint32_t width = static_cast<uint32_t>((scissor >> 16) & 0x7FFu) + 1u;
+                uint32_t height = static_cast<uint32_t>((scissor >> 48) & 0x7FFu) + 1u;
+                if (width > frameBufferWidth * 64u || height > 1024u)
+                    width = height = frameBufferWidth * 64u;
+                mesh.offscreen = true;
+                mesh.offscreenX = static_cast<float>(offset & 0xFFFFu) / 16.0f;
+                mesh.offscreenY = static_cast<float>((offset >> 32) & 0xFFFFu) / 16.0f;
+                mesh.offscreenWidth = static_cast<float>(width);
+                mesh.offscreenHeight = static_cast<float>(height);
+                mesh.offscreenWide = wide::on();
+                m.target = kOffscreenImage;
+                m.targetWidth = static_cast<uint16_t>(width);
+                m.targetHeight = static_cast<uint16_t>(height);
+                m.colourMask = 7u;
+                if (static int told = 0; trace() && told++ < 4)
+                    std::printf("[sbc:3d] off-screen draw: FRAME %016llx, XYOFFSET %g, %g, %u x %u\n",
+                                static_cast<unsigned long long>(frameRegister), mesh.offscreenX, mesh.offscreenY, width, height);
+            }
+            else if (!noFrameMask && spr && (frameRegister >> 32) != 0)
             {
                 if (!showMasked)
                     return;
@@ -3858,6 +3893,29 @@ namespace sbc::draw3d
                     screenEffects(renderer, screen, call.object);
             }
             const uint32_t count = static_cast<uint32_t>(m.vertices.size());
+            if (m.offscreen)
+            {
+                // Into the off-screen image: the target's pixel (X - offset) on the renderer's screen scaled to the image
+                // (the renderer maps its screen onto a target's whole viewport). Not interpolated: the picture is the
+                // game frame's.
+                float matrix[16];
+                std::memcpy(matrix, m.matrix, sizeof matrix);
+                // In widescreen the game's cameras are 4/3 wider (wide::projectionSite) and the picture 0.75 as wide
+                // about the target's middle; the sprite showing it keeps its 4:3 shape, so that is undone here.
+                const float wideX = m.offscreenWide ? 4.0f / 3.0f : 1.0f;
+                const float middle = m.offscreenX + m.offscreenWidth / 2.0f;
+                const float sx = screen.width / m.offscreenWidth * wideX, sy = screen.height / m.offscreenHeight;
+                const float tx = screen.originX + screen.width / m.offscreenWidth * (middle * (1.0f - wideX) - m.offscreenX);
+                const float ty = screen.originY - m.offscreenY * sy;
+                for (int c = 0; c < 4; ++c)
+                {
+                    matrix[4 * c + 0] = sx * matrix[4 * c + 0] + tx * matrix[4 * c + 3];
+                    matrix[4 * c + 1] = sy * matrix[4 * c + 1] + ty * matrix[4 * c + 3];
+                }
+                renderer.setKey(0);
+                renderer.draw(m.material, matrix, m.vertices.data(), count, m.texture);
+                continue;
+            }
             if (m.track && renderer.interpolating())
             {
                 // Each triangle by the particle and its place in the quad (the failing texels' copy: the same ones).
