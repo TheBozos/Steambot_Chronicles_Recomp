@@ -68,7 +68,11 @@ namespace sbc::movie
             screen.height = 448;
             renderer.beginFrame(screen);
             if (picture)
-                renderer.setBackdrop(picture, screen, 0, 0, 640, 448);
+            {
+                // (Widescreen: the 4:3 picture in the middle of the 16:9 frame, 480 of its 640 columns.)
+                const float width = wide::on() ? 480.0f : 640.0f;
+                renderer.setBackdrop(picture, screen, (640.0f - width) * 0.5f, 0, width, 448);
+            }
             renderer.publishOverlay(screen);
             renderer.endFrame();
             ++g_flips;

@@ -3091,6 +3091,61 @@ The GPU hang, measured again (2026-12-09):
 - The diagnosis's switches (`BOZO_TRACE_PRESENT`, `BOZO_TDR_FINISH`, `BOZO_TDR_FINISH_KIND`, `BOZO_TDR_CAPTURE_MODE`)
   were in a local diagnostic build only.
 
+## Widescreen
+
+The Video tab's Widescreen (`PS2X_WIDESCREEN=1` for a test run; off by default) shows a 16:9 picture with more of
+the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/sbc_movie.cpp`).
+
+- **The view.** The game builds every camera's matrices in one function, 0x25fb30: a sceVu0ViewScreenMatrix with the
+  clip matrix and the clip-to-screen matrix besides. Its inputs are:
+  - f12, the focal length (568 in the field);
+  - f13 and f14, the aspect terms (1 and 0.94);
+  - f15 and f16, the screen's centre (2048, 2048);
+  - a3, the clip window's half size (320 x 240 at 0x3d3c30 / 0x3d3c40, set per screen mode by 0x1327c0);
+  - a0, a1 and a2, the three matrices out.
+
+  It has 14 callers (four cameras of 0x410 bytes from 0x57c3xx; their matrices are also staged as VU 48-51, 32-35
+  and 52-55). In widescreen, a native site at 0x25fb40 (`lwc1 f3,(a3)`, the half width's first read) changes two
+  inputs:
+  - the half width, made 4/3 wider;
+  - f13, narrowed to 3/4.
+
+  The screen matrix's x scale becomes 426 (it was 568), and the clip matrix's x becomes 568 / 426.7. The
+  clip-to-screen matrix keeps 320. So the game draws a 4/3 wider view into the same 640 x 448 frame, and its own
+  culling, particle placement and the native 3D all follow from the same matrices. Nothing at the new edges is
+  culled; the map objects' cull (0x11d130) tests distance only.
+- **The picture.** The window shows the frame at 16:9 (`bozo::app::setPictureAspect`, told when the setting changes,
+  at the frame's end). The movies are drawn 4:3 in the middle, 480 of the 640 columns.
+- **The 2D**, made for 4:3, is narrowed 3/4 so it keeps its shapes, in one of three ways (`adaptWide`;
+  `SBC_WIDE_TRACE=1` prints each quad, its piece and its anchor):
+  - **Stretched with the picture:**
+    - a quad over the whole width in a frame with 3D (a fade, the pause's dim, a cutscene's bars);
+    - the menus' copy of the screen (drawn by 0x27f740, ten 64 x 448 columns, texture ids 10 to 19). The copy is
+      the wide scene.
+  - **A picture:** a textured quad over the whole screen from a texture 256 or more wide. Examples: the title's
+    frame 15700, a 640 x 448 picture with a window, over a scrolling panorama wider than the screen; the book's
+    page 15007, 640 x 448, cut at the screen's edges. The frame's 2D is then narrowed about the middle as one and cut
+    at the 4:3 picture's edges (`clipX`), so the page and what is on it keep their places. Beside the book the
+    menus' copy of the screen shows (the wide scene, graded with the menu); the title and the book's inner pages
+    have black beside them.
+  - **Piece by piece**, each about the edge it is near. The pieces are quads whose extents touch: a panel, its
+    frame, its text. Text joins what is within a word's gap of it (10) or a line's below it (8); other sprites join
+    only what they touch. A quad over most of the screen is a piece of its own, and a piece wholly inside one joins
+    it. Anchors:
+    - a piece within a quarter of the width of an edge, not across the middle, keeps its distance from that edge
+      (the HUD, the park and destination menus, the battle radar);
+    - so does one across the middle that is close to one edge and far from the other (the town map on SELECT);
+    - any other piece is narrowed about the middle: the dialogue boxes (off-centre in the game's own layout, kept
+      so), prompts, the pause screen's lines.
+- **The save's picture**, made from the menus' copy, takes the copy's middle 240 of its 320 columns in widescreen, so
+  it keeps its shape.
+- **Checked** in widescreen against the same states in 4:3:
+  - the town, the field, a battle's HUD, park and destination menus, prompts, the logbook and dialogue;
+  - the book menu and its Item and Option pages, the pause screen, the town map, the title, the attract movie;
+  - garages, and interpolated frames at 120 frames a second.
+- **The menus' copy and the book.** The copy holds the scene, not the book. In 4:3 the book page covers the screen,
+  so nothing beside it shows; in 16:9 the copy shows there, graded like the rest of the menu.
+
 ## Movies
 
 The player is Sony's sample, as Shinobido's (0x271390 from the scene 0x143010; thread 0x2711b0 reads with the EE's

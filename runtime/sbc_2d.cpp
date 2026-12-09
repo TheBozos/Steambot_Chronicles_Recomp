@@ -256,6 +256,9 @@ namespace sbc::draw2d
             Material material;
             Vertex v[6];
             std::shared_ptr<const Texture> texture;
+            bool text = false;  // a glyph of the font system's (widescreen: text joins what is a word's gap from it)
+            int16_t id = -1;    // the sprite's texture id (a trace)
+            uint32_t caller = 0; // g2dSpriteSetPkt's caller (a trace)
         };
         std::vector<Quad> g_quads;
         uint32_t g_order = 0;
@@ -609,6 +612,8 @@ namespace sbc::draw2d
             }
 
             Quad q;
+            q.id = id;
+            q.caller = ctx->r[31].uw[0];
             q.bucket = rd32(gp - 0x7e80u);
             q.order = g_order++;
             q.texture = texture;
@@ -667,6 +672,7 @@ namespace sbc::draw2d
             q.bucket = rd32(gp - 0x7e80u);
             q.order = g_order++;
             q.texture = texture;
+            q.text = true;
             Material &m = q.material;
             m.textured = texture != nullptr;
             m.blend = Material::Blend::Alpha;
@@ -769,12 +775,14 @@ namespace sbc::draw2d
                 columns[n] = rd32(0x5f5c90u + 4u * n) & 0x1FFFFFFu;
                 copy = columns[n] >= 0x100000u && columns[n] + 32u * 224u * 4u <= 0x2000000u;
             }
+            // (Widescreen: the copy is the wide scene; the picture is its middle, 240 of its 320 columns, in its shape.)
+            const int from = wide::on() ? 40 : 0, span = 320 - 2 * from;
             if (copy)
                 for (int y = 0; y < height; ++y)
                     for (int x = 0; x < width; ++x)
                     {
                         // A box average over the 320 x 224 copy (32-pixel columns, one per buffer).
-                        const int x0 = x * 320 / width, x1 = std::max(x0 + 1, (x + 1) * 320 / width);
+                        const int x0 = from + x * span / width, x1 = std::max(x0 + 1, from + (x + 1) * span / width);
                         const int y0 = y * 224 / height, y1 = std::max(y0 + 1, (y + 1) * 224 / height);
                         uint32_t sum[3] = {}, n = 0;
                         for (int v = y0; v < y1; ++v)
@@ -790,7 +798,8 @@ namespace sbc::draw2d
             {
                 const bozo::render::Screen s = rendererScreen();
                 std::vector<uint32_t> rgba;
-                if (Renderer::instance().readPicture(0.0f, 0.0f, s.width, s.height, width, height, rgba) &&
+                const float cut = wide::on() ? s.width / 8.0f : 0.0f;
+                if (Renderer::instance().readPicture(cut, 0.0f, s.width - 2.0f * cut, s.height, width, height, rgba) &&
                     rgba.size() == out.size())
                     for (size_t i = 0; i < out.size(); ++i)
                         out[i] = (rgba[i] & 0xFFFFFFu) | 0x80000000u;
@@ -850,6 +859,174 @@ namespace sbc::draw2d
         return std::any_of(g_quads.begin(), g_quads.end(), [&](const Quad &q) { return before(q, bucket, quads); });
     }
 
+    namespace
+    {
+        // ---- Widescreen ----------------------------------------------------------------------------------------------
+        // A wide frame (sbc_wide.cpp: the 3D 4/3 wider in the same 640 x 448 frame, shown 16:9): the 2D, made for 4:3,
+        // would be stretched 4/3. It is narrowed 3/4 instead, which keeps its shapes, in one of three ways:
+        // - Stretched with the picture: a quad over the whole width in a frame with 3D (a fade, the pause's dim, a
+        //   cutscene's bars), and the menus' copy of the screen (0x27f740's ten columns: the wide scene, behind the book).
+        // - A picture (a textured quad over the whole screen from a large texture: the title's frame, the book's page):
+        //   the frame's 2D narrowed about the middle as one, so the page and what is on it keep their places, cut at
+        //   the 4:3 picture's edges (the title's panorama, wider than the screen); beside it the copy of the screen, or
+        //   black.
+        // - Otherwise piece by piece, each about the edge it is near: the pieces are the quads whose extents touch (a
+        //   panel, its frame, its text: text joins what is within a word's gap of it, or a line's below it, other
+        //   sprites only what they touch); a quad over most of the screen is a piece of its own, and a piece wholly
+        //   inside one joins it (its content). A piece within a quarter of the width of an edge (not across the middle)
+        //   keeps its distance from that edge (the HUD, the side menus), and so does one across the middle but close to
+        //   one edge and far from the other (the town's map, on the right); any other about the middle (dialogue,
+        //   prompts).
+        // SBC_WIDE_TRACE=1 prints each frame's quads, their pieces and anchors.
+        constexpr uint32_t kScreenCopyDraw = 0x27f740u; // the menus' copy of the screen, drawn (ten 64 x 448 columns)
+
+        // A sprite's quad (two triangles over a rectangle, u and v along its axes) cut to the columns [x0, x1], its
+        // texture coordinates with it; a turned one (not along the axes) is left whole.
+        void clipX(Quad &q, float x0, float x1)
+        {
+            float lo = 1e9f, hi = -1e9f;
+            for (const Vertex &v : q.v)
+                lo = std::min(lo, v.x), hi = std::max(hi, v.x);
+            if (lo >= x0 && hi <= x1)
+                return;
+            float uLo = 0, uHi = 0;
+            for (const Vertex &v : q.v)
+            {
+                if (v.x != lo && v.x != hi)
+                    return;
+                (v.x == lo ? uLo : uHi) = v.u;
+            }
+            for (const Vertex &v : q.v)
+                if ((v.x == lo ? uLo : uHi) != v.u)
+                    return;
+            if (hi <= x0 || lo >= x1)
+            {
+                for (Vertex &v : q.v)
+                    v.x = lo, v.rgba &= 0x00FFFFFFu; // (wholly outside: nothing)
+                return;
+            }
+            const float a = std::max(lo, x0), b = std::min(hi, x1);
+            for (Vertex &v : q.v)
+            {
+                const float x = v.x == lo ? a : b;
+                v.u = uLo + (uHi - uLo) * (x - lo) / (hi - lo);
+                v.x = x;
+            }
+        }
+
+        void adaptWide(std::vector<Quad> &quads, const bozo::render::Screen &s, bool scene)
+        {
+            const float left = s.originX, w = s.width, right = left + w, top = s.originY, h = s.height, mid = left + w * 0.5f;
+            static const bool traced = std::getenv("SBC_WIDE_TRACE") != nullptr;
+            struct Box { size_t quad; float x0, y0, x1, y1; };
+            std::vector<Box> boxes;
+            std::vector<size_t> narrowed; // a picture's frame: every quad but the copy
+            bool picture = false;
+            for (size_t i = 0; i < quads.size(); ++i)
+            {
+                const Quad &q = quads[i];
+                Box b{i, 1e9f, 1e9f, -1e9f, -1e9f};
+                for (const Vertex &v : q.v)
+                    b.x0 = std::min(b.x0, v.x), b.x1 = std::max(b.x1, v.x), b.y0 = std::min(b.y0, v.y), b.y1 = std::max(b.y1, v.y);
+                const bool whole = b.x0 <= left + 0.5f && b.x1 >= right - 0.5f;
+                if (traced)
+                    std::printf("[sbc:wide] quad %zu %s id %d caller %08x %.1f,%.1f-%.1f,%.1f\n", i,
+                                q.caller == kScreenCopyDraw ? "copy" : whole ? "whole" : q.text ? "text" : "sprite", q.id,
+                                q.caller, b.x0 - left, b.y0 - top, b.x1 - left, b.y1 - top);
+                if (q.caller == kScreenCopyDraw)
+                    continue;
+                if (whole && q.texture && q.texture->width >= 256u && b.y1 - b.y0 > 0.5f * h)
+                    picture = true;
+                narrowed.push_back(i);
+                if (whole && scene)
+                    continue;
+                if (!whole && !(b.x1 <= left || b.x0 >= right || b.y1 <= top || b.y0 >= top + h))
+                    boxes.push_back(b);
+            }
+            if (picture)
+            {
+                const float x0 = mid - w * 0.375f, x1 = mid + w * 0.375f;
+                for (size_t i : narrowed)
+                {
+                    for (Vertex &v : quads[i].v)
+                        v.x = mid + (v.x - mid) * 0.75f;
+                    clipX(quads[i], x0, x1);
+                }
+                if (traced)
+                    std::printf("[sbc:wide] a picture: %zu quads narrowed about the middle\n", narrowed.size());
+                return;
+            }
+            if (boxes.empty())
+                return;
+            std::vector<size_t> order(boxes.size()), parent(boxes.size());
+            for (size_t i = 0; i < boxes.size(); ++i)
+                order[i] = parent[i] = i;
+            std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return boxes[a].x0 < boxes[b].x0; });
+            const auto find = [&](size_t i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; };
+            constexpr float kTextGapX = 10.0f, kGapX = 1.0f, kGapY = 1.0f, kTextGapY = 8.0f;
+            const auto large = [&](const Box &b) { return b.x1 - b.x0 > 0.35f * w && b.y1 - b.y0 > 0.35f * h; };
+            for (size_t a = 0; a < order.size(); ++a)
+                for (size_t c = a + 1; c < order.size() && boxes[order[c]].x0 <= boxes[order[a]].x1 + kTextGapX; ++c)
+                {
+                    const Box &p = boxes[order[a]], &q = boxes[order[c]];
+                    const bool text = quads[p.quad].text || quads[q.quad].text;
+                    const bool bothText = quads[p.quad].text && quads[q.quad].text;
+                    if (!text && q.x0 > p.x1 + kGapX)
+                        continue;
+                    if (large(p) || large(q))
+                        continue;
+                    const float gapY = bothText ? kTextGapY : kGapY;
+                    if (q.y0 <= p.y1 + gapY && p.y0 <= q.y1 + gapY)
+                        parent[find(order[c])] = find(order[a]);
+                }
+            std::vector<float> g0(boxes.size()), g1(boxes.size()), h0(boxes.size()), h1(boxes.size());
+            const auto extents = [&]
+            {
+                std::fill(g0.begin(), g0.end(), 1e9f), std::fill(g1.begin(), g1.end(), -1e9f);
+                std::fill(h0.begin(), h0.end(), 1e9f), std::fill(h1.begin(), h1.end(), -1e9f);
+                for (size_t i = 0; i < boxes.size(); ++i)
+                {
+                    const size_t r = find(i);
+                    g0[r] = std::min(g0[r], boxes[i].x0), g1[r] = std::max(g1[r], boxes[i].x1);
+                    h0[r] = std::min(h0[r], boxes[i].y0), h1[r] = std::max(h1[r], boxes[i].y1);
+                }
+            };
+            extents();
+            for (size_t l = 0; l < boxes.size(); ++l)
+            {
+                if (!large(boxes[l]))
+                    continue;
+                const Box &L = boxes[l];
+                for (size_t i = 0; i < boxes.size(); ++i)
+                    if (const size_t r = find(i); r == i && r != find(l) && g0[r] >= L.x0 - 1.0f && g1[r] <= L.x1 + 1.0f &&
+                                                  h0[r] >= L.y0 - 1.0f && h1[r] <= L.y1 + 1.0f)
+                        parent[r] = find(l);
+            }
+            extents();
+            for (size_t i = 0; i < boxes.size(); ++i)
+            {
+                const size_t r = find(i);
+                const float marginLeft = g0[r] - left, marginRight = right - g1[r];
+                const bool across = g0[r] < mid && g1[r] > mid;
+                float anchor = mid;
+                if (!across && g1[r] <= mid && marginLeft < 0.25f * w)
+                    anchor = left;
+                else if (!across && g0[r] >= mid && marginRight < 0.25f * w)
+                    anchor = right;
+                else if (across && marginLeft < 0.1f * w && marginRight > 3.0f * std::max(marginLeft, 8.0f))
+                    anchor = left;
+                else if (across && marginRight < 0.1f * w && marginLeft > 3.0f * std::max(marginRight, 8.0f))
+                    anchor = right;
+                Quad &q = quads[boxes[i].quad];
+                if (traced)
+                    std::printf("[sbc:wide]   quad %zu piece %zu %.1f-%.1f anchor %.0f\n", boxes[i].quad, r, g0[r] - left,
+                                g1[r] - left, anchor - left);
+                for (Vertex &v : q.v)
+                    v.x = anchor + (v.x - anchor) * 0.75f;
+            }
+        }
+    } // namespace
+
     void publish(uint8_t *rdram, uint32_t gp)
     {
         if (rdram && gp)
@@ -888,6 +1065,8 @@ namespace sbc::draw2d
                 }
             }
         }
+        if (wide::on())
+            adaptWide(g_quads, screen, !no3d);
         // The screen effects the game called after some of this 2D (the menus' grading, between their copy of the screen
         // and the book): on the console they go over the sprites drawn before them. Natively those sprites are drawn into
         // the frame (screen space, as the effects' own passes are), each effect over them, and the rest stays 2D.

@@ -44,6 +44,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Gameplay: the story below; side content (minigames, jobs, instruments) not checked one by one | 🔧 |
 | The story played through on the port, chapter by chapter, to the ending and the All Clear save (each part, and every cheat used, in `docs/RECOMP_NOTES.md`) | ✅ |
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
+| Widescreen (F2, Video: Widescreen; `PS2X_WIDESCREEN=1`): the game's own view 4/3 wider (its cameras' projection, so its culling and particles too), shown 16:9; the HUD and side menus kept in their shapes at the 16:9 edges, dialogue and prompts in the middle, the book menu and the title as their 4:3 pictures in the middle (the wide scene beside the book), the movies 4:3 | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
 | Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
@@ -310,6 +311,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-ch10-dandelion-sunset.png" width="400" alt="Dandelion carries Savory along Seagull Beach at sunset">
   <img src="docs/screenshots/2026-12-06-ending-connie.png" width="400" alt="Connie looks out to sea from the harbour during the ending credits">
   <br><sub>2026-12-06: chapter 10, part 12, the end of the story. After the canal chase, Dandelion waits at Seagull Beach, where it all began; he wins the duel, the others arrive, and he carries Savory away at sunset (left). The ending credits, Connie by the sea (right), Vanilla's Recollection and the All Clear save. Played on the port only, with the health test cheat in the canal chase and the chase drive cheat against Dandelion (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-09-widescreen-battle-hud.png" width="400" alt="A battle under the train in widescreen, the HUD at the 16:9 edges">
+  <img src="docs/screenshots/2026-12-09-widescreen-book.png" width="400" alt="The book menu in widescreen, the wide scene beside the book">
+  <br><sub>2026-12-09: widescreen. The game's view is 4/3 wider and shown 16:9; the HUD keeps its shapes at the new edges (left). The book menu stays the game's 4:3 picture, with the wide scene beside it (right).</sub>
 </div>
 
 ## Building
