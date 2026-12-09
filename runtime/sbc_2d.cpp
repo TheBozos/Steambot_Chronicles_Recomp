@@ -874,8 +874,8 @@ namespace sbc::draw2d
         //   black.
         // - Otherwise piece by piece, each about the edge it is near: the pieces are the quads whose extents touch (a
         //   panel, its frame, its text: text joins what is within a word's gap of it, or a line's below it, other
-        //   sprites only what they touch); a quad over most of the screen is a piece of its own, and a piece wholly
-        //   inside one joins it (its content). A piece within a quarter of the width of an edge (not across the middle)
+        //   sprites only what they touch); a quad over most of the screen, or a thin one over most of its width (a band),
+        //   is a piece of its own, and a piece wholly inside one joins it (its content). A piece within a quarter of the width of an edge (not across the middle)
         //   keeps its distance from that edge (the HUD, the side menus), and so does one across the middle but close to
         //   one edge and far from the other (the town's map, on the right); any other about the middle (dialogue,
         //   prompts).
@@ -972,6 +972,21 @@ namespace sbc::draw2d
             const auto find = [&](size_t i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; };
             constexpr float kTextGapX = 10.0f, kGapX = 1.0f, kGapY = 1.0f, kTextGapY = 8.0f;
             const auto large = [&](const Box &b) { return b.x1 - b.x0 > 0.35f * w && b.y1 - b.y0 > 0.35f * h; };
+            // A band: a thin sprite over most of the width (the concert's lyric bar). A piece of its own, as a large one:
+            // what only touches it (the note lane above it, through the crowd's "Boooo!") keeps its own anchor.
+            const auto band = [&](const Box &b) {
+                return !quads[b.quad].text && b.x1 - b.x0 > 0.8f * w && b.y1 - b.y0 < 0.15f * h;
+            };
+            const auto alone = [&](const Box &b) { return large(b) || band(b); };
+            // What lies wholly inside a band (its lyric) is its content, joined to it below and to nothing else: a long
+            // line would otherwise reach what touches the band.
+            std::vector<char> banded(boxes.size(), 0);
+            for (const Box &B : boxes)
+                if (band(B))
+                    for (size_t i = 0; i < boxes.size(); ++i)
+                        if (&boxes[i] != &B && boxes[i].x0 >= B.x0 - 1.0f && boxes[i].x1 <= B.x1 + 1.0f &&
+                            boxes[i].y0 >= B.y0 - 1.0f && boxes[i].y1 <= B.y1 + 1.0f)
+                            banded[i] = 1;
             for (size_t a = 0; a < order.size(); ++a)
                 for (size_t c = a + 1; c < order.size() && boxes[order[c]].x0 <= boxes[order[a]].x1 + kTextGapX; ++c)
                 {
@@ -980,7 +995,7 @@ namespace sbc::draw2d
                     const bool bothText = quads[p.quad].text && quads[q.quad].text;
                     if (!text && q.x0 > p.x1 + kGapX)
                         continue;
-                    if (large(p) || large(q))
+                    if (alone(p) || alone(q) || banded[order[a]] || banded[order[c]])
                         continue;
                     const float gapY = bothText ? kTextGapY : kGapY;
                     if (q.y0 <= p.y1 + gapY && p.y0 <= q.y1 + gapY)
@@ -1001,7 +1016,7 @@ namespace sbc::draw2d
             extents();
             for (size_t l = 0; l < boxes.size(); ++l)
             {
-                if (!large(boxes[l]))
+                if (!alone(boxes[l]))
                     continue;
                 const Box &L = boxes[l];
                 for (size_t i = 0; i < boxes.size(); ++i)
