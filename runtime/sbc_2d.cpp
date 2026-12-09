@@ -1045,7 +1045,10 @@ namespace sbc::draw2d
         // size / 2 + width x size / 24 (0x2253f8, 0x223c60), at the size the glyph is drawn (24 its own).
         constexpr uint32_t kFontHeader = 0x5bc448u, kFontGlyphs = 0x5bc44cu, kFontCodes = 0x5bc450u, kFontWidths = 0x428da0u;
         constexpr uint32_t kFontMagic = 0x544e4f46u; // "FONT"
-        constexpr int kCell = 24, kAtlasColumns = 16, kAtlasRows = 6; // the codes 32 to 127 in an atlas of 24 x 24 cells
+        // The codes 32 to 127 in an atlas: 24 x 24 glyphs, each in a 32 x 32 cell with 4 clear texels around it, so that
+        // filtering (and the levels texture smoothing makes) never reaches a neighbour's glyph: the game draws each glyph
+        // from a 24 x 24 texture of its own.
+        constexpr int kCell = 24, kPad = 4, kStride = kCell + 2 * kPad, kAtlasColumns = 16, kAtlasRows = 6;
 
         struct PortFont
         {
@@ -1083,8 +1086,8 @@ namespace sbc::draw2d
             if (g_font.atlas && g_font.hash == hash && g_font.glyphs == glyphs)
                 return true;
             auto atlas = std::make_shared<Texture>();
-            atlas->width = kCell * kAtlasColumns;
-            atlas->height = kCell * kAtlasRows;
+            atlas->width = kStride * kAtlasColumns;
+            atlas->height = kStride * kAtlasRows;
             atlas->rgba.assign(static_cast<size_t>(atlas->width) * atlas->height, 0x00FFFFFFu);
             atlas->key = 0x5bc0f0e700000000ull ^ (hash & 0xFFFFFFFFull);
             atlas->version = ++g_textureVersion;
@@ -1100,7 +1103,7 @@ namespace sbc::draw2d
                 g_font.code.emplace(index, static_cast<char>(c));
                 const uint8_t *pair = ptr(glyphs + (index & ~1u) * 0x90u);
                 const uint32_t shift = (index & 1u) * 2u;
-                const uint32_t cx = (c - 32u) % kAtlasColumns * kCell, cy = (c - 32u) / kAtlasColumns * kCell;
+                const uint32_t cx = (c - 32u) % kAtlasColumns * kStride + kPad, cy = (c - 32u) / kAtlasColumns * kStride + kPad;
                 for (uint32_t y = 0; y < kCell; ++y)
                     for (uint32_t x = 0; x < kCell; ++x)
                     {
@@ -1141,8 +1144,8 @@ namespace sbc::draw2d
                     const float y0 = s.originY + (line.y + static_cast<float>(g_font.y[c]) * line.size / 24.0f) * ky;
                     const float x1 = x0 + line.size * kx, y1 = y0 + line.size * ky;
                     const float tw = static_cast<float>(g_font.atlas->width), th = static_cast<float>(g_font.atlas->height);
-                    const float u0 = static_cast<float>((c - 32u) % kAtlasColumns * kCell) / tw;
-                    const float v0 = static_cast<float>((c - 32u) / kAtlasColumns * kCell) / th;
+                    const float u0 = static_cast<float>((c - 32u) % kAtlasColumns * kStride + kPad) / tw;
+                    const float v0 = static_cast<float>((c - 32u) / kAtlasColumns * kStride + kPad) / th;
                     const float u1 = u0 + kCell / tw, v1 = v0 + kCell / th;
                     Quad q;
                     q.bucket = ~0u;

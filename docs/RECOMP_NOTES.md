@@ -3170,8 +3170,10 @@ with the game's own font.
   The game draws a glyph from TEXimage 0x5bc4b0, its CLUT picking the glyph's two bits: white with alpha 0, 0x2a,
   0x55 or 0x80, tinted by the vertex colour. Widths are at 0x428da0, 8 bytes a character {code, 0, x, y, width}
   (shorts); the advance is size / 2 + width x size / 24 (0x2253f8, 0x223c60), at the size the glyph is drawn (20 in
-  the pause menu, 24 the font's own). The port builds the characters 32 to 127 into one texture of 24 x 24 cells
-  from those bytes, rebuilt when they change. Its glyphs are drawn as the game's are: the same material, size,
+  the pause menu, 24 the font's own). The port builds the characters 32 to 127 into one texture from those bytes,
+  rebuilt when they change: each glyph in a 32 x 32 cell with 4 clear texels around it. The game draws each glyph
+  from a texture of its own, so packed edge to edge, filtering would show a sliver of the neighbouring glyph beside
+  some characters. Its glyphs are drawn as the game's are: the same material, size,
   colour and pulse.
 - **The pages.** Video Settings and Cheats are pages of their own. The game's rows and "~PAUSE~" are hidden; a title
   and the page's rows, each with its value, take their place. Left / Right change a value; the last row, "Back.",
