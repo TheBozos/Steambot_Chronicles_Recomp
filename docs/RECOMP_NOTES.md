@@ -3022,7 +3022,7 @@ Amplitude_Recomp's window does: all output also goes to `<user folder>/logs` (th
 and a crash writes `<user folder>/crashes/crash-<time>.txt` (the stack and the last log lines), named in a message box.
 A hidden window or a pad script sets `PS2X_NO_DIALOGS`, so an unattended run does not wait on that box.
 
-A crash during the Millimotive fight, still open: about one 10-frame segment in 50 of the fight ended in nvoglv64.dll
+A crash during the Millimotive fight (a GPU hang; mitigated in the engine, see below): about one 10-frame segment in 50 of the fight ended in nvoglv64.dll
 (0xC0000409; twice 0xC0000005, once a hang at the first frame after a display reset). Each crash also reset the display
 driver for the whole machine (System log: nvlddmkm 153, Display 4101). It isn't the capture race above. Two presents
 in flight at most (TheBozos/BozoEngine#238) didn't stop it, and neither did half render scale (`PS2X_RENDER_SCALE=0.5`).
@@ -3034,7 +3034,7 @@ two segments earlier. It isn't only the fight: on the canyon's slope west of the
 `184756:LDOWN/1,184756:RUP/1,184757:LUP/8,184757:RUP/8` crashed before 184765 three times out of three (other input
 there passes).
 
-What the walk searches in Nefroburg showed (still open). The crash is a GPU hang the driver times out (TDR). The
+What the walk searches in Nefroburg showed. The crash is a GPU hang the driver times out (TDR). The
 System log's LiveKernelEvent 141 names the hung process in its P5, and each time it was a hidden run of the port
 (`build/tmp/state/tdr_slope_197252.state` with its `_pad.txt`: six hangs in six runs at the time, at frame 197256, the
 first full frame after the load). The process then dies in nvoglv64.dll (0xC0000409), or later at an "execute at 0"
@@ -3046,6 +3046,45 @@ and the present is done before the swap. About 95 ms of GPU work shows up only a
 hidden window. With four hidden runs and other sessions' emulators on the GPU, frames ran 40 to 270 ms, against
 0.7 ms alone. Heat haze (`BOZO_HEAT_HAZE=0`) doesn't change that frame's time. Every hang seen came from hidden, unpaced
 test runs on a shared GPU, never from a shown window.
+
+The GPU hang, measured again (2026-12-09):
+- **Where the resets came from.** The machine logged display resets on Dec 3 to 8: 10, 24, 167, 178, 276 and 88 a
+  day. Nearly all came from the route searches, which run four hidden runs at once. A day of single runs one after
+  another had none.
+  - Every Steambot crash report of Dec 7 and 8 is the same: an "execute at 0x0" right after `[state] loaded ...`.
+  - A run that starts while the driver resets gets its context reset too. So some of those reports are a neighbour's
+    hang, not the run's own.
+- **Repeatable from a state.** `tdr_under_train_129192` with captures every 2 frames hung in 20 to 60 % of single runs
+  (it varies over the day). Each hang died a frame or two after the capture of frame 129219, or in the first presents
+  in a build with other timing. Without captures, none of 20 hung.
+  - The capture's own GL calls aren't the cause: a capture with neither `glReadPixels` nor `glFinish` hung as often.
+- **No single draw or operation is to blame.**
+  - No batch reads past the frame's vertices.
+  - The vertex buffer never grows near the hang.
+  - The port's switches (`SBC_3D_NO_SHADOW_VOLUMES`, `..._SHADOW_SLABS`, `SBC_NO_SCREEN_EFFECTS`, `SBC_3D_NO_FOCUS`,
+    `..._PARTICLES`, `..._OUTLINES`) each removed the hang, but only by taking a few hundred batches out of the frame.
+    `SBC_3D_NO_WATER` (few batches) didn't.
+- **Any sync point prevents it.** These each brought the hangs to none of 12 to 25 runs:
+  - a `glFinish` before every batch, or before every 64th;
+  - a `glFinish` before every batch of any single one of the first four presents (but not only in presents 5 and 6:
+    3 of 12);
+  - a `glFinish` before every render-target switch, frame copy, image-processing pass, stencil pass or texture upload.
+- **What it depends on is when the frame's commands reach the GPU, not how many frames are queued.**
+  - A `glFlush` before the swap alone: none of 55 from that state, but 2 of 20 from `tdr_slope_197252`.
+  - A `glFinish` after every swap, so no frame queued at all: still 3 of 15.
+- **The fix, in BozoEngine (TheBozos/BozoEngine#289, superseding the draft #244).** The present flushes before its first
+  batch and every 256 after it, and the window flushes before its swap. `BOZO_PRESENT_FLUSH=0` turns these flushes off.
+  - On 0.7.25 (a diagnostic build): none of 40 hung.
+  - On master (0.7.49) with this change, one build compared with `BOZO_PRESENT_FLUSH=0`:
+    - in sequence, none of 100 with the flushes; without them none of 30 either (master hangs less there than 0.7.25);
+    - four runs at once: 4 display resets in 120 runs without, 1 in 160 with.
+  - So the hang is much rarer but not proven gone: the driver's own cause isn't visible from here.
+  - The pictures are unchanged: 7 of 7 captures pixel-identical with and without. Frame times weren't measured.
+- **The port still pins 0.7.25.** The change reaches it with the next engine release and a pin bump. The port builds
+  and links against 0.7.49 (`BOZO_ENGINE_DIR`); its pictures on 0.7.49 aren't checked yet.
+- Until then, route searches are safer with fewer runs at once.
+- The diagnosis's switches (`BOZO_TRACE_PRESENT`, `BOZO_TDR_FINISH`, `BOZO_TDR_FINISH_KIND`, `BOZO_TDR_CAPTURE_MODE`)
+  were in a local diagnostic build only.
 
 ## Movies
 
