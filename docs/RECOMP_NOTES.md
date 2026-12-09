@@ -745,6 +745,40 @@ code that uses them:
   One port bug, now fixed: the arena's fighter card (M_03_02 at night, "Bomberhead" Chucky) had a white 64 x 64
   square and grey boxes before its first and third lines. Those sprites (textures 15151 and 15150) have no TEXimage
   loaded, and the game's `g2dSpriteSetPkt` then draws nothing (below, "Drawing").
+
+  Morning and evening sweeps (2026-12-09, the same script with `PERIOD=0 TAG=morning` and `PERIOD=2 TAG=evening`;
+  references `build/pcsx2_sweep/<area>_<map>_e0_morning` and `_e0_evening`).
+  - Morning: 26 of 29 maps within 3.5 levels in every cell. The other three are M_17_01's shots, the arena girl's place
+    on M_03_02, and M_04_01's roller.
+  - Evening: 18 of 28 within 3.5, with M_14_03 below. The other ten are game state:
+    - M_03_02: the match had already started in PCSX2;
+    - M_09_02: PCSX2 reached the street, then drove on to M_09_01;
+    - M_19_01: PCSX2 sits in Vanilla's questionnaire at Question 4. The port runs the same questionnaire, and its route
+      has one more Cross left that answers it;
+    - M_09_03, M_03_04, M_24_01: facing and position;
+    - M_17_01, M_09_01, M_07_01, M_14_02: shots, the tram, the convoy, the beacon.
+
+  The evening light, the lamps, the dusk sky and the grading agree everywhere else.
+
+  M_14_03 in the evening is a GPU hang, not a picture.
+  - About 4 runs in 10 die between frames 2570 and 2810, just after the warp, with 0xC0000409 (FAST_FAIL code 7) on one
+    of nvoglv64.dll's own threads, or rarely a call to 0 in it from `Renderer::present`. No crash report is written.
+  - Each death has an nvlddmkm 153 / Display 4101 pair in the System log: a TDR that resets the display driver for every
+    GL process on the machine.
+  - The same runs at morning, day and night: 0 of 24. `PS2X_DETERMINISTIC=1`: still random.
+  - Dense window captures (one every 5 frames): 0 of 16, since the waits change the timing.
+  - The trigger is its screen effect object (0x1db1280, page 0, shift 13.5). Entry 1 is a Fill with blend 0 in mode 1:
+    `screenEffects` gives it DAlphaSys's AlphaOnly pass with the depth lookup in colours (`depthColours`). Only such
+    entries reach that pass; the hazes (blend 2, mode 1) go through `drawFills`.
+  - Results by pass:
+    - without that AlphaOnly draw: 0 of 16;
+    - without the palette draw after it: 6 of 16;
+    - without the scene copy: every run throws "native palette image has no producer this frame". That is a test
+      artefact: the palette pass reads image 1, which the copy writes.
+  - It is the hang that present_gl.cpp's flushes before the batches were meant to stop ("NVIDIA's driver ... sometimes
+    hung the GPU"). With them, it still happens here.
+  - Not fixed. Each failing test run resets the display driver for the whole machine: the System log has 777 TDRs over
+    three days from all sessions.
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
