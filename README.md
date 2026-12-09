@@ -39,9 +39,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Movies (native libmpeg, its callbacks on the caller's thread) | ✅ |
 | Text (the game's font system), drawn natively | ✅ |
 | The menus' copy of the screen (sceGsExecStoreImage), answered from the presented picture | ✅ |
-| The 3D: the IMD models (rigid, prelit, skinned) drawn natively from the model data, lighting | 🔧 |
-| First map and its gameplay (the beach after the shipwreck) | 🔧 |
-| Gameplay | ⏳ |
+| The 3D: the IMD models (rigid, prelit, skinned) drawn natively from the model data, lighting; every map compared with PCSX2 within about 3 colour levels | ✅ |
+| First map and its gameplay (the beach after the shipwreck), pixel-identical to PCSX2 | ✅ |
+| Gameplay: the story below; side content (minigames, jobs, instruments) not checked one by one | 🔧 |
 | The story played through on the port, chapter by chapter, to the ending and the All Clear save (each part, and every cheat used, in `docs/RECOMP_NOTES.md`) | ✅ |
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
