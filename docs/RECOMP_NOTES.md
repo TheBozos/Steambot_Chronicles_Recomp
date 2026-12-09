@@ -3132,7 +3132,10 @@ the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/s
   - **Piece by piece**, each about the edge it is near. The pieces are quads whose extents touch: a panel, its
     frame, its text. Text joins what is within a word's gap of it (10) or a line's below it (8); other sprites join
     only what they touch. A quad over most of the screen is a piece of its own, and a piece wholly inside one joins
-    it. Anchors:
+    it. So is a band, a thin sprite (under 15% of the height) over most of the width: the concert's lyric bar. What lies
+    wholly inside a band (the lyric) joins it and nothing else. Without that, the crowd's "Boooo!", which touches both
+    the note lane and the bar, or a long lyric line reaching it, pulled the lane into the bar's piece, about the
+    middle. The lane then jumped between the right edge and the middle during a song. Anchors:
     - a piece within a quarter of the width of an edge, not across the middle, keeps its distance from that edge
       (the HUD, the park and destination menus, the battle radar);
     - so does one across the middle that is close to one edge and far from the other (the town map on SELECT);
@@ -3143,7 +3146,10 @@ the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/s
 - **Checked** in widescreen against the same states in 4:3:
   - the town, the field, a battle's HUD, park and destination menus, prompts, the logbook and dialogue;
   - the book menu and its Item and Option pages, the pause screen, the town map, the title, the attract movie;
-  - garages, and interpolated frames at 120 frames a second.
+  - garages, and interpolated frames at 120 frames a second;
+  - a concert's song (the Lobster Inn's first, from `lobster_inn_concert_ready_506922`, Yes to Connie's question): the
+    note lane and its feedback at the right edge throughout, the lyric bar and its line in the middle, the 3D's middle
+    the same as in 4:3.
 - **The menus' copy and the book.** The copy holds the scene, not the book. In 4:3 the book page covers the screen,
   so nothing beside it shows; in 16:9 the copy shows there, graded like the rest of the menu.
 
@@ -3162,6 +3168,10 @@ with the game's own font.
   - The selected row's alpha pulses, 0x80 down to 0x10 and back over 32 frames; the others are 0x80 and grey 0x64.
   - The cursor is 0x55cdf8, moved by 0x1484d0 between 1 and 2 (2 is Resume, the last row, where the menu starts;
     Down does nothing there). 0x55ce00 is the menu's step (0 the rows, 1 the question; 0x10e010).
+  - The rows are messages 0x99 and 0x9a (0x2b3060: the table of string pointers at 0x481ee0, 4 bytes an id). The
+    message before them, 0x98, "Return to Main Menu.", is requested by no code (no call of 0x2b3060 asks for it, nor
+    computes it). It sits with the demo's messages, also unrequested ("Your time with the demo has expired.", 0x9e and
+    0x9f): a leftover. The pause menu has the two rows wherever it opens.
 - **The font.** The font system's font (its header at *(0x5bc448), "FONT") holds 24 x 24 glyphs in pairs:
   - each 4-bit texel holds two glyphs' 2 bits, the first glyph of a pair in the low two;
   - *(0x5bc44c) is the glyphs, 0x90 bytes a glyph, a pair's 0x120 bytes together;
