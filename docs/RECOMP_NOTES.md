@@ -777,8 +777,17 @@ code that uses them:
       artefact: the palette pass reads image 1, which the copy writes.
   - It is the hang that present_gl.cpp's flushes before the batches were meant to stop ("NVIDIA's driver ... sometimes
     hung the GPU"). With them, it still happens here.
-  - Not fixed. Each failing test run resets the display driver for the whole machine: the System log has 777 TDRs over
-    three days from all sessions.
+  - The cause: the renderer copied the frame's depth into its lookup texture (`gpu.imageDepth`) before every
+    depth-lookup draw. This map has two in a frame, the AlphaOnly pass and then the haze. The second copy went into the
+    texture the pass before had just sampled, with nothing changed. Maps with only a haze copy once a frame and never
+    hung.
+  - Fixed in BozoEngine (TheBozos/BozoEngine#295): the copy is kept until a batch writes depth (or the image is resized).
+    The port takes it with the first engine release after 0.7.52; `cmake/bozo_engine.json` pins 0.7.50 until then.
+    - M_14_03 evening: 0 of 20 runs die, and no TDR shows in the System log during them.
+    - Deterministic A/B on M_03_03 evening and M_13_01: the same pictures.
+    - Against PCSX2 at 4200: the same light, with Vanilla standing elsewhere, as at night.
+  - Each failing test run resets the display driver for the whole machine: the System log has 777 TDRs over three days
+    from all sessions.
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
