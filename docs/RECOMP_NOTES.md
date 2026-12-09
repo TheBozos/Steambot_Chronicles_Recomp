@@ -782,22 +782,33 @@ code that uses them:
     texture the pass before had just sampled, with nothing changed. Maps with only a haze copy once a frame and never
     hung.
   - Fixed in BozoEngine (TheBozos/BozoEngine#295): the copy is kept until a batch writes depth (or the image is resized).
-    Release 0.7.53 carries it, and the port pins 0.7.53. That also brings 0.7.51's Sharp pixels option and 0.7.52's
+    - M_14_03 evening with the fix: 0 of 20 runs die, and no TDR shows in the System log during them.
+    - Deterministic A/B on M_03_03 evening and M_13_01: the same pictures.
+    - Against PCSX2 at 4200: the same light, with Vanilla standing elsewhere, as at night.
+  - Release 0.7.53 carries it, and the port pins 0.7.53. That also brings 0.7.51's Sharp pixels option and 0.7.52's
     RecompLauncher support.
     - On the pinned build (the tarball downloaded and its checksum matched): M_14_03 evening, 0 of 20 runs die.
     - Deterministic captures on seven maps across the four times of day, 0.7.50 (with the fix) against 0.7.53: four are
       identical.
     - The other three differ where things move: M_13_01's walker, M_07_01's dust, M_02_01's edges. Two runs of the same
       0.7.53 build on M_02_01 differ by as much (5,712 pixels at 4200).
-  - Not the only hang. One of those runs, M_02_01 by day on 0.7.50 with the fix, two processes at once, hung the GPU at
-    about frame 2540 (a TDR at 22:38).
-    - The presenter has other copies into a texture that the previous draw may have just sampled: `targetCopy` (a draw
-      reading the frame), `blendDestination` (each part of a shader-blend batch) and `dateCopy` (TEST.DATE). Those are
-      new content each time, so they can't be skipped.
-    - Its rate is unmeasured, since measuring it means more machine-wide resets.
-    - M_14_03 evening: 0 of 20 runs die, and no TDR shows in the System log during them.
-    - Deterministic A/B on M_03_03 evening and M_13_01: the same pictures.
-    - Against PCSX2 at 4200: the same light, with Vanilla standing elsewhere, as at night.
+  - Not the only hang: M_02_01 by day still hangs now and then.
+    - It hung once at about frame 2540 on 0.7.50 with the fix, two processes at once (a TDR at 22:38). On 0.7.53 it
+      then ran 20 times without a hang, four at once.
+    - Its drawn frames make these copies:
+      - one depth copy;
+      - one frame copy for a `fromFrame` draw;
+      - three `sampleTarget` copies (the depth of field's planes), all into the `targetCopy` that the draw before had
+        just sampled;
+      - two whole shader-blend copies.
+    - Tried and dropped: each copy texture in a pair, swapped before each copy, so that no copy goes into a
+      just-sampled texture. The first M_02_01 run of that build hung (a TDR at 23:06). The copy hazard that explained
+      M_14_03 doesn't explain this hang.
+    - The pair build also changed pictures by a level at edges. The `sampleTarget` path never sets its texture's
+      magnification filter or wrap and inherits the last `fromFrame` draw's (`m.nearest` is not applied), so a second
+      texture filtered differently. That inherited state is worth fixing on its own.
+    - Not measured further: at this rate, a before/after needs hundreds of runs, each hang resets the display driver
+      for every GL process, and another session's VP2S runs were active.
   - Each failing test run resets the display driver for the whole machine: the System log has 777 TDRs over three days
     from all sessions.
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
