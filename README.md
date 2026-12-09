@@ -42,6 +42,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | The 3D: the IMD models (rigid, prelit, skinned) drawn natively from the model data, lighting | 🔧 |
 | First map and its gameplay (the beach after the shipwreck) | 🔧 |
 | Gameplay | ⏳ |
+| The story played through on the port, chapter by chapter, to the ending and the All Clear save (each part, and every cheat used, in `docs/RECOMP_NOTES.md`) | ✅ |
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
@@ -305,6 +306,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-06-ch10-savory-duel.png" width="400" alt="Vanilla's winged Trotmobile and Savory's pink machine clash in the lake">
   <img src="docs/screenshots/2026-12-06-ch10-white-machine.png" width="400" alt="A white Trotmobile in the canals below Martlet Falls">
   <br><sub>2026-12-06: chapter 10, part 11. Marjoram repairs the Trotmobile at the wreck, and Vanilla catches Savory on the lake and wins their duel (left). She flees over Martlet Falls, and in the canals below, a white Trotmobile vows to burn Nefroburg (right). Played on the port only, with the drive cheat, a route search, and the chase and health test cheats in the duel (see the notes).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-06-ch10-dandelion-sunset.png" width="400" alt="Dandelion carries Savory along Seagull Beach at sunset">
+  <img src="docs/screenshots/2026-12-06-ending-connie.png" width="400" alt="Connie looks out to sea from the harbour during the ending credits">
+  <br><sub>2026-12-06: chapter 10, part 12, the end of the story. After the canal chase, Dandelion waits at Seagull Beach, where it all began; he wins the duel, the others arrive, and he carries Savory away at sunset (left). The ending credits, Connie by the sea (right), Vanilla's Recollection and the All Clear save. Played on the port only, with the health test cheat in the canal chase and the chase drive cheat against Dandelion (see the notes).</sub>
 </div>
 
 ## Building
