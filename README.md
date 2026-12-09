@@ -46,6 +46,7 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Widescreen (F2, Video: Widescreen; `PS2X_WIDESCREEN=1`): the game's own view 4/3 wider (its cameras' projection, so its culling and particles too), shown 16:9; the HUD and side menus kept in their shapes at the 16:9 edges, dialogue and prompts in the middle, the book menu and the title as their 4:3 pictures in the middle (the wide scene beside the book), the movies 4:3 | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
+| The port's menu in the game's pause menu (START, then Down past Resume): Video Settings (widescreen and the window's settings, applied at once and saved), Cheats, Quit Game, drawn in the game's own font; no F2 needed | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
 | Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
 | Linux build | ⏳ |
@@ -315,6 +316,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-09-widescreen-battle-hud.png" width="400" alt="A battle under the train in widescreen, the HUD at the 16:9 edges">
   <img src="docs/screenshots/2026-12-09-widescreen-book.png" width="400" alt="The book menu in widescreen, the wide scene beside the book">
   <br><sub>2026-12-09: widescreen. The game's view is 4/3 wider and shown 16:9; the HUD keeps its shapes at the new edges (left). The book menu stays the game's 4:3 picture, with the wide scene beside it (right).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-09-pause-menu-rows.png" width="400" alt="The pause menu with the port's rows Video Settings, Cheats and Quit Game under the game's">
+  <img src="docs/screenshots/2026-12-09-pause-menu-video.png" width="400" alt="The port's Video Settings page in the pause menu, in the game's font">
+  <br><sub>2026-12-09: the port's menu in the game's pause menu. Its rows sit under the game's (left), in the game's own font; its pages take their place: Video Settings, with widescreen just turned on from it (right), Cheats, and Quit Game.</sub>
 </div>
 
 ## Building

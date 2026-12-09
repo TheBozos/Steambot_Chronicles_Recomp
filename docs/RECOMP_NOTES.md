@@ -3122,7 +3122,8 @@ the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/s
     - a quad over the whole width in a frame with 3D (a fade, the pause's dim, a cutscene's bars);
     - the menus' copy of the screen (drawn by 0x27f740, ten 64 x 448 columns, texture ids 10 to 19). The copy is
       the wide scene.
-  - **A picture:** a textured quad over the whole screen from a texture 256 or more wide. Examples: the title's
+  - **A picture:** a textured quad over the whole screen whose texels span 256 or more across (the pause's dim,
+    a small piece of its sheet stretched over the screen, is not one). Examples: the title's
     frame 15700, a 640 x 448 picture with a window, over a scrolling panorama wider than the screen; the book's
     page 15007, 640 x 448, cut at the screen's edges. The frame's 2D is then narrowed about the middle as one and cut
     at the 4:3 picture's edges (`clipX`), so the page and what is on it keep their places. Beside the book the
@@ -3145,6 +3146,53 @@ the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/s
   - garages, and interpolated frames at 120 frames a second.
 - **The menus' copy and the book.** The copy holds the scene, not the book. In 4:3 the book page covers the screen,
   so nothing beside it shows; in 16:9 the copy shows there, graded like the rest of the menu.
+
+## The port's menu in the pause menu
+
+START's pause menu ("~PAUSE~", then "Return to Title Screen." and "Resume.") gets the port's rows under the game's:
+Video Settings., Cheats. and Quit Game. (`runtime/sbc_menu.cpp`; the drawing in `runtime/sbc_2d.cpp`). Nothing in
+the game is changed: the port reads the menu from what the frame draws and from two words of RAM, and draws its rows
+with the game's own font.
+
+- **The menu, read.**
+  - "~PAUSE~" is a sprite of texture 15099. The whole-screen dim is another piece of that sheet.
+  - The rows are the font system's text under it. Each glyph the game queues (0x222d70) holds its glyph index at
+    +0, so each row's text is read back by inverting the font's code table. The last row must read "Resume.", which
+    tells the menu apart from its question ("Return?", Yes / No).
+  - The selected row's alpha pulses, 0x80 down to 0x10 and back over 32 frames; the others are 0x80 and grey 0x64.
+  - The cursor is 0x55cdf8, moved by 0x1484d0 between 1 and 2 (2 is Resume, the last row, where the menu starts;
+    Down does nothing there). 0x55ce00 is the menu's step (0 the rows, 1 the question; 0x10e010).
+- **The font.** The font system's font (its header at *(0x5bc448), "FONT") holds 24 x 24 glyphs in pairs:
+  - each 4-bit texel holds two glyphs' 2 bits, the first glyph of a pair in the low two;
+  - *(0x5bc44c) is the glyphs, 0x90 bytes a glyph, a pair's 0x120 bytes together;
+  - *(0x5bc450) gives each code's glyph (shorts; 0xffff none).
+
+  The game draws a glyph from TEXimage 0x5bc4b0, its CLUT picking the glyph's two bits: white with alpha 0, 0x2a,
+  0x55 or 0x80, tinted by the vertex colour. Widths are at 0x428da0, 8 bytes a character {code, 0, x, y, width}
+  (shorts); the advance is size / 2 + width x size / 24 (0x2253f8, 0x223c60), at the size the glyph is drawn (20 in
+  the pause menu, 24 the font's own). The port builds the characters 32 to 127 into one texture of 24 x 24 cells
+  from those bytes, rebuilt when they change. Its glyphs are drawn as the game's are: the same material, size,
+  colour and pulse.
+- **The pages.** Video Settings and Cheats are pages of their own. The game's rows and "~PAUSE~" are hidden; a title
+  and the page's rows, each with its value, take their place. Left / Right change a value; the last row, "Back.",
+  or Circle / Triangle go back.
+  - Video Settings: widescreen, then the window's settings (resolution, display, render scale, anti-aliasing,
+    texture filtering, texture upscale, frame rate). They are applied at once and saved to video.ini, as the Video
+    tab's Apply (`bozo::app::video::post`). Only in the window build.
+  - Cheats: the Cheats tab's toggles (infinite HP, fuel, boost and money, never hungry, one-hit kills). The position
+    bookmarks and the map warp stay in the tab (F2).
+  - Quit Game: "Quit the game?", No / Yes. Yes ends the run, as closing the window does.
+- **The pad** is wrapped (after the host's input: the PC's devices or a pad script).
+  - With the game's cursor on Resume, a newly pressed Down (the d-pad, or the left stick past half its way) is kept
+    from the game and moves to the port's first row.
+  - While the port has the cursor, the game reads an idle pad; START still goes to the game from the port's rows, and
+    resumes it. The game's own selected row stops pulsing meanwhile.
+  - Up from the port's first row gives the pad back. The buttons held then stay kept from the game until they are let
+    go: the game's last read was idle, so it would see them as newly pressed.
+  - The port lets go when the pause screen goes. `SBC_MENU_TRACE=1` prints the moves.
+- **Checked** with pad scripts from the town state (north Nefroburg), in 4:3 and 16:9: the rows; Video Settings,
+  with widescreen turned on from the page (applied at once and saved); the Cheats page (infinite HP on); Back.; START
+  from the port's rows (the game resumes); Quit Game's No (back to the rows) and Yes (the run ends).
 
 ## Movies
 

@@ -259,6 +259,7 @@ namespace sbc::draw2d
             bool text = false;  // a glyph of the font system's (widescreen: text joins what is a word's gap from it)
             int16_t id = -1;    // the sprite's texture id (a trace)
             uint32_t caller = 0; // g2dSpriteSetPkt's caller (a trace)
+            uint16_t glyph = 0xFFFFu; // a glyph's index in the font (the text read back: the pause menu's rows)
         };
         std::vector<Quad> g_quads;
         uint32_t g_order = 0;
@@ -673,6 +674,7 @@ namespace sbc::draw2d
             q.order = g_order++;
             q.texture = texture;
             q.text = true;
+            q.glyph = static_cast<uint16_t>(rd32(entry) & 0xFFFFu);
             Material &m = q.material;
             m.textured = texture != nullptr;
             m.blend = Material::Blend::Alpha;
@@ -930,12 +932,17 @@ namespace sbc::draw2d
                     b.x0 = std::min(b.x0, v.x), b.x1 = std::max(b.x1, v.x), b.y0 = std::min(b.y0, v.y), b.y1 = std::max(b.y1, v.y);
                 const bool whole = b.x0 <= left + 0.5f && b.x1 >= right - 0.5f;
                 if (traced)
-                    std::printf("[sbc:wide] quad %zu %s id %d caller %08x %.1f,%.1f-%.1f,%.1f\n", i,
+                    std::printf("[sbc:wide] quad %zu %s id %d caller %08x rgba %08x %.1f,%.1f-%.1f,%.1f\n", i,
                                 q.caller == kScreenCopyDraw ? "copy" : whole ? "whole" : q.text ? "text" : "sprite", q.id,
-                                q.caller, b.x0 - left, b.y0 - top, b.x1 - left, b.y1 - top);
+                                q.caller, q.v[0].rgba, b.x0 - left, b.y0 - top, b.x1 - left, b.y1 - top);
                 if (q.caller == kScreenCopyDraw)
                     continue;
-                if (whole && q.texture && q.texture->width >= 256u && b.y1 - b.y0 > 0.5f * h)
+                // (A picture's texels span 256 or more across: the pause's dim, a small piece of its sheet stretched
+                // over the screen, is not one.)
+                float u0 = 1e9f, u1 = -1e9f;
+                for (const Vertex &v : q.v)
+                    u0 = std::min(u0, v.u), u1 = std::max(u1, v.u);
+                if (whole && q.texture && (u1 - u0) * float(q.texture->width) >= 256.0f && b.y1 - b.y0 > 0.5f * h)
                     picture = true;
                 narrowed.push_back(i);
                 if (whole && scene)
@@ -1027,6 +1034,245 @@ namespace sbc::draw2d
         }
     } // namespace
 
+    namespace
+    {
+        // ---- The port's menu in the pause menu (sbc_menu.cpp), in the game's font ------------------------------------
+        // The font system's font (its header *(0x5bc448), "FONT"): 24 x 24 glyphs in pairs, a pair's 4-bit texels two
+        // glyphs' 2 bits each (the first glyph the low two). *(0x5bc44c) the glyphs (0x90 bytes a glyph, a pair's 0x120
+        // bytes together), *(0x5bc450) each code's glyph (shorts, 0xffff none). The texture the game draws a glyph from
+        // (TEXimage 0x5bc4b0, its CLUT picking the glyph's two bits) is white, alpha 0, 0x2a, 0x55, 0x80; the vertex
+        // colour tints it. Widths: 0x428da0, 8 bytes a character {code, 0, x, y, width} (shorts), the advance
+        // size / 2 + width x size / 24 (0x2253f8, 0x223c60), at the size the glyph is drawn (24 its own).
+        constexpr uint32_t kFontHeader = 0x5bc448u, kFontGlyphs = 0x5bc44cu, kFontCodes = 0x5bc450u, kFontWidths = 0x428da0u;
+        constexpr uint32_t kFontMagic = 0x544e4f46u; // "FONT"
+        constexpr int kCell = 24, kAtlasColumns = 16, kAtlasRows = 6; // the codes 32 to 127 in an atlas of 24 x 24 cells
+
+        struct PortFont
+        {
+            uint32_t glyphs = 0, codes = 0;
+            uint64_t hash = 0;
+            std::shared_ptr<Texture> atlas;
+            bool has[128] = {};
+            int16_t x[128] = {}, y[128] = {}, width[128] = {};
+            bool widths = false;
+            std::unordered_map<uint16_t, char> code; // a glyph's character (the text read back)
+        };
+        PortFont g_font;
+
+        bool fontReady()
+        {
+            const uint32_t header = rd32(kFontHeader), glyphs = rd32(kFontGlyphs), codes = rd32(kFontCodes);
+            if (!header || header >= 0x2000000u || rd32(header) != kFontMagic || !glyphs || glyphs >= 0x2000000u || !codes ||
+                codes >= 0x2000000u)
+                return false;
+            if (!g_font.widths)
+            {
+                g_font.widths = true;
+                for (uint32_t a = kFontWidths, n = 0; n < 256u && ptr(a)[0]; a += 8u, ++n)
+                {
+                    const uint8_t c = ptr(a)[0];
+                    if (c < 128u)
+                    {
+                        int16_t v[3];
+                        std::memcpy(v, ptr(a + 2u), sizeof v);
+                        g_font.x[c] = v[0], g_font.y[c] = v[1], g_font.width[c] = v[2];
+                    }
+                }
+            }
+            const uint64_t hash = bozo::hash::xxh64(ptr(codes + 64u), 192u, glyphs);
+            if (g_font.atlas && g_font.hash == hash && g_font.glyphs == glyphs)
+                return true;
+            auto atlas = std::make_shared<Texture>();
+            atlas->width = kCell * kAtlasColumns;
+            atlas->height = kCell * kAtlasRows;
+            atlas->rgba.assign(static_cast<size_t>(atlas->width) * atlas->height, 0x00FFFFFFu);
+            atlas->key = 0x5bc0f0e700000000ull ^ (hash & 0xFFFFFFFFull);
+            atlas->version = ++g_textureVersion;
+            g_font.code.clear();
+            static const uint32_t alpha[4] = {0x00u, 0x2au, 0x55u, 0x80u};
+            for (uint32_t c = 32; c < 128u; ++c)
+            {
+                uint16_t index;
+                std::memcpy(&index, ptr(codes + 2u * c), 2);
+                g_font.has[c] = index != 0xFFFFu;
+                if (!g_font.has[c])
+                    continue;
+                g_font.code.emplace(index, static_cast<char>(c));
+                const uint8_t *pair = ptr(glyphs + (index & ~1u) * 0x90u);
+                const uint32_t shift = (index & 1u) * 2u;
+                const uint32_t cx = (c - 32u) % kAtlasColumns * kCell, cy = (c - 32u) / kAtlasColumns * kCell;
+                for (uint32_t y = 0; y < kCell; ++y)
+                    for (uint32_t x = 0; x < kCell; ++x)
+                    {
+                        const uint8_t byte = pair[y * 12u + x / 2u];
+                        const uint32_t v = ((x & 1u ? byte >> 4 : byte & 15u) >> shift) & 3u;
+                        atlas->rgba[(cy + y) * atlas->width + cx + x] = 0x00FFFFFFu | alpha[v] << 24;
+                    }
+            }
+            g_font.glyphs = glyphs, g_font.codes = codes, g_font.hash = hash, g_font.atlas = atlas;
+            return true;
+        }
+
+        float advance(unsigned char c, float size)
+        {
+            const int s = static_cast<int>(size);
+            return static_cast<float>(s / 2 + static_cast<int>(static_cast<float>(c < 128u ? g_font.width[c] : 0) * size / 24.0f));
+        }
+
+        float textWidth(const std::string &text, float size)
+        {
+            float w = 0;
+            for (const char ch : text)
+                w += advance(static_cast<unsigned char>(ch), size);
+            return w;
+        }
+
+        // A line of the port's in the game's font, as the game draws its glyphs (its 640 x 448 frame on the screen).
+        void addLine(const menu::Line &line, const bozo::render::Screen &s)
+        {
+            const float kx = s.width / 640.0f, ky = s.height / 448.0f;
+            float x = line.align == menu::Align::Centre ? line.x - textWidth(line.text, line.size) * 0.5f : line.x;
+            for (const char ch : line.text)
+            {
+                const unsigned char c = static_cast<unsigned char>(ch);
+                if (c > 32u && c < 128u && g_font.has[c])
+                {
+                    const float x0 = s.originX + (x + static_cast<float>(g_font.x[c]) * line.size / 24.0f) * kx;
+                    const float y0 = s.originY + (line.y + static_cast<float>(g_font.y[c]) * line.size / 24.0f) * ky;
+                    const float x1 = x0 + line.size * kx, y1 = y0 + line.size * ky;
+                    const float tw = static_cast<float>(g_font.atlas->width), th = static_cast<float>(g_font.atlas->height);
+                    const float u0 = static_cast<float>((c - 32u) % kAtlasColumns * kCell) / tw;
+                    const float v0 = static_cast<float>((c - 32u) / kAtlasColumns * kCell) / th;
+                    const float u1 = u0 + kCell / tw, v1 = v0 + kCell / th;
+                    Quad q;
+                    q.bucket = ~0u;
+                    q.order = g_order++;
+                    q.texture = g_font.atlas;
+                    q.text = true;
+                    Material &m = q.material;
+                    m.textured = true;
+                    m.blend = Material::Blend::Alpha;
+                    m.depthTest = false;
+                    m.depthWrite = false;
+                    m.nearest = false;
+                    m.clampU = m.clampV = true;
+                    m.textureAlpha = true;
+                    m.tex0 = g_font.atlas->key;
+                    const float cx[4] = {x0, x0, x1, x1}, cy[4] = {y0, y1, y0, y1};
+                    const float cu[4] = {u0, u0, u1, u1}, cv[4] = {v0, v1, v0, v1};
+                    const int order[6] = {0, 1, 2, 2, 1, 3};
+                    for (int i = 0; i < 6; ++i)
+                    {
+                        Vertex &v = q.v[i];
+                        v.x = cx[order[i]], v.y = cy[order[i]], v.u = cu[order[i]], v.v = cv[order[i]];
+                        v.rgba = line.rgba;
+                    }
+                    g_quads.push_back(std::move(q));
+                }
+                x += advance(c, line.size);
+            }
+        }
+
+        // The pause menu (START): "~PAUSE~", a sprite of texture 15099 (its sheet; the whole-screen dim is another piece
+        // of it), then the rows, lines of text under it, the last "Resume.". Read from the frame's 2D (the rows' glyphs
+        // back to their characters), handed to the port's menu, and its lines added.
+        constexpr int16_t kPauseSheet = 15099;
+
+        void portMenu(const bozo::render::Screen &s)
+        {
+            const float kx = s.width / 640.0f, ky = s.height / 448.0f;
+            menu::Pause pause;
+            size_t title = g_quads.size();
+            float titleBottom = 0;
+            for (size_t i = 0; i < g_quads.size(); ++i)
+            {
+                const Quad &q = g_quads[i];
+                if (q.text || q.id != kPauseSheet)
+                    continue;
+                float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+                for (const Vertex &v : q.v)
+                    x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), y0 = std::min(y0, v.y), y1 = std::max(y1, v.y);
+                if (x1 - x0 < 0.6f * s.width && y1 - y0 < 40.0f * ky)
+                    title = i, titleBottom = y1;
+            }
+            struct Row
+            {
+                float y, x;
+                std::vector<std::pair<float, uint16_t>> glyphs;
+                std::vector<size_t> quads;
+            };
+            std::vector<Row> rows;
+            const bool font = title < g_quads.size() && g_ram && fontReady(); // (only for the pause menu)
+            if (font)
+                for (size_t i = title + 1; i < g_quads.size(); ++i)
+                {
+                    const Quad &q = g_quads[i];
+                    if (!q.text)
+                        continue;
+                    float x0 = 1e9f, y0 = 1e9f;
+                    for (const Vertex &v : q.v)
+                        x0 = std::min(x0, v.x), y0 = std::min(y0, v.y);
+                    if (y0 < titleBottom)
+                        continue;
+                    auto it = std::find_if(rows.begin(), rows.end(), [&](const Row &r) { return std::fabs(r.y - y0) < 1.0f; });
+                    if (it == rows.end())
+                    {
+                        rows.push_back({y0, x0, {}, {}});
+                        it = rows.end() - 1;
+                        pause.size = (q.v[5].y - q.v[0].y) / ky;
+                        pause.rgba = (q.v[0].rgba & 0x00FFFFFFu) | 0x80000000u;
+                    }
+                    it->x = std::min(it->x, x0);
+                    it->glyphs.push_back({x0, q.glyph});
+                    it->quads.push_back(i);
+                }
+            std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.y < b.y; });
+            if (!rows.empty())
+            {
+                // The last row reads "Resume." (the pause menu, not its question "Return?" with Yes / No).
+                Row &last = rows.back();
+                std::sort(last.glyphs.begin(), last.glyphs.end());
+                std::string text;
+                for (const auto &g : last.glyphs)
+                {
+                    const auto it = g_font.code.find(g.second);
+                    text += it == g_font.code.end() ? '?' : it->second;
+                }
+                pause.shown = text == "Resume.";
+                pause.rows = static_cast<int>(rows.size());
+                pause.x = (last.x - s.originX) / kx;
+                pause.lastY = (last.y - s.originY) / ky;
+                pause.pitch = rows.size() > 1 ? (rows[1].y - rows[0].y) / ky : 24.0f;
+                pause.size = std::max(8.0f, pause.size);
+                if (static std::string told; trace() && told != text)
+                    std::printf("[sbc:2d] pause menu? %zu rows, the last \"%s\"\n", rows.size(), (told = text).c_str());
+            }
+            std::vector<menu::Line> lines;
+            const menu::Look look = menu::frame(g_ram, pause, lines);
+            if (pause.shown && (look.hideGame || look.steadyGame))
+            {
+                std::vector<size_t> drop;
+                for (const Row &r : rows)
+                    for (const size_t i : r.quads)
+                    {
+                        if (look.hideGame)
+                            drop.push_back(i);
+                        else
+                            for (Vertex &v : g_quads[i].v)
+                                v.rgba = (v.rgba & 0x00FFFFFFu) | 0x80000000u;
+                    }
+                if (look.hideGame)
+                    drop.push_back(title);
+                std::sort(drop.begin(), drop.end());
+                for (size_t k = drop.size(); k-- > 0;)
+                    g_quads.erase(g_quads.begin() + static_cast<std::ptrdiff_t>(drop[k]));
+            }
+            if (font)
+                for (const menu::Line &line : lines)
+                    addLine(line, s);
+        }
+    } // namespace
+
     void publish(uint8_t *rdram, uint32_t gp)
     {
         if (rdram && gp)
@@ -1065,6 +1311,7 @@ namespace sbc::draw2d
                 }
             }
         }
+        portMenu(screen); // the port's rows in the pause menu (sbc_menu.cpp)
         if (wide::on())
             adaptWide(g_quads, screen, !no3d);
         // The screen effects the game called after some of this 2D (the menus' grading, between their copy of the screen
