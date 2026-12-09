@@ -484,6 +484,16 @@ namespace sbc::draw2d
             if (id >= 0 && id < static_cast<int32_t>(rd32(gp - 0x7cccu)))
                 if ((image = rd32(rd32(gp - 0x7cc0u) + 4u * static_cast<uint32_t>(id))))
                     texture = textureOf(image);
+            // A texture id with no TEXimage (none loaded in its slot, or past the table; 0x7ff0-0x7ff2 are the frame
+            // buffers): the game prints an error and draws nothing (0x222864 to 0x222944). The arena's fighter card had a
+            // white square (15151) and grey boxes (15150) from such sprites drawn without their texture.
+            static const bool drawImageless = std::getenv("SBC_2D_DRAW_IMAGELESS") != nullptr; // a diagnostic
+            if (!drawImageless && id >= 0 && (id < 0x7ff0 || id > 0x7ff2) && !image)
+            {
+                if (trace())
+                    std::printf("[sbc:2d] sprite %08x texture %d has no TEXimage: not drawn\n", sprite, id);
+                return;
+            }
             static const bool noMinimap = std::getenv("SBC_NO_MINIMAP") != nullptr; // a diagnostic
             if (!noMinimap && !g_minimapBuilding && image && image == rd32(kMinimapImage) && g_minimap)
                 texture = g_minimap; // texture 27: the picture 0x301e70 built

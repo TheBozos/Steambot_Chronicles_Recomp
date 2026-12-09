@@ -323,6 +323,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-09-garage-frame-preview.png" width="400" alt="Port Motors' Body Frames list in widescreen, the Water Resistant M body turning in the preview box at the bottom left">
   <br><sub>2026-12-09: a garage's frame list, its preview box showing the selected part. The game draws the part's model off-screen and shows it as a sprite; the port draws it into an image of its own (the box was white before).</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-09-arena-fighter-card.png" width="400" alt="The arena's match intro at night, Bomberhead Chucky's name card over his machine">
+  <br><sub>2026-12-09: night maps compared with PCSX2, the period held at night on both. They agree. One port bug was found: the arena's fighter card had a white square and grey boxes, sprites whose texture is not loaded, which the game skips.</sub>
 </div>
 
 ## Building

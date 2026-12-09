@@ -118,6 +118,9 @@ What is read so far (`tools/sbc_disasm.py` decodes the VU0 macro code these use)
   width and height, +8/+0xa/+0xc/+0xe the UV rectangle in texels); `TexGetTEXimage(id)` 0x260c00 (`gp-0x7cc0`
   table, `gp-0x7ccc` count; 0x7ff0-0x7ff2 the frame buffers); `TexLoadImagePacket2(img, 1)` 0x261a20 returns TEX0,
   set with A+D; GS state helpers 0x262720, 0x262aa0, 0x2627b0, 0x262b50; the quad from 0x221870(sprite, template).
+  An id with no TEXimage (an empty slot, or past the table; 0x7ff0-0x7ff2 are the frame buffers) prints an error and
+  draws nothing (0x222864 to 0x222944), as it does for a TEX0 of 0 (0x22287c). The port skips the imageless ones too
+  (`SBC_2D_DRAW_IMAGELESS=1` draws them untextured, as before: the arena card's white square).
 - 0x221870: a matrix (VU0 macro) from the sprite's position (+0/+2, shorts), pivot (+0xc/+0xe), scale
   (+0x10/+0x14), rotations (+0x20/+0x24/+0x28, 0x222010/0x222150/0x2222a0) and screen terms at `gp-0x7fe4/-0x7fe0`
   and `gp-0x7fec/-0x7fe8`; the corners (0,0), (0,h), (w,0), (w,h) through it. Flags (+8) & 3: a 4-vertex
@@ -723,6 +726,25 @@ code that uses them:
   next to a torch. The port draws the same quad (primitive 0x69f930, w 5.6 at its own frame 5400, beside another
   torch) and its clip keeps w down to 0.2. `SBC_TRACE_BOXES` takes a range (`<kick>-<kick>`) and prints the kick;
   the once-a-second frame line prints the kick count (a deterministic warp run kicks once a frame, 128 behind it).
+  Night sweep (2026-12-09): the same maps and routes with the period held at 3 on both sides (the port's
+  `SBC_CHEAT_PERIOD=3`, PCSX2's cheat `2058BD10,extended,00000003`; `build/tmp/night_sweep.sh`, references in
+  `build/pcsx2_sweep/<area>_<map>_e0_night`). 18 of the 29 maps are within 3.5 levels of PCSX2 in every cell and 1.5
+  over the frame at 4200: the towns' lamps, lit windows, the moon, the Trotmobile's halo and the night ambient agree.
+  The rest is the game's state, as by day:
+  - M_09_03: PCSX2 missed its presses and fell into the attract demo;
+  - M_03_02, M_09_02: the arena's match intro and the street reached at other moments;
+  - M_17_01: the cannon shots;
+  - M_04_01: the spiked roller;
+  - M_07_01: the convoy;
+  - M_09_01: the tram;
+  - M_24_01, M_14_03, M_03_04: where Vanilla faces indoors.
+
+  M_14_02's orange "fins" over a robot are a beacon on the Trotmobile: prim 0x93f300 at (65, -4.4, 22), three
+  additive blades (ALPHA 0x48, alpha 0x66 to 0x80) turning a step a frame. PCSX2 caught them at another angle.
+
+  One port bug, now fixed: the arena's fighter card (M_03_02 at night, "Bomberhead" Chucky) had a white 64 x 64
+  square and grey boxes before its first and third lines. Those sprites (textures 15151 and 15150) have no TEXimage
+  loaded, and the game's `g2dSpriteSetPkt` then draws nothing (below, "Drawing").
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
