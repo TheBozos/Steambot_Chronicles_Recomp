@@ -121,6 +121,17 @@ namespace sbc
         uint64_t flips();
     } // namespace movie
 
+    namespace wide
+    {
+        // Widescreen (runtime/sbc_wide.cpp): the setting (the Video tab's; PS2X_WIDESCREEN without one) and the window's
+        // picture shape (16:9 or the default), told when it changes. on(): this frame's, latched at each frame's end.
+        void setSource(bool (*wanted)(), void (*shown)(bool));
+        bool on();
+        void frameEnd();
+        // 0x25fb40 in the game's camera matrices 0x25fb30: the view 4/3 wider in widescreen.
+        bool projectionSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
+    } // namespace wide
+
     namespace probe
     {
         // A probe site (runtime/sbc_probe.cpp): counted with SBC_PROBE, never answered (false).

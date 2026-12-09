@@ -282,6 +282,7 @@ namespace sbc::render
             if (FILE *f = std::fopen(name, "wb"))
             {
                 std::fwrite(rdram, 1, 0x2000000u, f);
+                std::fwrite(bozo::port::scratchpad(rt), 1, 0x4000u, f); // then the scratchpad (16 KB)
                 std::fclose(f);
                 std::printf("[sbc] RAM at kick %llu to %s (gp %08x)\n", static_cast<unsigned long long>(g_frames), name, w.gp);
             }
@@ -333,6 +334,7 @@ namespace sbc::render
         }
         ++g_frames;
         draw2d::publish(rdram, ctx->r[28].uw[0]);
+        wide::frameEnd(); // (the next frame's widescreen, the window's shape)
         bozo::port::host(rt).frameEnd(rt, ctx);
         return true;
     }

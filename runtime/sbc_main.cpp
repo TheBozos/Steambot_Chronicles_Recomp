@@ -355,7 +355,10 @@ int main(int argc, char **argv)
             setenv("PS2X_VIDEO_CONFIG", none.c_str(), 1);
 #endif
         }
+        bozo::app::video::offerWidescreen(true); // the Video tab's Widescreen (runtime/sbc_wide.cpp)
         bozo::app::video::loadAtStartup(windowOptions.width, windowOptions.height);
+        sbc::wide::setSource([] { return bozo::app::video::shared().applied.widescreen; },
+                             [](bool wide) { bozo::app::setPictureAspect(wide ? 16.0f / 9.0f : 0.0f); });
         windowOptions.videoSettings = true;
         bozo::app::Game game;
         game.run = run;
