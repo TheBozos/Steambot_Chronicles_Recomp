@@ -5,7 +5,9 @@
 #include "bozo/state.h"
 #include "bozo/render/renderer.h"
 #include "bozo/render/texture.h"
+#include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -131,6 +133,48 @@ namespace sbc
         // 0x25fb40 in the game's camera matrices 0x25fb30: the view 4/3 wider in widescreen.
         bool projectionSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
     } // namespace wide
+
+    namespace menu
+    {
+        // The port's options in the game's pause menu (runtime/sbc_menu.cpp): Video Settings, Cheats, Quit Game.
+        struct Host
+        {
+            std::function<void()> quit; // Quit Game's Yes: the run ends
+            bool video = false;         // a window: Video Settings (a hidden or headless run has none)
+        };
+        void install(Host host);
+        // After the host set its pad input (a script or the PC's devices): wrapped, so that the port's rows take it.
+        void installPad(bozo::libs::PadState &pad);
+
+        // The pause menu as the frame draws it (sbc_2d.cpp), in the game's 640 x 448 frame.
+        struct Pause
+        {
+            bool shown = false;
+            int rows = 0;                      // the game's rows
+            float x = 0, lastY = 0, pitch = 24, size = 20; // its rows' left, the last one's top, their pitch and text size
+            uint32_t rgba = 0x80646464u;       // their colour
+        };
+        enum class Align
+        {
+            Left,
+            Centre,
+        };
+        struct Line
+        {
+            std::string text;
+            float x = 0, y = 0, size = 20; // its left (or middle) and top, the font's size
+            uint32_t rgba = 0x80646464u;
+            Align align = Align::Left;
+        };
+        // How the game's own pause menu is shown under the port's lines.
+        struct Look
+        {
+            bool steadyGame = false; // the port has the cursor: the game's selected row does not pulse
+            bool hideGame = false;   // a page of the port's: the game's rows and "~PAUSE~" hidden
+        };
+        // Game thread, at the kick: the frame's pause menu read, the port's lines to draw in the game's font.
+        Look frame(uint8_t *ram, const Pause &pause, std::vector<Line> &lines);
+    } // namespace menu
 
     namespace probe
     {

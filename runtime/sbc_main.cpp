@@ -276,6 +276,12 @@ int main(int argc, char **argv)
         walkInput.inner = host.libraries().pad.input;
         host.libraries().pad.input = &walkInput;
     }
+    // The port's rows in the game's pause menu (runtime/sbc_menu.cpp): Video Settings, Cheats, Quit Game.
+    sbc::menu::Host menuHost;
+    menuHost.quit = [&] { host.requestStop(); };
+    menuHost.video = window;
+    sbc::menu::install(menuHost);
+    sbc::menu::installPad(host.libraries().pad);
     host.onAudio = [&](uint64_t, const int16_t *pcm, size_t count)
     {
         if (recording.isOpen())
