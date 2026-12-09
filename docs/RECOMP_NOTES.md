@@ -2040,8 +2040,9 @@ Leaving the shack and the Float:
   - Replace Frames → Body Frames → Water Resistant M (CROSS, then CROSS to skip). CIRCLE → Back Frames (DOWN 5) → Float
     (CROSS). Exit is 2 DOWN, then CROSS on "Come again." (`port_motors_garage_822503`,
     `port_motors_float_fitted_829803`).
-  - Not compared with PCSX2: the preview box of the frame list is white, and the new body looks like a pale block in
-    town.
+  - The frame list's preview box was white. It shows the selected part's model, turning, drawn off-screen (below,
+    "The garage's frame preview"). The "pale block" seen from behind in town is the Float (the back frame), the same
+    pale grey shape in its own preview, not the body.
 
 The gate and the inn:
 - Skylark Farms Exit (2 DOWN from Port Motors) is shut at first. The Main Officer (script 0x6790c0, character 148):
@@ -3142,12 +3143,16 @@ the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/s
     it. So is a band, a thin sprite (under 15% of the height) over most of the width: the concert's lyric bar. What lies
     wholly inside a band (the lyric) joins it and nothing else. Without that, the crowd's "Boooo!", which touches both
     the note lane and the bar, or a long lyric line reaching it, pulled the lane into the bar's piece, about the
-    middle. The lane then jumped between the right edge and the middle during a song. Anchors:
+    middle. The lane then jumped between the right edge and the middle during a song. A band's own caps (sprites as
+    tall as it, at its ends) still join it, with what joined them: the garage's title bar ("Port Motors" over its left
+    end) stays whole, and so does the lyric bar (its caps had gone to the screen's edges). Anchors:
     - a piece within a quarter of the width of an edge, not across the middle, keeps its distance from that edge
       (the HUD, the park and destination menus, the battle radar);
     - so does one across the middle that is close to one edge and far from the other (the town map on SELECT);
     - any other piece is narrowed about the middle: the dialogue boxes (off-centre in the game's own layout, kept
       so), prompts, the pause screen's lines.
+- **The garage's frame preview** is drawn off-screen with the game's camera, which widescreen widens too; its meshes
+  are drawn 4/3 wider about the target's middle again, so the part keeps its shape in the 4:3 box.
 - **The save's picture**, made from the menus' copy, takes the copy's middle 240 of its 320 columns in widescreen, so
   it keeps its shape.
 - **Checked** in widescreen against the same states in 4:3:
@@ -3159,6 +3164,30 @@ the world at the sides (`runtime/sbc_wide.cpp`, `runtime/sbc_2d.cpp`, `runtime/s
     the same as in 4:3.
 - **The menus' copy and the book.** The copy holds the scene, not the book. In 4:3 the book page covers the screen,
   so nothing beside it shows; in 16:9 the copy shows there, graded like the rest of the menu.
+
+## The garage's frame preview
+
+The frame lists of a garage (Replace Frames, then a kind) show the selected part in a box at the bottom left. The box's
+draw (0x2dfd40) first calls 0x2837b0 through its object (0x632d0c, the object 0x632c00). That places texture 31's
+TEXimage at 0x35c0 (0x2621c0: PSMCT32, 128 x 128) and sends a GS copy. Earlier in the frame the part's model is drawn
+into 0x2300 by the ordinary IMD drivers:
+- FRAME FBP 0x118, FBW 2, FBMSK 0xff000000 (the colour written, the alpha kept);
+- XYOFFSET 1984 / 1984 and SCISSOR 128 x 128;
+- a clear to black first, then a textured backdrop (TEXimage 0xaae7c0, the beige gradient) and the part.
+
+The copy goes from 0x2300 to the frame's alpha (PSMT8 to PSMT8H) and back out to 0x35c0 (PSMT8H to PSMT8): a byte
+copy. The box then draws texture 31 (DECAL, no texture alpha), its border (15034) and, while the part changes, a "NOW
+LOADING" card (15035) fading in and out.
+
+The port dropped masked draws (FBMSK set), and texture 31 has no transfer, so the box was white. Now:
+- `runtime/sbc_3d.cpp` sends a draw whose FRAME is narrower than the screen (FBW 1 to 4) with FBMSK 0xff000000 into one
+  of the renderer's images (`draw3d::kOffscreenImage`, at the target's size), its matrix mapped from the target's
+  XYOFFSET onto it;
+- `runtime/sbc_2d.cpp` learns texture 31's TEXimage at 0x2837b0 (a native site). Its sprite samples that image, so it
+  and the sprites before it are drawn into the frame (screen space, as the late screen effects' are).
+- `SBC_3D_NO_OFFSCREEN=1` leaves both out (the white box).
+
+Checked on `port_motors_garage_822503` (Body Frames, Back Frames), in 4:3 and widescreen. Not compared with PCSX2.
 
 ## The port's menu in the pause menu
 

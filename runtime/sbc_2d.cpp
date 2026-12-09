@@ -260,6 +260,7 @@ namespace sbc::draw2d
             int16_t id = -1;    // the sprite's texture id (a trace)
             uint32_t caller = 0; // g2dSpriteSetPkt's caller (a trace)
             uint16_t glyph = 0xFFFFu; // a glyph's index in the font (the text read back: the pause menu's rows)
+            bool offscreen = false;   // its texture is the off-screen image (draw3d::kOffscreenImage): drawn into the frame
         };
         std::vector<Quad> g_quads;
         uint32_t g_order = 0;
@@ -385,6 +386,13 @@ namespace sbc::draw2d
         // drawn under the alpha-only mask are kept (not drawn), and a sprite drawn under DATE gets a texture of its own,
         // its texels where the kept sprites' alpha passes the test (the last kept sprite at that point decides, as the
         // last write of the alpha would); with no kept sprite under it, the sprite draws as it is.
+        // ---- The garage's frame preview -------------------------------------------------------------------------------
+        // The frame list's box (0x2dfd40) first calls 0x2837b0 (through 0x632d0c, its object 0x632c00): TEXimage *(+0xe0)
+        // (texture 31) placed at 0x35c0 (0x2621c0: PSMCT32 128 x 128), then the GS copies the part's model, drawn into
+        // 0x2300 (draw3d's off-screen draws), there. The TEXimage has no transfer of its own; its sprite samples the
+        // renderer's off-screen image instead.
+        uint32_t g_offscreenImage = 0;
+
         uint32_t g_frameMask = 0; // FRAME_1's FBMSK, as last set (0x2629a0's a3)
         int g_date = 0;           // TEST_1: 0 no DATE, 1 DATM 0 (pass where alpha < 0x80), 2 DATM 1 (where alpha >= 0x80)
         struct AlphaSprite
@@ -479,6 +487,17 @@ namespace sbc::draw2d
             static const bool noMinimap = std::getenv("SBC_NO_MINIMAP") != nullptr; // a diagnostic
             if (!noMinimap && !g_minimapBuilding && image && image == rd32(kMinimapImage) && g_minimap)
                 texture = g_minimap; // texture 27: the picture 0x301e70 built
+            // The frame preview's texture (g_offscreenImage): no transfer, the off-screen image sampled; its size from the
+            // TEX0 its placement left at +0x58.
+            static const bool noOffscreen = std::getenv("SBC_3D_NO_OFFSCREEN") != nullptr;
+            const bool offscreen = !noOffscreen && !texture && image && image == g_offscreenImage;
+            float imageWidth = 1.0f, imageHeight = 1.0f;
+            if (offscreen)
+            {
+                const uint64_t tex0 = rd64(image + 0x58u);
+                imageWidth = static_cast<float>(1u << ((tex0 >> 26) & 15u));
+                imageHeight = static_cast<float>(1u << ((tex0 >> 30) & 15u));
+            }
             // SBC_DUMP_2D_TEXTURE=<id>[,<id>...]: those textures, decoded, to build/texture2d_<id>.pam once each (a diagnostic).
             if (static const char *dump = std::getenv("SBC_DUMP_2D_TEXTURE"); dump && texture)
             {
@@ -543,8 +562,8 @@ namespace sbc::draw2d
                 v.x = (vx + x) * s.scaleX + s.offsetX;
                 v.y = (vy + y) * s.scaleY + s.offsetY;
                 v.z = 0;
-                const float tw = texture ? static_cast<float>(texture->width) : 1.0f;
-                const float th = texture ? static_cast<float>(texture->height) : 1.0f;
+                const float tw = texture ? static_cast<float>(texture->width) : imageWidth;
+                const float th = texture ? static_cast<float>(texture->height) : imageHeight;
                 v.u = (cu[i] + uvOffset) / tw;
                 v.v = (cv[i] + uvOffset) / th;
                 v.rgba = rd32(sprite + 0x30 + ((flags & 1u) ? 4u * static_cast<uint32_t>(i) : 0u));
@@ -632,6 +651,16 @@ namespace sbc::draw2d
             m.clampU = m.clampV = true;
             m.textureAlpha = true;
             m.tex0 = texture ? texture->key : 0;
+            if (offscreen)
+            {
+                // DECAL, no texture alpha (TEX0 TFX 1, TCC 0): the image's colour at the sprite's alpha.
+                q.offscreen = true;
+                m.textured = true;
+                m.fromFrame = 1;
+                m.source = draw3d::kOffscreenImage;
+                m.textureAlpha = false;
+                m.textureFunction = Material::TextureFunction::Decal;
+            }
             const int order[6] = {0, 1, 2, 2, 1, 3};
             for (int i = 0; i < 6; ++i)
                 q.v[i] = corner[order[i]];
@@ -832,6 +861,19 @@ namespace sbc::draw2d
         return false; // the instruction runs as it is
     }
 
+    bool offscreenCopySite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
+    {
+        g_ram = rdram;
+        const uint32_t object = ctx->r[4].uw[0], gp = ctx->r[28].uw[0];
+        const uint32_t id = rd32(object + 0xe0u);
+        const uint32_t image = id < rd32(gp - 0x7cccu) ? rd32(rd32(gp - 0x7cc0u) + 4u * id) : 0u;
+        if (image != g_offscreenImage && trace())
+            std::printf("[sbc:2d] the frame preview's texture %u: TEXimage %08x (its copy from %04x)\n", id, image,
+                        rd32(object + 0x20u) & 0x3FFFu);
+        g_offscreenImage = image;
+        return false; // the function runs as it is
+    }
+
     bool gsStateSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t pc)
     {
         g_ram = rdram;
@@ -1000,6 +1042,21 @@ namespace sbc::draw2d
                     const float gapY = bothText ? kTextGapY : kGapY;
                     if (q.y0 <= p.y1 + gapY && p.y0 <= q.y1 + gapY)
                         parent[find(order[c])] = find(order[a]);
+                }
+            // A band's own caps (sprites as tall as it, at its ends: the garage's title bar, its left end under "Port
+            // Motors") join it, with what joined them: the bar stays whole. What only touches it at another height (the
+            // concert's "Boooo!") does not.
+            for (size_t b = 0; b < boxes.size(); ++b)
+                if (band(boxes[b]))
+                {
+                    const Box &B = boxes[b];
+                    for (size_t i = 0; i < boxes.size(); ++i)
+                    {
+                        const Box &C = boxes[i];
+                        if (i != b && !alone(C) && std::fabs(C.y0 - B.y0) <= 1.0f && std::fabs(C.y1 - B.y1) <= 1.0f &&
+                            C.x1 >= B.x0 - 1.0f && C.x0 <= B.x1 + 1.0f)
+                            parent[find(i)] = find(b);
+                    }
                 }
             std::vector<float> g0(boxes.size()), g1(boxes.size()), h0(boxes.size()), h1(boxes.size());
             const auto extents = [&]
@@ -1353,6 +1410,22 @@ namespace sbc::draw2d
                                 e.object, first, e.bucket, e.quads);
                 draw3d::screenEffects(renderer, screen, e.object);
             }
+        }
+        // A sprite of the off-screen image (the garage's frame preview) samples one of the renderer's images, which only
+        // the frame's draws can: it and the sprites before it go into the frame (screen space, as above), the rest stays 2D.
+        size_t last = g_quads.size();
+        for (size_t i = g_quads.size(); i-- > first;)
+            if (g_quads[i].offscreen)
+            {
+                last = i;
+                break;
+            }
+        if (last < g_quads.size())
+        {
+            static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            renderer.setKey(0);
+            for (; first <= last; ++first)
+                renderer.draw(g_quads[first].material, identity, g_quads[first].v, 6, g_quads[first].texture);
         }
         for (size_t i = first; i < g_quads.size(); ++i)
             renderer.drawOverlay(g_quads[i].material, g_quads[i].v, 6, g_quads[i].texture);

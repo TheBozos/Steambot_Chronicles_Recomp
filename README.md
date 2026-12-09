@@ -320,6 +320,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-09-pause-menu-rows.png" width="400" alt="The pause menu with the port's rows Video Settings, Cheats and Quit Game under the game's">
   <img src="docs/screenshots/2026-12-09-pause-menu-video.png" width="400" alt="The port's Video Settings page in the pause menu, in the game's font">
   <br><sub>2026-12-09: the port's menu in the game's pause menu. Its rows sit under the game's (left), in the game's own font; its pages take their place: Video Settings, with widescreen just turned on from it (right), Cheats, and Quit Game.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-09-garage-frame-preview.png" width="400" alt="Port Motors' Body Frames list in widescreen, the Water Resistant M body turning in the preview box at the bottom left">
+  <br><sub>2026-12-09: a garage's frame list, its preview box showing the selected part. The game draws the part's model off-screen and shows it as a sprite; the port draws it into an image of its own (the box was white before).</sub>
 </div>
 
 ## Building
