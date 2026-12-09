@@ -804,9 +804,15 @@ code that uses them:
     - Tried and dropped: each copy texture in a pair, swapped before each copy, so that no copy goes into a
       just-sampled texture. The first M_02_01 run of that build hung (a TDR at 23:06). The copy hazard that explained
       M_14_03 doesn't explain this hang.
-    - The pair build also changed pictures by a level at edges. The `sampleTarget` path never sets its texture's
-      magnification filter or wrap and inherits the last `fromFrame` draw's (`m.nearest` is not applied), so a second
-      texture filtered differently. That inherited state is worth fixing on its own.
+    - The pair build also changed pictures by a level at edges. The `sampleTarget` path set only the minification
+      filter, so the depth of field's frame-sized planes, sampled by the magnification filter, took the last
+      `fromFrame` draw's (`m.nearest` was not applied), and a second texture filtered differently.
+    - Fixed in BozoEngine (TheBozos/BozoEngine#297): both filters follow `m.nearest`. Release 0.7.54 carries it, and
+      the port pins 0.7.54.
+      - Seven maps across the four times of day all use focus mode 0, which the GS samples bilinear. The old build
+        drew it point sampled after a nearest `fromFrame` draw.
+      - Edges now come out slightly softer (mean under 1 level, 95k to 346k pixels at 960x720). The game's mode 1
+        (point sampled) would now be honoured too.
     - Not measured further: at this rate, a before/after needs hundreds of runs, each hang resets the display driver
       for every GL process, and another session's VP2S runs were active.
   - Each failing test run resets the display driver for the whole machine: the System log has 777 TDRs over three days
