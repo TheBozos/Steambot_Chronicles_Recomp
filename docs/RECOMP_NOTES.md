@@ -706,6 +706,13 @@ code that uses them:
   -5.9 to +1.8 since the 2026-12-03 sweep). The five beyond it are the game's state, as above: M_03_02 (+27, the arena
   fly-by further on), M_09_01 (+26, the street's traffic), M_04_01 (+11, where the spiked train on the rails is),
   M_07_01 (+10, the convoy and its dust) and M_25_01 (-4.9, the corridor's pieces).
+  Sweep of 2026-12-09 (after widescreen and the pause menu; 4:3, same references): 25 of the 29 maps within 3.3
+  levels in every cell and 1.3 over the frame (M_21_01 now +1.9, M_24_01 +3.3, M_11_01 +1.8). The four beyond it are
+  the game's state, as before: M_09_01 (+22, the tram), M_03_02 (+26, the arena fly-by), M_04_01 (+11, the spiked
+  train) and M_07_01 (+10, the convoy). M_25_01 is at -4.9 still. The title cards' hold (the load done once the card's
+  text is out) moves the nickname message past the port route's last CROSS (3275), so the sweep runs with
+  `SBC_FAST_CARDS=1` (in `build/tmp/sweep_one.sh`) to keep the route's timing; without it every map but six holds on
+  the message at 4200.
   Later frames: at frame 6000 the 25 maps differ from PCSX2 no more than at 4200. A late route (the warp route, then
   right-stick turns at 4400, 4700, 5000 and 5300 on both sides; the port's frames every 20 from 4300, each PCSX2 frame
   matched to the closest view) shows lighting and effects that agree wherever the views line up. The large cells are
