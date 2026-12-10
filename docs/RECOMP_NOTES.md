@@ -867,6 +867,24 @@ code that uses them:
     (`lake_owl_bridge_sprint_1219955`, 2.3) and after it rises (`lake_owl_grand_finale_rises_1242055`, 1.9).
   - A load puts Vanilla at the map's load point, not beside the Trotmobile where he saved.
 
+  Cutscenes from a save (2026-12-10): the Grand Finale's chain, from the Lake Owl save (`lake_owl_bridge_sprint`,
+  after Fennel's park event). Both sides warp to M_24_01 entrance 1 (on the catwalk, on foot, at (5, -3, -1)) and
+  move Vanilla to (0, -3, -4), inside the catwalk's volume 0. Then CROSS every 60 frames plays the whole chain with
+  the first choices: "Hey! You there!", Connie and Mallow in the cells, Bergamot ("I'm here to save Connie!"), "Owl
+  Woods", the Grand Finale rising, Fennel and Dudley on the bridge.
+  - The port uses `SBC_WARP=3000:24:1:1` and `SBC_CHEAT_TELEPORT_AT=3800:0:-3:-4`. PCSX2 uses the same moves as
+    cheat lines fired by buttons (`tools/sbc_pcsx2_trigger_cheats.py`): SELECT for the warp, CIRCLE for the teleport.
+    The game's held-buttons word is at 0x5d4a40; its raw pad buffer, active low, is at 0x5d4682. L3 and R3, posted to
+    PCSX2 as keys, never reached it.
+  - Stick holds can't replace the walk: on the catwalk the camera turns as Vanilla walks, so a held direction
+    drifts, and pushing into the fence doesn't slide him along it.
+  - 198 PCSX2 frames, each against its closest port frame, the picture above the dialogue box: median worst cell
+    3.6 levels, red +1.3 on average (as in the field sweeps). In the pairs past it, the moment differs: another step
+    of Bergamot's walk, another shot under the same line, the text typed further. The sets, the characters, the
+    lighting and the text agree. No port bug.
+  - PCSX2 reached "Owl Woods" about 2300 frames later than the port: its replay counts wall-clock fields and the
+    port counts game frames, and the CROSS presses fell differently against the lines.
+
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
