@@ -939,6 +939,29 @@ code that uses them:
   every edge softens a little and the far ridges the most (edge energy 10 % lower, the frame's mean unchanged). Over
   the 29 swept maps against PCSX2 no worst cell or whole-frame mean moved more than 0.4 levels (the sprites move
   edges, not averages).
+  Mode 1 is the hit reaction. The camera object (*(0x57c2f8) = 0x57c330) has a step at +0x280, 1 when idle. Steps 2 to 5
+  are set by 0x14e6c0, 0x14e670, 0x14e620 and 0x14e5d0; each writes only if the step is nonzero.
+  - The camera functions 0x1337f0 and 0x133d20 (from 0x132370) copy the resident block 0x3d3cc0 into 0x57c040 by
+    0x12bcd0 and set the flag +0x285 (the word at 0x57c5b4). A counter at +0x28c runs to 0x14, then the step goes back
+    to 1 and the map's block is restored (0x12bc50): mode 1 lasts 20 frames.
+  - Step 4 comes from 0x1aaff0 (ra 0x1ab008), a state task made by 0x18a6f0. That function is the player's damage
+    (f12 the amount; called by 0x189660, 0x18af20, 0x18b1d0, 0x18b4b0, 0x18b870 and 0x18bd30). Fort Raven's gate
+    sets step 3 from its overlay (ra 0x6658fc).
+  - Run headless for 1,800 frames from each of the 350 story states, mode 1 came up in 20, mostly fights: the arenas,
+    the bandits, Sabbia's deck, the Skylark battle, the canal chase, the train, Fort Raven's gate.
+  - Writing 0x57c5b0 = 4 and 0x57c5b4 = 0 every frame holds it. On PCSX2 the pnach lines are
+    `patch=1,EE,2057C5B0,extended,00000004` and `patch=1,EE,2057C5B4,extended,00000000`; on M_02_01 by day (warp
+    2:1:0) it is on from frame 2676.
+  - Its sprites read the display buffer, not the draw buffer. 0x12b400 takes TBP from the display object
+    (*(gp-0x7d80)): +0x2ba / +0x2bc by the frame's parity in mode 0 (FBP 0x8c, the draw buffer), +0x2b6 / +0x2b8 in
+    mode 1 (FBP 0, the buffer shown). The two planes blend the frame shown last into this one at FIX 48: a motion blur.
+    On PCSX2 the shaking camera leaves a ghost of the machine and the scene in about half of the 20 frames.
+  - The port drew mode 1 from the frame being drawn, so it showed no ghost. It now reads the previous presentation
+    (Material::fromFrame, source kPreviousFrame, UVs over the screen 0 to 1), and the ghost appears as on PCSX2.
+  - The game's half pixel up and left puts the GS's samples (a pixel's top left corner) on the texels' centres. The
+    GPU samples at the pixel's centre, so that offset made each point sample read the texel up and left of its own.
+    Fed back through the previous frame, it left diagonal streaks over the foliage that PCSX2 does not have. The port
+    leaves the half pixel out for mode 1.
   Textures by TEX0: a TEXimage keeps the TEX0 its load returned at +0x58 (TexLoadImagePacket2 0x261a20: TBP and CBP where
   it is resident). Some materials set TEX0_1 without the type-33 driver, so the port's last TEXimage was another draw's:
   M_23_01's waterfall foam (TEX0 PSMT4 128 x 256 at 0x3e20) was drawn with the sunrise backdrop's white. When the draw's
