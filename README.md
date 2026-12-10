@@ -329,6 +329,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-10-hit-motion-blur.png" width="400" alt="Vanilla's machine on the road near the windmill, a ghost of the machine and the scene trailing the camera shake">
   <br><sub>2026-12-10: the hit reaction. For 20 frames after a hit the camera shakes and the game blends the frame shown last into the new one, which leaves a ghost. The port drew it from the new frame and showed no ghost; it now matches PCSX2. (Held on with two memory writes for the capture.)</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-10-water-highlight.png" width="400" alt="Vanilla's machine standing in shallow water in a walled yard, a white highlight on the water around it">
+  <br><sub>2026-12-10: other map entrances compared with PCSX2. Ten of 13 agree, and two differ only by game state. On this one, the light on the water around the machine was missing: the port tilted the ripples' normals half as much as the game does. Now it matches.</sub>
 </div>
 
 ## Building
