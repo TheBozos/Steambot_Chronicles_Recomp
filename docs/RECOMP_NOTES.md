@@ -645,7 +645,17 @@ code that uses them:
   water planes (`shadeWater`: the texture by the reflected eye vector, diffuse x VU56 + VU57 + specular x VU58, alpha
   VU56.w): its colour comes out 143 145 174, alpha 38, as on the PS2, and the floor's lower half matches PCSX2 within
   2.4 levels in every cell (20.5 darker before). Back faces are dropped as the VU program does (0x2260 on: the screen
-  cross product's z not positive sets the ADC bit). Six more maps have a sheet: M_11_01's tunnel (a 20-unit channel
+  cross product's z not positive sets the ADC bit).
+  The window's normal is (dx, -cell, dz), dx and dz the central differences 0x38b380 sends: the slope over one cell,
+  twice the surface's own. The port had (dx, -2 cell, dz), and missed M_16_02's highlight at entrance 16, where the
+  machine stands in the water and the window holds a steady bulge under it (heights up to 0.25). Found from PCSX2 GS
+  dumps (Shift+F8 posted at frame 4200; ST's Q comes in the packed ST write, not RGBAQ): the sheet's vertex colours
+  were the port's, its texture coordinates not, and only on the bulge. With -cell every vertex's u and v match the
+  dump: on M_16_02 (cell 1.5) and on M_21_01 (cell 0.75, maze seed pinned; 294 vertices, largest difference 0.0001,
+  where -1.5 was off by up to 0.14). Neither the VU program's immediates (0.5, 255) nor the VU data the EE stages
+  hold a 1.5, so -cell is the tangents' one-cell span. M_11_01 and M_21_01, whose windows also ripple at entrance 0,
+  stay within 1.2 levels of PCSX2 in every cell.
+  Six more maps have a sheet: M_11_01's tunnel (a 20-unit channel
   down its middle, alpha 121: its cells there within 2.3 levels of PCSX2, 5 darker before), M_05_01, M_13_01,
   M_19_01, M_20_01 and M_23_01 (unchanged at that warp; M_20_01's sea, seen from 6.5 above, changes 14 pixels, and
   PCSX2 sends no sheet triangle there either). M_20_01 sometimes loads misty in the port (the cliffs and sky washed
@@ -817,6 +827,19 @@ code that uses them:
       for every GL process, and another session's VP2S runs were active.
   - Each failing test run resets the display driver for the whole machine: the System log has 777 TDRs over three days
     from all sessions.
+
+  Entrance sweep (2026-12-10, `build/tmp/ent_sweep.sh`, day held on both sides). The sweeps above entered every map at
+  entrance 0 only. `SBC_TRACE_ENTRANCES=1` lists a map's places; on 13 large outdoor maps the one farthest from
+  entrance 0 was taken: 2:1:17, 4:1:23, 5:1:58, 6:1:40, 7:1:22, 8:1:48, 12:1:57, 13:1:14, 15:1:47, 16:2:16, 20:1:14,
+  22:1:58 and 23:1:40 (frames 4200 and 6000; PCSX2 into `build/pcsx2_sweep/<area>_<map>_e<entrance>_day`).
+  - 10 of 13 within 3.5 levels of PCSX2 in every cell.
+  - M_04_01 at 23: PCSX2 shows the spiked train on the trestle, the port not. The train runs on the port too (on the
+    trestle near frame 3600): its loop starts at the load, so the two sides' load times put it elsewhere.
+  - M_07_01 at 22 lands in a cutscene; the two sides wait on different lines of it (the route's presses fall
+    differently against the load).
+  - M_16_02 at 16 was a port bug: a wide white highlight on the water around the machine, on PCSX2 only. Fixed (the
+    HiWater sheet's normal, "Drawing" below); the map is now within 1.2 levels in every cell.
+
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's

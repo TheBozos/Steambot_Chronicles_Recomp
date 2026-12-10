@@ -3154,8 +3154,8 @@ namespace sbc::draw3d
     // 0x54)) and lights staged, before 0x38b550 sends the surface: s0 the object, *(object) its mesh, *(mesh + 0x30) the
     // grid ("mWTR": +0, +4 the window's first cell in x, z; +8 the cell; +0xc, +0x10 the window's cells; +0x14, +0x18 the
     // whole sheet's cells; +0x3c the window's heights, (+0xc + 1) x (+0x10 + 1) floats, x fastest). The window is a
-    // rippling mesh (0x38b380: y the height, the border's 0; the normal from the neighbours' differences); the eight
-    // blocks around it (0x38c260, the flags at object + 0x60, those past the sheet's edge cleared) are flat (normal
+    // rippling mesh (0x38b380: y the height, the border's 0; the normal from the neighbours' differences over one cell);
+    // the eight blocks around it (0x38c260, the flags at object + 0x60, those past the sheet's edge cleared) are flat (normal
     // (0, -1, 0)) out to the sheet's edges. Shaded as the water plane (shadeWater): M_21_01's vault, a faint blue sheet
     // (alpha 38) over the floor, ALPHA 0x44, depth written. SBC_3D_NO_HIWATER=1 leaves it out (a diagnostic).
     bool hiWaterSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t)
@@ -3197,8 +3197,10 @@ namespace sbc::draw3d
         const MaterialTexture tex = materialTexture();
         g_ownTexture = false;
         g_textureImage = saved;
-        // The window: heights at the vertices, 0 on its border (0x38b380), the normal (dx, -2 cell, dz) by the central
-        // differences.
+        // The window: heights at the vertices, 0 on its border (0x38b380), the normal (dx, -cell, dz) from the central
+        // differences, as the VU program builds it (its texture coordinates match PCSX2's GS dumps at every vertex, cells
+        // 0.75 and 1.5): the slope over one cell, not two, so the ripples tilt it twice as much as the surface's own
+        // normal would.
         const auto h = [&](int32_t r, int32_t k) {
             if (r <= 0 || k <= 0 || r >= height || k >= width)
                 return 0.0f;
@@ -3219,7 +3221,7 @@ namespace sbc::draw3d
                 o.x = static_cast<float>(x0 + k) * cell;
                 o.y = h(r, k);
                 o.z = static_cast<float>(z0 + r) * cell;
-                const float n[3] = {h(r, k + 1) - h(r, k - 1), -2.0f * cell, h(r + 1, k) - h(r - 1, k)};
+                const float n[3] = {h(r, k + 1) - h(r, k - 1), -cell, h(r + 1, k) - h(r - 1, k)};
                 shadeWater(o, n, look, tex);
             }
             if (r)
