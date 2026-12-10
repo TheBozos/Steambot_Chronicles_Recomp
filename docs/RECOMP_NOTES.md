@@ -854,6 +854,19 @@ code that uses them:
   - M_16_02 at 16 within 5: the water's highlight matches, and the machine's legs are at another step of its walk.
   - M_04_01 at 23 and M_07_01 at 22: the train and the cutscene line, as by day.
 
+  Later story, against PCSX2 (2026-12-10). Chapters 9 and 10 were played on the port only: their warps, teleports and
+  drive cheats are the port's, and PCSX2's replays post keys by the wall clock, so a long walk drifts. A save is the
+  way across. The port saves from a story state (`SBC_CHEAT_BESIDE_TROTMOBILE_AT`, then CROSS, Save Data, Yes to the
+  system data, slot 1) into a `--card-dir`; `tools/sbc_card_to_pcsx2.py` makes that card a PCSX2 folder card; both
+  sides boot, CONTINUE and load slot 1 (port: START 1950, DOWN 2400, CROSS 2450 and 2700; PCSX2: START 600, 900,
+  1200, DOWN 1460, CROSS 1500, 1950, 2050, 2150).
+  - The folder card needs a formatted `_pcsx2_superblock`. With an empty one PCSX2 lists the folder card but loads
+    none of its files, and the game reports no save.
+  - Three chapter 10 saves, each loaded field within 3 levels of PCSX2 in every cell: Eurydika at night after Connie
+    is taken (`eurydika_mantis_gone_1207855`, 3.0), Lake Owl with the Grand Finale moored
+    (`lake_owl_bridge_sprint_1219955`, 2.3) and after it rises (`lake_owl_grand_finale_rises_1242055`, 1.9).
+  - A load puts Vanilla at the map's load point, not beside the Trotmobile where he saved.
+
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
