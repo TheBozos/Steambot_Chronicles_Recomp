@@ -885,6 +885,17 @@ code that uses them:
   - PCSX2 reached "Owl Woods" about 2300 frames later than the port: its replay counts wall-clock fields and the
     port counts game frames, and the CROSS presses fell differently against the lines.
 
+  The red lean (2026-12-10). The sweeps and the cutscenes show the port a little redder than PCSX2 on average. It is
+  not one cause in the output.
+  - Six night maps at frame 4200 (M_11_01, M_12_01, M_13_01, M_15_01, M_16_01, M_20_01), the whole frame, port minus
+    PCSX2: red +0.1 to +1.3, green and blue 0 to +0.9; M_16_01 none at all.
+  - By PCSX2's level (both pictures blurred): red +0.4 at 0-31, +0.9 to +1.2 at 32-127, about 0.5 above green and
+    blue there, and -0.3 to -1.2 above 160.
+  - The 2D HUD, the same sprites on every map, has none: HP and fuel within 1 level on every map. The boost bar is
+    3.5 lower in green and 2.6 in blue the same way on every map (an opaque sprite; its edges resampled).
+  - So the present adds no red. What is left is under about 1 level and changes with the map, in the 3D's lighting
+    and the maps' colour effects. It was not chased further.
+
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
