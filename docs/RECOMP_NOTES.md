@@ -465,7 +465,14 @@ depth-tested, no depth write, no colour) and draws the faces toward the camera, 
 Under the Trotmobile on M_02_01 the middle matches PCSX2 (37 against 37); the port's edge ends a few pixels short.
 `SBC_3D_NO_SHADOW_SLABS` draws them as plain meshes.
 
-Not done: the other primitive types (38 a light, 2 groups with no draw, 64 a float quad).
+Every primitive type the maps use is answered (2026-12-10: `SBC_PROBE=3600` on 44 runs, every map at entrance 0 and
+the 13 far entrances, mode 4's drivers). Geometry: 64 and 65 (72 and 73 with float vertices), 72, 73, 88 (skinned) and
+100 (morph). The others draw nothing themselves; their state reaches the draws through the buckets: 1 a group, 2 a
+group with no mode-4 driver, 16 a transform, 19 bounds, 32 and 33 materials, 37 a light, 38 a state material (0x235cb0
+calls 0x233f70, then 0x22f880 and 0x22f8d0), and 35 (0x2301d0, on M_13_01, M_14_01, M_14_03, M_15_01, M_22_01,
+M_23_01 and M_24_01), a material laid out as 33 (+0x10 a texture id, then its width and height, +0x20 the colour, 128 = 1.0): it
+fetches the texture (0x260c00), sends its colour x the global colour to VU 56-59 and the texture's registers, as 33
+does, without 33's texture remap (the IMD state's +0x4d8 bit 0x1000 table).
 
 ## Cheats
 
