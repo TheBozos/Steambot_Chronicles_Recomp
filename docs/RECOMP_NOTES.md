@@ -840,6 +840,13 @@ code that uses them:
   - M_16_02 at 16 was a port bug: a wide white highlight on the water around the machine, on PCSX2 only. Fixed (the
     HiWater sheet's normal, "Drawing" below); the map is now within 1.2 levels in every cell.
 
+  The same 13 entrances at night (2026-12-10, `build/tmp/ent_night.sh`, period 3 held on both sides; `PERIOD` and `TAG`
+  choose another; PCSX2 into `..._e<entrance>_night`). No port bug:
+  - 10 of 13 within 2.0 levels in every cell. M_20_01 at 14 only on a second PCSX2 run: the first missed its presses
+    and fell into the attract demo.
+  - M_16_02 at 16 within 5: the water's highlight matches, and the machine's legs are at another step of its walk.
+  - M_04_01 at 23 and M_07_01 at 22: the train and the cutscene line, as by day.
+
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
