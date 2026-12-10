@@ -2384,6 +2384,7 @@ namespace sbc::draw3d
         uint32_t z = 0;       // a focus sprite's Z plane
         int32_t offsetX = 0, offsetY = 0, inset = 0; // a focus sprite's position offset (1/16 pixel) and UV inset (pixels)
         bool nearest = false; // a focus sprite's TEX1: point sampling
+        bool previous = false; // a focus sprite's TEX0: the display buffer (the frame shown last), not the draw buffer
         uint32_t quads2d = 0; // the frame's 2D sprites made before the call (draw2d::quadsMade)
     };
     std::vector<EffectCall> g_effectCalls;
@@ -2437,7 +2438,10 @@ namespace sbc::draw3d
     // TEST Z GEQUAL, ZBUF masked, ALPHA 0x64 FIX f: Cd + (Cs - Cd) x f / 128. Mode 0: bilinear, FIX 16, UV (2, 2) to
     // (638, 446) (a slight zoom); mode 1: point sampled, FIX 48, UV (0, 0) to (640, 448) half a pixel up and left. So
     // all but the nearest pixels take an eighth of a blurred copy, then each farther plane's pixels another (M_01_01:
-    // 0.1, 10.05 and 20 units, Z 33553350, 333943, 167846). Mode 2 (0x12ace0, tiled sprites) isn't drawn.
+    // 0.1, 10.05 and 20 units, Z 33553350, 333943, 167846). Mode 1 (the hit reaction's 20 frames, below) takes its
+    // TEX0 from the display object (*(gp-0x7d80)) +0x2b6 / +0x2b8 where mode 0 takes +0x2ba / +0x2bc: FBP 0, the
+    // display buffer, not 0x8c, the draw buffer. It blends the frame shown last into this one: a motion blur, the
+    // camera shake trailing a ghost. Mode 2 (0x12ace0, tiled sprites) isn't drawn.
     // A native site at 0x12b400's first instruction: a0 the parameters, a2 / a3 the offset (1/16 pixel), t0 the Z, t1
     // the FIX, t2 the inset.
     bool focusSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
@@ -2453,6 +2457,7 @@ namespace sbc::draw3d
         call.alpha = static_cast<uint8_t>(ctx->r[9].uw[0]);
         call.inset = static_cast<int32_t>(ctx->r[10].uw[0]);
         call.nearest = rd32(params) == 1u;
+        call.previous = call.nearest;
         g_effectCalls.push_back(call);
         if (static int traced = 0; SBC_ENV("SBC_TRACE_FOCUS") && traced++ < 12)
             std::printf("[sbc:focus] mode %u plane Z %u FIX %u inset %d offset (%d, %d) colour %08x bucket %u after %zu meshes\n",
@@ -3795,7 +3800,13 @@ namespace sbc::draw3d
         // The nearest plane's Z can exceed the 24 bits the renderer's depth spans (the game's Z buffer is 32-bit, its
         // scene within 24): at the top it still passes everywhere the scene is.
         const float z = std::min(static_cast<float>(call.z), screen.depthMax);
-        const float x0 = screen.originX + call.offsetX / 16.0f, y0 = screen.originY + call.offsetY / 16.0f;
+        // The GS samples a pixel at its top left corner, the GPU at its centre: mode 1's half pixel up and left puts
+        // the GS's samples on the texels' centres, a copy texel for pixel. Here that is the half pixel already, and
+        // the game's would make each point sample read the texel up and left of its own (a diagonal smear, the
+        // previous frame's fed back over the 20 frames).
+        const int32_t centre = call.nearest ? 8 : 0;
+        const float x0 = screen.originX + (call.offsetX + centre) / 16.0f;
+        const float y0 = screen.originY + (call.offsetY + centre) / 16.0f;
         const float x1 = x0 + 640.0f, y1 = y0 + 448.0f;
         const float u0 = static_cast<float>(call.inset), v0 = u0, u1 = 640.0f - u0, v1 = 448.0f - v0;
         // HIGHLIGHT2 adds the vertex alpha (Af 4) to round the GS's truncating blend; the GPU's blend rounds already.
@@ -3805,13 +3816,23 @@ namespace sbc::draw3d
             o.x = x, o.y = y, o.z = z, o.u = u, o.v = v, o.rgba = rgba;
             return o;
         };
-        const Vertex quad[6] = {corner(x0, y0, u0, v0), corner(x1, y0, u1, v0), corner(x0, y1, u0, v1),
-                                corner(x1, y0, u1, v0), corner(x1, y1, u1, v1), corner(x0, y1, u0, v1)};
+        Vertex quad[6] = {corner(x0, y0, u0, v0), corner(x1, y0, u1, v0), corner(x0, y1, u0, v1),
+                          corner(x1, y0, u1, v0), corner(x1, y1, u1, v1), corner(x0, y1, u0, v1)};
         static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         Material m;
         m.textured = true;
-        m.sampleTarget = true;
         m.nearest = call.nearest;
+        if (call.previous)
+        {
+            // Mode 1 reads the display buffer: the frame shown last, its UVs over the screen from 0 to 1. Its
+            // planes blend that frame into this one, a motion blur trailing the hit's camera shake.
+            m.fromFrame = 1;
+            m.source = Material::kPreviousFrame;
+            for (Vertex &v : quad)
+                v.u /= 640.0f, v.v /= 448.0f;
+        }
+        else
+            m.sampleTarget = true;
         m.clampU = m.clampV = true;
         m.textureFunction = Material::TextureFunction::Highlight2;
         m.textureAlpha = false;

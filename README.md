@@ -326,6 +326,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-09-arena-fighter-card.png" width="400" alt="The arena's match intro at night, Bomberhead Chucky's name card over his machine">
   <br><sub>2026-12-09: night maps compared with PCSX2, the period held at night on both. They agree. One port bug was found: the arena's fighter card had a white square and grey boxes, sprites whose texture is not loaded, which the game skips.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-10-hit-motion-blur.png" width="400" alt="Vanilla's machine on the road near the windmill, a ghost of the machine and the scene trailing the camera shake">
+  <br><sub>2026-12-10: the hit reaction. For 20 frames after a hit the camera shakes and the game blends the frame shown last into the new one, which leaves a ghost. The port drew it from the new frame and showed no ghost; it now matches PCSX2. (Held on with two memory writes for the capture.)</sub>
 </div>
 
 ## Building
