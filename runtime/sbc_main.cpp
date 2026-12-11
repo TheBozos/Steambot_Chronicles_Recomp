@@ -26,6 +26,51 @@
 #include "bozo/app/video_settings.h"
 #include "bozo/app/window.h"
 #endif
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
+namespace
+{
+    // The folder of this executable ("" when unknown).
+    std::filesystem::path executableFolder()
+    {
+#ifdef _WIN32
+        std::wstring buffer(32768, L'\0');
+        const DWORD n = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (n == 0 || n >= buffer.size())
+            return {};
+        buffer.resize(n);
+        return std::filesystem::path(buffer).parent_path();
+#else
+        std::error_code ec;
+        const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
+        return ec ? std::filesystem::path() : self.parent_path();
+#endif
+    }
+
+    // A game folder staged by tools/sbc_build.py (the release's launcher builds it on the player's PC) holds what the
+    // build's absolute paths name in a developer's tree: the prepared ELF (sbc.elf), the symbol map (sbc_symbols.txt)
+    // and the disc image (disc.iso) beside the executable. Each is taken from there when present, so the folder can be
+    // moved; --elf, --iso and --symbols still come first. Only a folder the stage step made (it writes sbc_build.json):
+    // a developer's build folder is left as it is. (Shinobido_WOTN_Recomp's and Onimusha_Recomp's scheme.)
+    void useStagedFolder(bozo::host::FreeOptions &options)
+    {
+        const std::filesystem::path here = executableFolder();
+        std::error_code ec;
+        if (here.empty() || !std::filesystem::exists(here / "sbc_build.json", ec))
+            return;
+        if (std::filesystem::exists(here / "sbc.elf", ec))
+            options.elf = (here / "sbc.elf").string();
+        if (std::filesystem::exists(here / "disc.iso", ec))
+            options.iso = (here / "disc.iso").string();
+        if (std::filesystem::exists(here / "sbc_symbols.txt", ec))
+            options.symbolMap = (here / "sbc_symbols.txt").string();
+    }
+} // namespace
 
 int main(int argc, char **argv)
 {
@@ -66,6 +111,7 @@ int main(int argc, char **argv)
     options.iso = SBC_DEFAULT_ISO;
     // SLUS_213.44 is stripped: the symbol map (recomp/sbc_symbols.txt) names the functions the engine answers.
     options.symbolMap = SBC_SYMBOL_MAP;
+    useStagedFolder(options); // (a release's game folder: sbc.elf, disc.iso and sbc_symbols.txt beside it)
     // The boot waits for the IOP modules' RPC servers before any frame ends: they advance while it waits.
     options.advanceLibrariesWhileStalled = true;
     options.frames = window ? 0 : 600;
