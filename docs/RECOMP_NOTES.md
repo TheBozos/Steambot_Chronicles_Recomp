@@ -896,6 +896,37 @@ code that uses them:
   - So the present adds no red. What is left is under about 1 level and changes with the map, in the 3D's lighting
     and the maps' colour effects. It was not chased further.
 
+  The ending from a save (2026-12-11): from the Martlet Falls question to the credits, against PCSX2.
+  - The save: from `lake_after_savory_duel` (Savory beaten, 0x190e set), `SBC_WARP=…:17:1:10` to Eurydika. Then the
+    drive cheat along the village road, (5, 0), (43, 0), (58, -8), onto the parking spot (61.8, -18.9). Then its menu:
+    CROSS, DOWN, DOWN, CROSS (Save Data) into a `--card-dir` card.
+    - Eurydika's entrance 18 is at the spot's own place, but it is no arrival point: the camera sits in a post, the
+      Trotmobile reads (0, 0, 0), and CROSS opens nothing.
+  - "Continue to Martlet Falls?" (volume 5) answers only to a drive into it: the drive cheat to (-330, 903), then
+    (-352, 905), stops at the fence at (-347, 905), and CROSS goes to area 16, map 2, entrance 10. Warps inside the
+    lake's own map do nothing. Arriving at the lake's entrance 6 (-340, 900) beside it doesn't ask either.
+  - A warp straight to 16:2:10 from the save plays the same:
+    - over the falls, the white Trotmobile ("...Our biggest mistake was you."), "HP and FP fully recovered!";
+    - the canal chase, "Chasing after Dandelion and Savory", the battle at Seagull Beach and what follows;
+    - the arrest card, the credits over the harbour, Vanilla's Recollection and "Save All Clear data?".
+    Both sides do that: the port with `SBC_WARP=3000:16:2:10`; PCSX2 with the same warp fired by SELECT in Eurydika.
+    `tools/sbc_pcsx2_trigger_cheats.py --warp 16:2:10 --warp-from 17 --hold-hp 452 --hold-hp-in 16,1` writes it.
+    - HP is held on both sides, `SBC_CHEAT_HEALTH=1` on the port and a write of 452 to 0x58f6f4 in areas 16 and 1
+      on PCSX2. The player's Trotmobile is slot 0 of the machine list, at 0x58f6a0.
+    - So the battle lasts its 120 seconds on both sides: "TIME UP", "Draw", "The final battle between me and
+      Dandelion was a draw", then the same scene as a win or a loss.
+    - CROSS every 60 frames does the rest.
+  - 604 PCSX2 frames against their closest port frames:
+    - The scenes after the battle (162 pairs) agree: the sets, the characters, the smoke, the light, the harbour
+      card. Their median worst cell is 7, from the moment caught: a camera move, an explosion, text typed further.
+    - The chase and the battle are play, with the camera and the shots of each run's own, and the credits scroll
+      apart, so their numbers say little.
+    - No port bug.
+  - The radar's red ✕ (the HUD sheet's cell at 240, 80, a marker of type 4) showed on every port capture in the canal
+    chase and on none of PCSX2's. It blinks: 0x1be6d0 draws the markers only while the radar's counter (*(0x58df40)
+    + 4) mod 15 is 6 or more, 9 frames in 15. Both sides captured every 60 frames, a multiple of 15, so each run saw
+    one phase; PCSX2's had moved to the dark phase after the scene. 16 port frames in a row show it blink.
+
   The opening route, menus and cutscenes (`tools/routes/pcsx2_beach.txt` without its last presses, Start at 8700 on
   PCSX2 and 9300 in the port; PCSX2 every 30 frames from 1300, the port every 20, each PCSX2 frame matched to the
   closest port picture): the narration, the beach's gameplay and the questions agree within a few levels; the title's
