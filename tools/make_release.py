@@ -901,8 +901,8 @@ class Release:
              % self.name) +
             ' For three years from this release we also provide it on request (GitHub issues).',
             '',
-            'Steambot Chronicles © 2005-2006 Irem Software Engineering Inc., published in North America by Atlus '
-            'U.S.A. An unofficial fan project by The Bozos (boubou666 & Arzaroth), not affiliated with '
+            'Steambot Chronicles © 2004-2006 Irem Software Engineering Inc., published in North America by Atlus '
+            'USA. An unofficial fan project by The Bozos (boubou666 & Arzaroth), not affiliated with '
             'or endorsed by Irem, Atlus or Sony.', '']
         write_text(os.path.join(self.out, 'RELEASE_NOTES.md'), '\n'.join(lines))
         log('  RELEASE_NOTES.md (the changelog section for %s, the hashes, the source offer)' % self.version)
@@ -1362,7 +1362,7 @@ libraries\\            the libraries compiled into the game and the launcher (SD
 launcher-font-exo2\\   the launcher's font, Exo 2 (SIL Open Font License 1.1)
 SOURCES.txt           where the source of every component is, with the exact MSYS2 source packages
 
-Steambot Chronicles is (c) 2005-2006 Irem Software Engineering Inc. Nothing of the game is in this download.
+Steambot Chronicles is (c) 2004-2006 Irem Software Engineering Inc. Nothing of the game is in this download.
 """
 
 PLAYER_README = """Steambot Chronicles - PC port ({name})
@@ -1417,7 +1417,7 @@ Help
 
 Licences and source code: LICENSES\\ (SOURCES.txt says where every source is). Our code is MIT, and so is
 BozoEngine, the recompiler and runtime it is built on.
-Steambot Chronicles (c) 2005-2006 Irem Software Engineering Inc., published in North America by Atlus U.S.A.
+Steambot Chronicles (c) 2004-2006 Irem Software Engineering Inc., published in North America by Atlus USA.
 An unofficial fan project, not affiliated with or endorsed by Irem, Atlus or Sony.
 
 [Français]
@@ -1469,7 +1469,7 @@ Aide
 
 Licences et code source : LICENSES\\ (SOURCES.txt indique où se trouve chaque source). Notre code est sous
 licence MIT, tout comme BozoEngine, le recompilateur et le moteur sur lesquels il repose.
-Steambot Chronicles (c) 2005-2006 Irem Software Engineering Inc., published in North America by Atlus U.S.A.
+Steambot Chronicles (c) 2004-2006 Irem Software Engineering Inc., published in North America by Atlus USA.
 Un projet de fans non officiel, ni affilié ni approuvé par Irem, Atlus ou Sony.
 
 Version {version}
@@ -1485,7 +1485,7 @@ libraries/            the libraries compiled into the game and the launcher (SDL
 launcher-font-exo2/   the launcher's font, Exo 2 (SIL Open Font License 1.1)
 
 No GPL program is redistributed: the compiler, Python and FFmpeg are your system's.
-Steambot Chronicles is (c) 2005-2006 Irem Software Engineering Inc. Nothing of the game is in this download.
+Steambot Chronicles is (c) 2004-2006 Irem Software Engineering Inc. Nothing of the game is in this download.
 """
 
 LINUX_README = """Steambot Chronicles - PC port ({name}, Linux)
@@ -1542,7 +1542,7 @@ Help
   When preparing fails, the launcher's "Copy details" button copies what we need to know.
 
 Licences and source code: LICENSES/. Our code is MIT, and so is BozoEngine, the recompiler and runtime it is built on.
-Steambot Chronicles (c) 2005-2006 Irem Software Engineering Inc., published in North America by Atlus U.S.A.
+Steambot Chronicles (c) 2004-2006 Irem Software Engineering Inc., published in North America by Atlus USA.
 An unofficial fan project, not affiliated with or endorsed by Irem, Atlus or Sony.
 
 Version {version}
