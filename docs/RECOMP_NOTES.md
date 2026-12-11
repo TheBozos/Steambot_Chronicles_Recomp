@@ -74,6 +74,23 @@ threads. SDL3 builds with X11, Wayland, OpenGL, PulseAudio, PipeWire and ALSA, a
 - Saves go to `$XDG_DATA_HOME/steambot-recomp` (`~/.local/share/steambot-recomp`).
 - `scripts/extract_iso.sh` needs `bsdtar`, `libarchive-tools` on Ubuntu, which is not installed by default.
 
+The release (2026-12-11, 0.1.0): the team's launcher and build kit, from Shinobido_WOTN_Recomp (itself from TMB's).
+- `tools/sbc_build.py` is the player's build. It checks the disc by SLUS_213.44's SHA-1 and reads only what the build
+  needs from the image, without `bsdtar`: the ELF, the 55 MWo3 overlays (INST, MENU, MAP00/10/20, ETC; 58 files, 23 MB
+  with SYSTEM.CNF and IOP/IOP.DAT).
+- It then configures (`SBC_GUI_SUBSYSTEM=ON`, `BOZO_REQUIRE_FFMPEG=ON`, the kit's static FFmpeg through
+  `SBC_FFMPEG_ROOT`) and builds `sbc_generate`, `sbc_native_audio` and `steambot`.
+- It stages a game folder: `steambot.exe`, `sbc.elf`, `sbc_symbols.txt`, `disc.iso` (a hard link when it can) and
+  `sbc_build.json`. With that file beside it, `runtime/sbc_main.cpp` takes the ELF, disc and symbol map from the exe's
+  own folder, so the folder can move.
+- From the ISO with MSYS2's toolchain: 224 s (configure 67, compile 140, on 16 threads). The moved folder boots to the
+  attract demo.
+- `tools/make_release.py` makes the Windows zip (launcher, kit, source), the sources zip for the kit's GPL/LGPL parts
+  and the Linux tar.gz. `.github/workflows/release.yml` runs it on a `v*` tag and leaves a draft release.
+- The launcher has no Textures tab: the port does not feed the engine's texture dump.
+- RecompLauncher's manifest checks the disc by its boot executable only. Redump's size and CRC32 for the US disc are
+  not recorded (redump.org could not be reached).
+
 `scripts/iterate.sh <frames> <log>` rebuilds `sbc-headless` and runs it muted: run it through
 `scripts/bench_run.sh --alone <minutes> "<why>" scripts/iterate.sh ...` with Git for Windows' bash.
 
