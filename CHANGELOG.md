@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes for players. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-11
+
+The first release. Steambot Launcher builds the game on your PC from your own disc (the US release, SLUS-21344):
+nothing of the game is in the download.
+
+### Added
+- **The whole story**, from the shipwreck on the beach to the ending, the credits and the All Clear save, played
+  through on the port and compared with the PlayStation 2 game picture by picture.
+- **The game drawn natively**: its 3D models, lighting, 2D, text and movies, at any window size, with a render scale,
+  anti-aliasing and texture smoothing (Settings, F2).
+- **Smooth frame rates** above the game's 30: pictures drawn between the game's frames (the game still runs at its
+  own speed).
+- **Widescreen (16:9)**: the game's own view made wider; the HUD and the side menus keep their shapes at the edges.
+- **The port's menu in the game's pause menu** (START, then Down past Resume): Video Settings, Cheats and Quit Game,
+  in the game's own font, with a controller and no keyboard.
+- **Cheats**: infinite HP, fuel, boost and money, never hungry, one-hit kills, position bookmarks and a map warp.
+- **Saves**: the game's memory-card saves kept between sessions (`%APPDATA%\Steambot_Chronicles_Recomp` on Windows,
+  `~/.local/share/steambot-recomp` on Linux), and save states (F5 saves, F7 loads).
+- **Windows and Linux**: Steambot Launcher on both, with an Update button for later releases, and support for
+  [RecompLauncher](https://recomplauncher.com).
+
+### Known issues
+- Side content (minigames, jobs, the instruments) is not yet checked one by one against the PlayStation 2 game.

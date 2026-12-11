@@ -337,6 +337,23 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><sub>2026-12-11: the Linux build, from the same sources and scripts. Its game state matches Windows frame for frame, and on the same GPU its pictures match pixel for pixel (here the attract demo's arena, Ubuntu under WSL2).</sub>
 </div>
 
+## Playing
+
+Download the latest [release](https://github.com/TheBozos/Steambot_Chronicles_Recomp/releases/latest). Nothing of the
+game is in it: **Steambot Launcher** builds the game on your PC from your own disc image (the US release, `SLUS-21344`:
+a `.iso`, or a `.bin` with its `.cue`).
+
+- **Windows** (10 version 1903 or newer, 11): unzip `Steambot_Chronicles_Recomp-<version>-bozo.zip` anywhere except
+  Program Files, with about 10 GB free, and run **Steambot Launcher.exe**. It brings its own compiler, Python and
+  FFmpeg: nothing else to install.
+- **Linux**: `tar xzf Steambot_Chronicles_Recomp-<version>-linux.tar.gz` and run
+  `Steambot_Chronicles_Recomp_Bozo/steambot-launcher`. The game is built with the system's GCC, CMake, Ninja and Python;
+  the launcher names the packages to install when one is missing.
+
+Select your disc image, **Prepare the game** (a few minutes, once), then **Play**. The launcher offers later releases
+(Update) and builds the game again after one; saves and settings stay in your user folder. The game also works from
+[RecompLauncher](https://recomplauncher.com) (`recomplauncher.json`).
+
 ## Building
 
 You need your own disc image. On Windows, from an MSYS2 UCRT64 shell with GCC, CMake and Ninja. On Linux, with GCC 13

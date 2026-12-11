@@ -26,9 +26,17 @@ if(NOT BOZO_ENGINE_DIR OR BOZO_ENGINE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/BozoEngi
 endif()
 message(STATUS "BozoEngine: ${BOZO_ENGINE_DIR}")
 option(SBC_WINDOW "Build the SDL3 native game window (steambot) next to sbc-headless" ON)
+option(SBC_GUI_SUBSYSTEM "steambot.exe without a console window (the release's build, tools/sbc_build.py)" OFF)
 set(BOZO_APP ${SBC_WINDOW} CACHE BOOL "" FORCE)
 set(BOZO_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
-set(BOZO_REQUIRE_FFMPEG OFF CACHE BOOL "The movies need native decoding (not wired up yet)")
+set(BOZO_REQUIRE_FFMPEG OFF CACHE BOOL "Fail configuration without FFmpeg (ON in the release build, tools/sbc_build.py)")
+# The movies' decoder: the release's build kit brings a minimal static FFmpeg (tools/make_build_kit.py), handed to
+# BozoEngine as BOZO_FFMPEG_ROOT. Empty: the system's FFmpeg through pkg-config (MSYS2's, a Linux distribution's).
+set(SBC_FFMPEG_ROOT "" CACHE PATH "Minimal static FFmpeg (include/, lib/), the release kit's")
+if(SBC_FFMPEG_ROOT AND EXISTS "${SBC_FFMPEG_ROOT}/lib/libavcodec.a")
+  set(BOZO_FFMPEG_ROOT "${SBC_FFMPEG_ROOT}" CACHE PATH "FFmpeg folder (include/, lib/) for libmpeg's decoder" FORCE)
+  message(STATUS "Steambot: the movies' FFmpeg from ${SBC_FFMPEG_ROOT} (static)")
+endif()
 add_subdirectory("${BOZO_ENGINE_DIR}" BozoEngine)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -163,6 +171,10 @@ if(SBC_WINDOW)
   target_link_libraries(steambot PRIVATE sbc_game bozo_host bozo_app)
   target_include_directories(steambot PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${sbc_audio_gen})
   add_dependencies(steambot sbc_native_audio)
+  if(SBC_GUI_SUBSYSTEM)
+    # The release's build (tools/sbc_build.py): no console window (the launcher starts it).
+    set_target_properties(steambot PROPERTIES WIN32_EXECUTABLE TRUE)
+  endif()
   target_compile_definitions(steambot PRIVATE SBC_WITH_WINDOW SBC_DEFAULT_ELF="${sbc_prep}/sbc.elf"
                                               SBC_DEFAULT_ISO="${SBC_ISO}" SBC_SYMBOL_MAP="${sbc_symbols}")
   if(WIN32)

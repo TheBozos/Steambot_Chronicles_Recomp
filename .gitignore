@@ -5,6 +5,9 @@ game/
 *.elf
 *.ELF
 SLUS_*
+*.DAT
+*.FAT
+*.PSS
 *.IRX
 *.irx
 *.IMG
@@ -16,6 +19,9 @@ SLUS_*
 # Local build trees (generated code is derived from the game binary)
 build/
 out/
+# tools/sbc_build.py's default work folder, and a build kit (tools/make_build_kit.py)
+sbc_build/
+/kit/
 
 # Runtime output
 mc0/
