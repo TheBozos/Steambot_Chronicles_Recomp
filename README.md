@@ -4,10 +4,10 @@
 
 # Steambot_Chronicles_Recomp
 
-**A native PC port of *Steambot Chronicles* (NTSC-U, `SLUS-21344`), made by statically recompiling the game's PlayStation 2 code to C++. Windows first; Linux later.**<br>
+**A native PC port of *Steambot Chronicles* (NTSC-U, `SLUS-21344`), made by statically recompiling the game's PlayStation 2 code to C++. Windows and Linux.**<br>
 Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own toolchain: the game's EE code recompiled to C++, every library and kernel call it makes answered by native code. No PS2 hardware model at any level: no GS, VU, VIF/GIF, DMA, IOP or SPU2.
 
-![Platform](https://img.shields.io/badge/platform-Windows%20(Linux%20later)-1b8cff)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-1b8cff)
 ![Compiler](https://img.shields.io/badge/compiler-GCC%20%7C%20Clang-1b8cff)
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine-17a35b)
 ![Status](https://img.shields.io/badge/status-in%20game-17a35b)
@@ -48,8 +48,8 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
 | The port's menu in the game's pause menu (START, then Down past Resume): Video Settings (widescreen and the window's settings, applied at once and saved), Cheats, Quit Game, drawn in the game's own font; no F2 needed | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
-| Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
-| Linux build | ⏳ |
+| Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` on Windows, `~/.local/share/steambot-recomp` on Linux (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
+| Linux build (GCC, the same scripts; checked on Ubuntu 26.04 under WSL2): the same game state as Windows frame for frame, the same pictures on the same GPU | ✅ |
 
 ## Screenshots
 
@@ -332,11 +332,17 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-10-water-highlight.png" width="400" alt="Vanilla's machine standing in shallow water in a walled yard, a white highlight on the water around it">
   <br><sub>2026-12-10: other map entrances compared with PCSX2. Ten of 13 agree, and two differ only by game state. On this one, the light on the water around the machine was missing: the port tilted the ripples' normals half as much as the game does. Now it matches.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-11-linux-attract.png" width="400" alt="The attract demo's arena battle, the ring girl holding up the BATTLE 1 card between two machines, captured from the Linux build">
+  <br><sub>2026-12-11: the Linux build, from the same sources and scripts. Its game state matches Windows frame for frame, and on the same GPU its pictures match pixel for pixel (here the attract demo's arena, Ubuntu under WSL2).</sub>
 </div>
 
 ## Building
 
-You need your own disc image. On Windows, from an MSYS2 UCRT64 shell with GCC, CMake and Ninja:
+You need your own disc image. On Windows, from an MSYS2 UCRT64 shell with GCC, CMake and Ninja. On Linux, with GCC 13
+or newer, CMake, Ninja, Python 3, pkg-config, `bsdtar` (Debian / Ubuntu: `libarchive-tools`) and the dev packages
+SDL3 builds its window and sound on (X11 or Wayland, OpenGL, PulseAudio, PipeWire or ALSA), plus FFmpeg's
+`libavcodec-dev` and `libavutil-dev` for the movies. The same commands on both:
 
 ```bash
 git clone https://github.com/TheBozos/Steambot_Chronicles_Recomp.git
