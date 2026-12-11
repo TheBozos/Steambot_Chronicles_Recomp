@@ -59,6 +59,21 @@ unresolved** (`build/bozo/sbc_prep/sbc_report.txt`: 0x200bc4, 0x283938, 0x293914
 0x2e6058, 0x2e7548, 0x2fc2e8, 0x2fcc88, 0x337df4; handled when the game reaches one). The 55 overlays translate
 cleanly. First full build: about 6 minutes (`scripts/build_runtime.sh -DSBC_WINDOW=OFF`).
 
+Linux (2026-12-11, Ubuntu 26.04 under WSL2, GCC 15.2, CMake 4.2): the same sources and scripts build both programs
+with no change (`GAME_BUILD=<dir> scripts/build_runtime.sh`, then `scripts/run.sh`). Headless: about 3 minutes on 16
+threads. SDL3 builds with X11, Wayland, OpenGL, PulseAudio, PipeWire and ALSA, and FFmpeg is found for the movies.
+`FETCHCONTENT_SOURCE_DIR_SDL3` / `_IMGUI` can point at sources already fetched. Checked against the Windows build:
+- 3000 frames from boot, no input, `PS2X_DETERMINISTIC=1`: the 32 MB of RAM identical, the logs too.
+- A Windows save state (`lake_after_savory_duel`) loads on Linux. After 3000 frames of driving and CROSS presses, the
+  RAM and the logs are identical (apart from line endings).
+- The window (`--hidden`), 4 captures from boot: on Mesa's llvmpipe (WSLg's default here) within 2 levels of the
+  Windows ones. With `GALLIUM_DRIVER=d3d12` (WSLg's Direct3D 12 driver, the same NVIDIA GPU), identical pixel for
+  pixel.
+- A capture is the first present after its game frame. On Linux the one asked for at 900 came at 901 (a fade, 48
+  levels apart), a timing difference.
+- Saves go to `$XDG_DATA_HOME/steambot-recomp` (`~/.local/share/steambot-recomp`).
+- `scripts/extract_iso.sh` needs `bsdtar`, `libarchive-tools` on Ubuntu, which is not installed by default.
+
 `scripts/iterate.sh <frames> <log>` rebuilds `sbc-headless` and runs it muted: run it through
 `scripts/bench_run.sh --alone <minutes> "<why>" scripts/iterate.sh ...` with Git for Windows' bash.
 
