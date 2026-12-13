@@ -3522,3 +3522,16 @@ player; the display mode functions' calls go to the engine): libmpeg's latest pi
 (the demo, the harmonica at Nefroburg Bakery) and comes back to the title. `SBC_TRACE_MOVIES=1` prints the flips,
 `SBC_SKIP_MOVIES=1` skips the movies. The sound plays through the same mix (a `--wav` capture: music-like, 1 to 6 %
 zero crossings a sample).
+
+Movies at half speed, and the static of issue #137 (2026-12-13): the flip ends a host frame each field, where play
+ends one every two, and the window held every host frame to the game's field target (60 / 2: 30 a second). A movie
+then ran at half the PS2's speed (60 host frames were 1.001 s of the game's clock, made in 2 s), and its sound, made
+on the game's clock, came at 24,000 frames a second to a device taking 48,000: the queue at 6-7 ms and 65 underruns a
+second (`SBC_AUDIO_STATS=1`, the beach route, SDL's dummy device), the sound cut on and off 30 times a second. The
+`--wav` capture never showed it (it is written on the game's clock): there the voices match their files (`VOICE\*.INT`
+in STR.DAT, 16-bit PCM at 48 kHz, correlation 0.994-1.000) at PCSX2's level (gain 1.000 against 0.990). The cap now
+follows the fields each host frame took on the game's clock (EE cycles over 4,920,115 a field, 1 to 4: 60 in a
+movie, 30 in play, 20 in a frame that ran late); a movie runs at 1.00 game seconds a real second and the underruns
+over the route went from 12,027 to 72. (SDL's dummy device for such runs: set `SDL_AUDIO_DEVICE_SAMPLE_FRAMES=480`.
+It sleeps the buffer's milliseconds rounded down, so 512 frames take 10 ms, a device 6.7 % fast. Even at 480 it runs
+about 4 % slow, its sleeps overrunning, so it drops what a real device would take.)

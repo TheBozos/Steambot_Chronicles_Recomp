@@ -4,6 +4,15 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- **Crackling sound in movies** (the opening before the beach, the title's attract movies): movies played at half
+  speed and their sound broke up into static. They now play at the PlayStation 2's speed, and frames the game takes
+  longer over no longer run fast and drop sound
+  ([#137](https://github.com/TheBozos/Steambot_Chronicles_Recomp/issues/137)).
+
+### Changed
+- BozoEngine 0.7.58 (from 0.7.54).
+
 ## [0.1.0] - 2026-12-11
 
 The first release. Steambot Launcher builds the game on your PC from your own disc (the US release, SLUS-21344):
