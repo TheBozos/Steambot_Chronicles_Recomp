@@ -4,6 +4,8 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
 ### Fixed
 - **Crackling sound in movies** (the opening before the beach, the title's attract movies): movies played at half
   speed and their sound broke up into static. They now play at the PlayStation 2's speed, and frames the game takes
