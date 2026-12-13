@@ -12,6 +12,7 @@
 #include "sbc_functions.h"
 #include "sbc_port.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -241,9 +242,14 @@ int main(int argc, char **argv)
     bozo::app::FramePacer pacer;
     pacer.setPaced(window && !std::getenv("SBC_UNPACED"));
     // The game's frame waits for two fields (its vblank handler's target): 30 frames a second on the console, its logic a
-    // step per frame. Held to 60 a second the port played twice as fast. The cap follows the fields the last frame
-    // waited for (60 / n); PS2X_FRAME_CAP, when set, is kept as the player's choice.
+    // step per frame. Held to 60 a second the port played twice as fast. The cap follows the fields the frame took on
+    // the PS2's clock (60 / n): two in play, one in a movie (no kick: a frame each field, held to 30 a second the
+    // movie and its sound ran at half speed and the sound queue ran dry, issue #137), three in a frame that ran late.
+    // Real time then keeps the PS2's, and the sound made on its clock fills the device at its rate. PS2X_FRAME_CAP,
+    // when set, is kept as the player's choice.
     const bool capChosen = std::getenv("PS2X_FRAME_CAP") && *std::getenv("PS2X_FRAME_CAP");
+    constexpr double kCyclesPerField = 294912000.0 * 1001.0 / 60000.0; // the EE clock over NTSC's 59.94 fields
+    uint64_t lastFrameCycles = 0;
     // SBC_THREADS_AT=<frame>: every thread's state and pc at that frame (where a loop spins).
     const uint64_t threadsAt = std::getenv("SBC_THREADS_AT") ? std::strtoull(std::getenv("SBC_THREADS_AT"), nullptr, 0) : 0;
     host.onFrame = [&](uint64_t f, const R5900Context *ctx)
@@ -275,8 +281,12 @@ int main(int argc, char **argv)
             }
         }
         sbc::cheats::apply(d.runtime().memory.ram(), f); // the frame boundary: the game thread
-        if (!capChosen)
-            pacer.setCap(60u / sbc::render::fieldsPerFrame());
+        if (const uint64_t cycles = d.now(); !capChosen)
+        {
+            const double fields = cycles > lastFrameCycles ? (cycles - lastFrameCycles) / kCyclesPerField : 1.0;
+            pacer.setCap(60u / static_cast<uint32_t>(std::clamp(std::lround(fields), 1l, 4l)));
+            lastFrameCycles = cycles;
+        }
         pacer.frameEnd();
         if (f % 60 == 0)
             std::printf("[sbc] frame=%llu kick=%llu pc=%x cycles=%llu\n", (unsigned long long)f,
@@ -291,7 +301,10 @@ int main(int argc, char **argv)
 #ifdef SBC_WITH_WINDOW
     sbc::cheats::registerMenu();
     bozo::app::DevicePad devices;
-    bozo::app::AudioDevice audio;
+    // SBC_AUDIO_STATS=1: the sound device's queue, underruns and drops every 2 s on stderr.
+    bozo::app::AudioOptions audioOptions;
+    audioOptions.stats = std::getenv("SBC_AUDIO_STATS") != nullptr;
+    bozo::app::AudioDevice audio(audioOptions);
     if (window && options.padScript.empty())
         host.libraries().pad.input = &devices;
 #endif
