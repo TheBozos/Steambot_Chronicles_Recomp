@@ -9,6 +9,15 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
   and a few seconds after opening a page a pale wash covered its text. The page is now drawn as on the PlayStation 2;
   only the page's gentle sway, which the PS2 adds after those seconds, isn't drawn yet
   ([#140](https://github.com/TheBozos/Steambot_Chronicles_Recomp/issues/140)).
+- **Music going off-key now and then, voices crackling** (most noticeable indoors and in voiced scenes): when a frame
+  came a little late, the sound ran short, crackled, then played slightly flat for a second or two while it caught up.
+  The sound now keeps more in reserve, never changes pitch audibly, and a frame that comes very late costs one short gap
+  instead of a crackle ([#141](https://github.com/TheBozos/Steambot_Chronicles_Recomp/issues/141),
+  [#137](https://github.com/TheBozos/Steambot_Chronicles_Recomp/issues/137)).
+
+### Changed
+- BozoEngine 0.7.65 (from 0.7.58). On Windows the game's pictures now reach the screen through DXGI, as Direct3D games
+  do (full screen and borderless look right on HDR desktops); the settings window works with a controller.
 
 ## [0.1.1] - 2026-12-14
 
