@@ -4,6 +4,12 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- **Menu book hard to read** (TRIANGLE, most of all the Item page): a dark smudge sat under the item's description,
+  and a few seconds after opening a page a pale wash covered its text. The page is now drawn as on the PlayStation 2;
+  only the page's gentle sway, which the PS2 adds after those seconds, isn't drawn yet
+  ([#140](https://github.com/TheBozos/Steambot_Chronicles_Recomp/issues/140)).
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed
