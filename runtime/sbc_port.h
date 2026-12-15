@@ -107,6 +107,9 @@ namespace sbc
         constexpr uint8_t kOffscreenImage = 2;
         // Whether the frame has anything for submit to draw (meshes or screen effects).
         bool pending();
+        // Whether any of it lands in the frame (false when the frame's meshes all go to the off-screen target, as the
+        // Item page's portrait does, and it has no screen effects).
+        bool drawsIntoFrame();
         // The game's full-screen effects (ScrnEffHueAdd(object): the distance haze, the palette grading), drawn by submit
         // where the game called them among the frame's meshes.
         void screenEffects(bozo::render::Renderer &renderer, const bozo::render::Screen &screen, uint32_t object);

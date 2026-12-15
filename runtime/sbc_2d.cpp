@@ -478,6 +478,19 @@ namespace sbc::draw2d
             const uint32_t desc = rd32(sprite + 0x40);
             if (!desc)
                 return;
+            // The menu book's sway (#140): a few seconds into a page, the menu adds a draw-list node at layer 5 (0x281f20
+            // registers 0x281e50 when slot *(0x5f7690) is set) and moves the page's content to layer 3. On the console
+            // the frame is then drawn into one buffer, and that node draws the bare page (15006, opaque) into the other
+            // one, under the first buffer's picture mapped back on as a waving grid of triangle strips (the VU1 draws
+            // that come with it, textured from the frame at 0x2300). Here everything goes to the one frame, so the bare
+            // page went over the content, which the warped grid would have put back: the text washed out. The page from
+            // 0x281e50 (its call returns to 0x281efc) is left out; what stays is the PS2's picture without the sway.
+            if (ctx->r[31].uw[0] == 0x281efcu)
+            {
+                if (trace())
+                    std::printf("[sbc:2d] sprite %08x: the book's sway page (0x281e50), not drawn\n", sprite);
+                return;
+            }
             const int16_t id = rd16s(desc);
             std::shared_ptr<const Texture> texture;
             uint32_t image = 0;
@@ -888,7 +901,12 @@ namespace sbc::draw2d
     {
         g_ram = rdram;
         if (pc == 0x2629a0u)
+        {
             g_frameMask = ctx->r[7].uw[0] & 0xFFFFFFFFu; // FRAME_1's FBMSK (a3)
+            if (trace())
+                std::printf("[sbc:2d] FRAME fbp %x fbw %u psm %x mask %08x after %u quads, from %08x\n", ctx->r[4].uw[0],
+                            ctx->r[5].uw[0], ctx->r[6].uw[0], g_frameMask, g_order, ctx->r[31].uw[0]);
+        }
         else
             g_date = ctx->r[8].uw[0] & 1u ? 1 + static_cast<int>(ctx->r[9].uw[0] & 1u) : 0; // TEST_1's DATE (t0), DATM (t1)
         return false; // the instruction runs as it is
@@ -1369,13 +1387,16 @@ namespace sbc::draw2d
         const bozo::render::Screen screen = rendererScreen();
         renderer.beginFrame(screen); // the frame's quads are kept until here (a movie's frames come between)
         const bool no3d = !draw3d::pending();
+        const bool frameUncleared = !draw3d::drawsIntoFrame(); // nothing 3D in the frame itself (an off-screen portrait aside)
         draw3d::submit(renderer, screen); // the frame's 3D (with the screen effects where the game called them), the 2D over it
         std::stable_sort(g_quads.begin(), g_quads.end(),
                          [](const Quad &a, const Quad &b) { return a.bucket != b.bucket ? a.bucket < b.bucket : a.order < b.order; });
-        // A frame with no 3D is drawn over the last one on the console (nothing clears the GS's frame): the map page's
-        // book, a full-screen sprite whose middle is nearly transparent, drawn over itself frame after frame, settles on
-        // its own colours there. Natively: such a first sprite (the whole screen, its vertex alpha 1.0) drawn opaque.
-        if (no3d && !g_quads.empty())
+        // A frame with no 3D in it is drawn over the last one on the console (nothing clears the GS's frame): the map
+        // page's book, a full-screen sprite whose middle is nearly transparent, drawn over itself frame after frame,
+        // settles on its own colours there. So does the Item page's, whose only 3D is Vanilla's portrait, drawn into an
+        // off-screen target (#140: the port showed its black clear through the page's middle, a dark smudge under the
+        // item's text). Natively: such a first sprite (the whole screen, its vertex alpha 1.0) drawn opaque.
+        if (frameUncleared && !g_quads.empty())
         {
             Quad &first = g_quads.front();
             float x0 = first.v[0].x, y0 = first.v[0].y, x1 = x0, y1 = y0;
@@ -1392,7 +1413,7 @@ namespace sbc::draw2d
                 if (static uint64_t told = 0; told != first.material.tex0 || trace())
                 {
                     told = first.material.tex0;
-                    std::printf("[sbc:2d] a frame with no 3D: its first sprite (the whole screen) drawn opaque\n");
+                    std::printf("[sbc:2d] a frame with no 3D in it: its first sprite (the whole screen) drawn opaque\n");
                 }
             }
         }

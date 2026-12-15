@@ -117,6 +117,9 @@ namespace sbc::draw3d
             bool offscreenWide = false; // its camera widened (wide::projectionSite: x 0.75 about the middle), undone
         };
         std::vector<Mesh> g_meshes;
+        // The scratchpad whose GS registers say where keep()'s meshes go, for the outline copies keepAll makes (kept
+        // without GS state of their own): the Item page's portrait outlines go to its off-screen target, not the frame.
+        const uint8_t *g_outlineTarget = nullptr;
         uint32_t g_bucket = 0; // the current packet bucket (DmaBeginPacket 0x25ec40 keeps it at gp-0x7e80)
         uint32_t g_gp = 0;     // the game's gp, for its IMD globals
         uint32_t g_material = 0; // the last type-32 material primitive (+0x10 diffuse, +0x20 emission: VU 56, 57)
@@ -1637,12 +1640,13 @@ namespace sbc::draw3d
             // of the frame's alpha (PSMT8 to PSMT8H and back: a byte copy) and drawn as texture 31 (PSMCT32, DECAL, no
             // texture alpha). Natively the meshes go into an image of the renderer's, which that sprite samples
             // (draw2d). SBC_3D_NO_OFFSCREEN=1: left out, as masked draws are (the white box before).
-            const uint64_t frameRegister = spr ? gsRegister(spr, 0x4c) : 0;
+            const uint8_t *target = spr ? spr : g_outlineTarget;
+            const uint64_t frameRegister = target ? gsRegister(target, 0x4c) : 0;
             const uint32_t frameBufferWidth = static_cast<uint32_t>(frameRegister >> 16) & 0x3Fu;
             static const bool noOffscreen = SBC_ENV("SBC_3D_NO_OFFSCREEN") != nullptr;
-            if (!noOffscreen && spr && (frameRegister >> 32) == 0xFF000000u && frameBufferWidth >= 1 && frameBufferWidth <= 4)
+            if (!noOffscreen && target && (frameRegister >> 32) == 0xFF000000u && frameBufferWidth >= 1 && frameBufferWidth <= 4)
             {
-                const uint64_t offset = gsRegister(spr, 0x18), scissor = gsRegister(spr, 0x40);
+                const uint64_t offset = gsRegister(target, 0x18), scissor = gsRegister(target, 0x40);
                 uint32_t width = static_cast<uint32_t>((scissor >> 16) & 0x7FFu) + 1u;
                 uint32_t height = static_cast<uint32_t>((scissor >> 48) & 0x7FFu) + 1u;
                 if (width > frameBufferWidth * 64u || height > 1024u)
@@ -1948,7 +1952,9 @@ namespace sbc::draw3d
                     std::vector<uint32_t> copyPose = allPose;
                     g_parts.tag = 16u + static_cast<uint32_t>(s);
                     g_keepPose = g_posed ? &copyPose : nullptr;
+                    g_outlineTarget = spr;
                     keep(shifted, t, std::move(copy), false, nullptr, false);
+                    g_outlineTarget = nullptr;
                 }
                 std::memcpy(g_parts.camera, camera, sizeof camera);
             }
@@ -3847,6 +3853,11 @@ namespace sbc::draw3d
     }
 
     bool pending() { return !g_meshes.empty() || !g_effectCalls.empty(); }
+
+    bool drawsIntoFrame()
+    {
+        return !g_effectCalls.empty() || std::any_of(g_meshes.begin(), g_meshes.end(), [](const Mesh &m) { return !m.offscreen; });
+    }
 
     std::vector<LateEffect> takeLateEffects() { return std::move(g_lateEffects); }
 

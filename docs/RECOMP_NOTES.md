@@ -1204,6 +1204,27 @@ dialogue done). Two fixes came from it:
   few percent over the middle explains only part of either. `SBC_TRACE_HAZE_CALLS=1` prints each ScrnEffHueAdd call
   with its bucket and the meshes and sprites made before it.
 
+Two more from issue #140 (the Item page hard to read), settled with a PCSX2 GS dump of the page (Shift+F8 at frame
+10794 of `tools/routes/pcsx2_beach.txt` plus TRIANGLE 10200, CROSS 10350):
+- The page (15006) is the frame's first sprite and the console draws it with no texture alpha (TCC 0): solid paper. Its
+  middle is nearly transparent in the texture, and the port's black clear showed through there, a dark smudge under
+  the item's text. The rule for frames with no 3D (above, the Map page) skipped the Item page because Vanilla's
+  portrait is 3D, although all of it goes to the off-screen target (FRAME 256 wide, FBMSK 0xff000000; texture 1). Its
+  toon outlines didn't: keepAll's outline copies are kept without GS state, so they never saw the target and counted
+  as drawn into the frame. They now take their mesh's target (`g_outlineTarget`), and the rule asks
+  `draw3d::drawsIntoFrame()` (any mesh not off-screen, or a screen effect) instead of `pending()`.
+- A few seconds into a page the book sways. The menu sets slot *(0x5f7690) (0x284190(0, 5)), moves the content's
+  draw-list layer from 5 to 3 (slot 2), and 0x281f20 adds node 0x5f6110 (type 4, callback 0x281e50) at layer 5 of the
+  list 0x55d0f8 (0x10a120 appends to a layer; the walker 0x10a140 runs layers in order). In the dump the frame is then
+  drawn into FBP 0x118, 0x281e50 draws the bare page (TCC 0, ALPHA Cs, ATE GREATER 0) into FBP 0x8c, the other
+  buffer, and 12 VU1 draws (triangle strips, about 480 vertices, textured from 0x2300 = FBP 0x118) map the first
+  buffer's picture back over it with a slow wave; the frame's edge (15011, 15008) and the button row go on top. The
+  chain shows it as 12 more MSCALs and a 17920-qw upload of the page's texels (they don't change: re-sent because
+  the icons' uploads overwrote them in GS memory). The port drew the bare page over the content in its one frame,
+  washing the text out. The sprite from 0x281e50 (return 0x281efc) is now left out: the picture is the PS2's without
+  the sway. Drawing the sway means finding where the strips' grid is built on the EE (not done).
+- `SBC_TRACE_2D` now also prints the FRAME_1 calls (0x2629a0).
+
 From the ravine to the Trotmobile (M_01_01, overlay at 0x664700), played on the port and on PCSX2 and matching frame
 for frame:
 - The shack door is a door record (list 1 of the map's descriptor 0x6d2c3c, 0x686d0c: point 38 at -4, -4.1, 46.1,
