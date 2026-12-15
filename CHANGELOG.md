@@ -4,6 +4,8 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-15
+
 ### Fixed
 - **Menu book hard to read** (TRIANGLE, most of all the Item page): a dark smudge sat under the item's description,
   and a few seconds after opening a page a pale wash covered its text. The page is now drawn as on the PlayStation 2;
