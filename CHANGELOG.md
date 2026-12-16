@@ -4,6 +4,15 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- **Sound skipping in dialogue on some sound devices** (0.1.2): a device that plays slightly faster or slower than
+  the game makes sound, as virtual devices such as Elgato Wave Link's can, made the sound skip every few seconds,
+  plainest in voiced lines. The game now learns the device's speed in its first seconds and keeps to it. The log also
+  gets a line about the sound each minute, so a report shows how it went.
+
+### Changed
+- BozoEngine 0.7.71 (from 0.7.65).
+
 ## [0.1.2] - 2026-12-15
 
 ### Fixed
