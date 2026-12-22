@@ -4,6 +4,8 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-22
+
 ### Fixed
 - **Crackling voices**: every voiced line had a constant fine crackle, whatever the sound device. The lines now play as
   they are on the disc.
