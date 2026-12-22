@@ -3556,3 +3556,14 @@ movie, 30 in play, 20 in a frame that ran late); a movie runs at 1.00 game secon
 over the route went from 12,027 to 72. (SDL's dummy device for such runs: set `SDL_AUDIO_DEVICE_SAMPLE_FRAMES=480`.
 It sleeps the buffer's milliseconds rounded down, so 512 frames take 10 ms, a device 6.7 % fast. Even at 480 it runs
 about 4 % slow, its sleeps overrunning, so it drops what a real device would take.)
+
+The voices' crackle (2026-12-22, a player's report on 0.1.3): IREMSND streams a voice line through `sceSdBlockTrans`, a
+4 KB ring in two halves of 512 samples. A thread refills a half each time the transfer handler (0x711c8) signals its
+semaphore. The silent pass that ends a line (0x713b4) signals it once more, so from the next line on the thread is one
+signal ahead: it refills the half that plays next. On the console that is in time, the SPU2's DMA fetching 1 KB blocks
+ahead of the sound and its interrupt coming at the fetch. The engine read each sample as it played and signalled a half
+once played, so the first two samples of each half were the ring's old ones, 94 times a second. Now
+`useBlockTransFetchAhead` (BozoEngine 0.7.96) fetches as the DMA does. Checked on the inn's voiced scene (state
+`lobster_inn_basil_thanks`) against STR.DAT's samples: 2 wrong in every 512 before, none within the lines after. Each
+line still jumps two halves (21 ms) near its start: the thread, a signal ahead, writes over halves not yet played. That
+follows from the driver's own code and was not checked on a console.

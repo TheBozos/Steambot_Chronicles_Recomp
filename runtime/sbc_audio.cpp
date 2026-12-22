@@ -88,6 +88,9 @@ namespace sbc
         addSbcAudioImages(*sound);
         // IREMSND and CDVDSTM read the disc through cdvdman: the ISO's bytes, copied synchronously.
         sound->useNativeDiscFiles();
+        // IREMSND streams the voice lines through sceSdBlockTrans, refilling a 4 KB ring one half ahead of the half the
+        // SPU2 fetches: read as it plays, two samples of every 512 were the ring's old ones (a crackle on speech).
+        sound->useBlockTransFetchAhead();
         libraries.audioProvider = [](uint64_t cycle) { return sound->advanceTo(cycle); };
         libraries.sif.transfer = [](uint32_t address, const uint8_t *bytes, uint32_t count)
         { sound->writeBuffer(address, bytes, count); };
