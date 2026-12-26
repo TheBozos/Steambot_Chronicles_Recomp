@@ -8,9 +8,10 @@
 // game's font, size, colour and pulse:
 // - Video Settings.: widescreen, then the window's settings (resolution, display, render scale, anti-aliasing,
 //   texture filtering, texture upscale, frame rate), applied at once and saved to video.ini (the window build only);
+// - Controls.: the Trotmobile's steering (sbc_steer.h);
 // - Cheats.: the Cheats tab's toggles (sbc_cheats.h);
 // - Quit Game.: No / Yes.
-// Video Settings and Cheats are pages of their own (the game's rows and "~PAUSE~" hidden, a title and the page's rows
+// Video Settings, Controls and Cheats are pages of their own (the game's rows and "~PAUSE~" hidden, a title and the page's rows
 // in their place, each with its value; Left / Right change it, the last row "Back." or Circle / Triangle go back).
 //
 // Input: the pad is wrapped. With the game's cursor on its last row, a newly pressed Down (the d-pad or the left stick)
@@ -20,6 +21,7 @@
 // (it resumes the game); the port lets go of the menu when the pause screen goes. SBC_MENU_TRACE=1 prints the moves.
 #include "sbc_port.h"
 #include "sbc_cheats.h"
+#include "sbc_steer.h"
 
 #ifdef SBC_WITH_WINDOW
 #include "bozo/app/video_settings.h"
@@ -46,11 +48,12 @@ namespace sbc::menu
 
         enum class Mode
         {
-            Game,   // the game has the pad
-            Rows,   // the port's rows, under the game's
-            Video,  // Video Settings' page
-            Cheats, // Cheats' page
-            Quit,   // Quit Game's page
+            Game,     // the game has the pad
+            Rows,     // the port's rows, under the game's
+            Video,    // Video Settings' page
+            Controls, // Controls' page
+            Cheats,   // Cheats' page
+            Quit,     // Quit Game's page
         };
 
         struct Choice
@@ -89,6 +92,7 @@ namespace sbc::menu
             std::vector<std::string> out;
             if (g_host.video)
                 out.push_back("Video Settings.");
+            out.push_back("Controls.");
             out.push_back("Cheats.");
             out.push_back("Quit Game.");
             return out;
@@ -210,20 +214,28 @@ namespace sbc::menu
             return out;
         }
 
+        std::vector<Choice> controlRows()
+        {
+            return {{"Trotmobile", {"Two Sticks", "Left Stick"}, steer::simple() ? 1 : 0}};
+        }
+
         // A page's rows, "Back." last (Quit Game's: No, Yes).
         std::vector<Choice> pageRows(Mode mode)
         {
             std::vector<Choice> out;
             if (mode == Mode::Quit)
                 return {{"No", {}, 0}, {"Yes", {}, 0}};
-            out = mode == Mode::Video ? videoRows() : cheatRows();
+            out = mode == Mode::Video ? videoRows() : mode == Mode::Controls ? controlRows() : cheatRows();
             out.push_back({"Back.", {}, 0});
             return out;
         }
 
         const char *pageTitle(Mode mode)
         {
-            return mode == Mode::Video ? "Video Settings" : mode == Mode::Cheats ? "Cheats" : "Quit the game?";
+            return mode == Mode::Video      ? "Video Settings"
+                   : mode == Mode::Controls ? "Controls"
+                   : mode == Mode::Cheats   ? "Cheats"
+                                            : "Quit the game?";
         }
 
         void select(Mode mode, int row)
@@ -269,7 +281,11 @@ namespace sbc::menu
                 {
                     const std::string &row = rows[static_cast<size_t>(g.row)];
                     g.topRow = g.row;
-                    select(row == "Video Settings." ? Mode::Video : row == "Cheats." ? Mode::Cheats : Mode::Quit, 0);
+                    select(row == "Video Settings." ? Mode::Video
+                           : row == "Controls."     ? Mode::Controls
+                           : row == "Cheats."       ? Mode::Cheats
+                                                    : Mode::Quit,
+                           0);
                     trace(row.c_str());
                 }
                 return;
@@ -308,6 +324,8 @@ namespace sbc::menu
                 const int value = (pressed & kPadLeft) ? (c.value + n - 1) % n : (c.value + 1) % n;
                 if (g.mode == Mode::Video)
                     setVideo(g.row, value);
+                else if (g.mode == Mode::Controls)
+                    steer::setSimple(value == 1);
                 else
                     cheats::setEnabled(kCheats[g.row], value == 1);
                 if (g_traced)

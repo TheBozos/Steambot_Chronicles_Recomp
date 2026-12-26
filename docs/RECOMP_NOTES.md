@@ -3472,7 +3472,7 @@ Checked on `port_motors_garage_822503` (Body Frames, Back Frames), in 4:3 and wi
 ## The port's menu in the pause menu
 
 START's pause menu ("~PAUSE~", then "Return to Title Screen." and "Resume.") gets the port's rows under the game's:
-Video Settings., Cheats. and Quit Game. (`runtime/sbc_menu.cpp`; the drawing in `runtime/sbc_2d.cpp`). Nothing in
+Video Settings., Controls., Cheats. and Quit Game. (`runtime/sbc_menu.cpp`; the drawing in `runtime/sbc_2d.cpp`). Nothing in
 the game is changed: the port reads the menu from what the frame draws and from two words of RAM, and draws its rows
 with the game's own font.
 
@@ -3501,12 +3501,13 @@ with the game's own font.
   from a texture of its own, so packed edge to edge, filtering would show a sliver of the neighbouring glyph beside
   some characters. Its glyphs are drawn as the game's are: the same material, size,
   colour and pulse.
-- **The pages.** Video Settings and Cheats are pages of their own. The game's rows and "~PAUSE~" are hidden; a title
+- **The pages.** Video Settings, Controls and Cheats are pages of their own. The game's rows and "~PAUSE~" are hidden; a title
   and the page's rows, each with its value, take their place. Left / Right change a value; the last row, "Back.",
   or Circle / Triangle go back.
   - Video Settings: widescreen, then the window's settings (resolution, display, render scale, anti-aliasing,
     texture filtering, texture upscale, frame rate). They are applied at once and saved to video.ini, as the Video
     tab's Apply (`bozo::app::video::post`). Only in the window build.
+  - Controls: the Trotmobile's steering, Two Sticks or Left Stick ("The Trotmobile's steering", below).
   - Cheats: the Cheats tab's toggles (infinite HP, fuel, boost and money, never hungry, one-hit kills). The position
     bookmarks and the map warp stay in the tab (F2).
   - Quit Game: "Quit the game?", No / Yes. Yes ends the run, as closing the window does.
@@ -3521,6 +3522,45 @@ with the game's own font.
 - **Checked** with pad scripts from the town state (north Nefroburg), in 4:3 and 16:9: the rows; Video Settings,
   with widescreen turned on from the page (applied at once and saved); the Cheats page (infinite HP on); Back.; START
   from the port's rows (the game resumes); Quit Game's No (back to the rows) and Yes (the run ends).
+
+## The Trotmobile's steering
+
+Simple steering (`runtime/sbc_steer.cpp`, off by default, asked for in issue 147) drives the machine with the left stick
+alone. The machine's control loops read the sticks and pick a move from the pair, so the port gives them the pair that
+does what the left stick points at. Nothing else of the machine changes.
+
+- **The reads.** 0x164ae0(axis) returns an axis of player 1 (4 right x, 5 right y, 6 left x, 7 left y). Three loops of
+  the machine (s4 the machine, +4 its driver: 0 and 1 the pads, 2 and up the game's own, 0x2cb1f0) call it:
+  - 0x21d460 on the ground: the axes on its stack, sp + 0xe0 to 0xec (right y, right x, left y, left x);
+  - 0x21bda0 in the air (a jump, a fall): in s3, s2 (left x, y), s5, s6 (right x, y);
+  - 0x21b0d0 flying (the airship): sp + 0x80 to 0x8c.
+  The port's sites are the instructions after the reads (0x21d548, 0x21be48, 0x21b18c). No map overlay reads the sticks
+  for the machine; 0x164ae0's other callers are the cameras, the map page and M_00_08.
+- **The moves.** A stick pushed less than 64 is left alone. Each stick is one of eight directions, clockwise from up.
+  Measured at Vision Ranch and Area 15, sticks at their ends, a frame being 1/30 s:
+
+  | Left, right | The machine |
+  |---|---|
+  | both one way | runs that way without turning, 0.40 units a frame |
+  | up, down | turns right in place, 4.6 degrees a frame (down, up: left) |
+  | up, right | runs in an arc to the right, 0.32 units and 2.3 degrees a frame (left, up: to the left) |
+  | left, down | backs in an arc, turning right 2.1 degrees a frame (down, right: turning left) |
+  | up, none | a slower arc to the right, 0.16 units and 2.3 degrees |
+
+  +0xbc is the mode (0 still, 1 one stick, 2 both, 3 and 4 the dash), +0x88 the state. L2 dashes from any pair, R2 jumps.
+- **The pairs given.** Up, up-right, right, down-right, down, down-left, left, up-left: (up, up), (up, right),
+  (up, down), (left, down), (down, down), (down, right), (down, up), (left, up). Right turns right going backwards too.
+  The push is kept (a light one walks); the game has no slow arc, so a light diagonal arcs at the full one's speed.
+- **The right stick**, when pushed, counts for both: the machine moves that way without turning, which keeps the
+  sidestep. Flying, the left stick counts for both (the flying machine answers only the two together).
+- **The setting** is in the pause menu (Controls) and the settings window (F2, Game), kept in `steambot.ini` in the user
+  folder. Hidden and scripted runs read it only with `PS2X_USER_DIR`; `SBC_SIMPLE_STEERING=1` / `0` sets it for a run.
+  `SBC_TRACE_STEERING=1` prints the sticks read and given, the mode, the state, the position and the heading each frame.
+- **Checked** with `PS2X_DETERMINISTIC=1`, the left stick against the pair it stands for: the same position, heading,
+  mode and state on every frame for the eight directions in two areas, each also with a dash and with a jump; the same
+  in flight and in three fights (the Neuhafen arena, Dudley, the Sabbia deck). At the end of each run the whole RAM is
+  the same but for the game's record of the raw pad (0x5d4700 to 0x5d4980). With the same input and the option on or
+  off, the RAM is identical on foot, in a town with its destination list, in the menu book and in the pause menu.
 
 ## Movies
 

@@ -5,6 +5,7 @@
 // line is listed as a "native 0xADDR" external: the instruction is replaced by the handler, inline.
 // docs/RECOMP_NOTES.md says why each one is there.
 #include "sbc_port.h"
+#include "sbc_steer.h"
 #include "bozo/ee/dispatcher.h"
 #include "bozo/libs/guest.h"
 #include <cstdio>
@@ -180,6 +181,10 @@ namespace sbc
                 return draw2d::offscreenCopySite(rdram, ctx, rt, pc);
             case 0x0025fb40u: // native site: lwc1 f3,(a3) in the camera matrices 0x25fb30: the clip window's half width (widescreen)
                 return wide::projectionSite(rdram, ctx, rt, pc);
+            case 0x0021b18cu: // native site: lw v0,0x8c(sp), the flying Trotmobile's sticks read (sp + 0x80 to 0x8c)
+            case 0x0021be48u: // native site: mult a1,s3,s3, the machine's other control loop, its sticks read (s3, s2, s5, s6)
+            case 0x0021d548u: // native site: lw v0,0xec(sp), the ground machine's sticks read (sp + 0xe0 to 0xec)
+                return steer::site(rdram, ctx, rt, pc);
             case 0x00261a20u: // native site: addiu sp,sp,-0x50, TexLoadImagePacket2's first instruction (the image it loads)
                 draw3d::textureLoadSite(rdram, ctx, rt, pc);
                 return probe::site(rdram, ctx, rt, pc);
