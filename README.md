@@ -45,8 +45,9 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | The story played through on the port, chapter by chapter, to the ending and the All Clear save (each part, and every cheat used, in `docs/RECOMP_NOTES.md`) | ✅ |
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Widescreen (F2, Video: Widescreen; `PS2X_WIDESCREEN=1`): the game's own view 4/3 wider (its cameras' projection, so its culling and particles too), shown 16:9; the HUD and side menus kept in their shapes at the 16:9 edges, dialogue and prompts in the middle, the book menu and the title as their 4:3 pictures in the middle (the wide scene beside the book), the movies 4:3 | ✅ |
+| Simple steering (START, Controls; or F2, Game; off by default): the Trotmobile driven with the left stick alone, the right stick sidestepping, instead of a stick for each side of the machine | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
-| The port's menu in the game's pause menu (START, then Down past Resume): Video Settings (widescreen and the window's settings, applied at once and saved), Cheats, Quit Game, drawn in the game's own font; no F2 needed | ✅ |
+| The port's menu in the game's pause menu (START, then Down past Resume): Video Settings (widescreen and the window's settings, applied at once and saved), Controls, Cheats, Quit Game, drawn in the game's own font; no F2 needed | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
 | Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` on Windows, `~/.local/share/steambot-recomp` on Linux (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
 | Linux build (GCC, the same scripts; checked on Ubuntu 26.04 under WSL2): the same game state as Windows frame for frame, the same pictures on the same GPU | ✅ |
@@ -320,6 +321,10 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2026-12-09-pause-menu-rows.png" width="400" alt="The pause menu with the port's rows Video Settings, Cheats and Quit Game under the game's">
   <img src="docs/screenshots/2026-12-09-pause-menu-video.png" width="400" alt="The port's Video Settings page in the pause menu, in the game's font">
   <br><sub>2026-12-09: the port's menu in the game's pause menu. Its rows sit under the game's (left), in the game's own font; its pages take their place: Video Settings, with widescreen just turned on from it (right), Cheats, and Quit Game.</sub>
+  <br><br>
+  <img src="docs/screenshots/2026-12-27-controls-page.png" width="400" alt="The port's Controls page in the pause menu: Trotmobile, Left Stick">
+  <img src="docs/screenshots/2026-12-27-simple-steering.png" width="400" alt="The settings window's Game tab with Simple steering turned on">
+  <br><sub>2026-12-27: simple steering, the Trotmobile driven with the left stick alone. Turned on from the pause menu's Controls page (left) or the settings window's Game tab (right).</sub>
   <br><br>
   <img src="docs/screenshots/2026-12-09-garage-frame-preview.png" width="400" alt="Port Motors' Body Frames list in widescreen, the Water Resistant M body turning in the preview box at the bottom left">
   <br><sub>2026-12-09: a garage's frame list, its preview box showing the selected part. The game draws the part's model off-screen and shows it as a sprite; the port draws it into an image of its own (the box was white before).</sub>

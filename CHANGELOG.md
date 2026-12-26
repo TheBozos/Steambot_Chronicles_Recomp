@@ -4,6 +4,12 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- **Simple steering for the Trotmobile** (off by default): drive with the left stick alone. Up and down move, left and
+  right turn, diagonals do both, and the right stick sidesteps. Turn it on in the pause menu (START, then Down past
+  Resume: Controls) or in the settings window (F2, Game). The game's own steering, a stick for each side of the
+  machine, stays the default.
+
 ## [0.1.4] - 2026-12-22
 
 ### Fixed

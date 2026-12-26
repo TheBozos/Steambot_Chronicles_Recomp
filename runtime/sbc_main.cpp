@@ -9,6 +9,7 @@
 #include "bozo/port.h"
 #include "bozo/render/renderer.h"
 #include "sbc_cheats.h"
+#include "sbc_steer.h"
 #include "sbc_functions.h"
 #include "sbc_port.h"
 #include <algorithm>
@@ -299,7 +300,10 @@ int main(int argc, char **argv)
         return 2;
     }
 #ifdef SBC_WITH_WINDOW
+    sbc::steer::registerMenu();
     sbc::cheats::registerMenu();
+    if (played || std::getenv("PS2X_USER_DIR")) // the player's choice of steering, kept (a test gives its own folder)
+        sbc::steer::useFile();
     bozo::app::DevicePad devices;
     // SBC_AUDIO_STATS=1: the sound device's queue, underruns and drops every 2 s on stderr.
     bozo::app::AudioOptions audioOptions;
