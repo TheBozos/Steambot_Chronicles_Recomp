@@ -13,6 +13,7 @@
 #include "sbc_functions.h"
 #include "sbc_port.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -33,10 +34,68 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#else
+#include <ctime>
 #endif
 
 namespace
 {
+    // The game thread's own time on a processor, in milliseconds.
+    double threadCpuMs()
+    {
+#ifdef _WIN32
+        FILETIME made, ended, kernel, user;
+        if (!GetThreadTimes(GetCurrentThread(), &made, &ended, &kernel, &user))
+            return 0.0;
+        const auto ticks = [](const FILETIME &t) { return static_cast<double>((uint64_t(t.dwHighDateTime) << 32) | t.dwLowDateTime); };
+        return (ticks(kernel) + ticks(user)) / 1e4;
+#else
+        timespec t{};
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+        return static_cast<double>(t.tv_sec) * 1e3 + static_cast<double>(t.tv_nsec) / 1e6;
+#endif
+    }
+
+    // A line in the log for a frame that took the game more than 150 ms (SBC_LONG_FRAME_MS; the wait for its next frame
+    // left out): how long, how much of it on the processor and in the disc image, and where the game was. A player's
+    // report then says what a pause was. One a second at most, the first 1000 of a run.
+    class LongFrames
+    {
+    public:
+        // At a frame's end, before its wait. `fields`: the frame on the game's own clock.
+        void ended(uint64_t frame, double fields, const uint8_t *ram)
+        {
+            const double ms = std::chrono::duration<double, std::milli>(Clock::now() - from_).count();
+            static const char *e = std::getenv("SBC_LONG_FRAME_MS");
+            static const double least = e ? std::atof(e) : 150.0;
+            if (!started_ || ms < least || told_ >= 1000 || (told_ && !e && Clock::now() - toldAt_ < std::chrono::seconds(1)))
+                return;
+            ++told_;
+            toldAt_ = Clock::now();
+            uint32_t area, map;
+            std::memcpy(&area, ram + 0x57c170, 4);
+            std::memcpy(&map, ram + 0x57c178, 4);
+            std::fprintf(stderr, "[long frame] %llu: %.0f ms (processor %.0f, disc %.0f; %.0f fields of the game's clock), area %u, map %u\n",
+                         static_cast<unsigned long long>(frame), ms, threadCpuMs() - cpu_, files() - files_, fields, area, map);
+        }
+        // After the wait: the next frame starts.
+        void next()
+        {
+            started_ = true;
+            from_ = Clock::now();
+            cpu_ = threadCpuMs();
+            files_ = files();
+        }
+
+    private:
+        using Clock = std::chrono::steady_clock;
+        static double files() { return bozo::app::FrameWait::totals()[bozo::app::FrameWait::Files]; }
+        bool started_ = false;
+        int told_ = 0;
+        Clock::time_point from_{}, toldAt_{};
+        double cpu_ = 0.0, files_ = 0.0;
+    };
+
     // The folder of this executable ("" when unknown).
     std::filesystem::path executableFolder()
     {
@@ -196,6 +255,10 @@ int main(int argc, char **argv)
     }
 #endif
     options.realTime = window;
+    // The sound is made on the game's clock: that clock keeps the PC's time where the game runs below its rate (a slow
+    // PC, a load). Without it each such moment left the sound card short by as much, until it ran dry: cuts, most of all
+    // on slow PCs. SBC_NO_HOST_CLOCK=1: as before.
+    options.hostTimeClock = window && !std::getenv("SBC_NO_HOST_CLOCK");
     // The GS's colour arithmetic (Renderer::setGsArithmetic): texel x colour / 128 truncated, as the GS computes it, and
     // the image passes' results stored as truncated bytes. M_24_01's light beam (eight faint additive layers, a texel of
     // 48 under a colour of 8 is 3 on the GS): 1.6 levels darker with it, closer to PCSX2, and every map of the sweep a
@@ -250,7 +313,10 @@ int main(int argc, char **argv)
     // when set, is kept as the player's choice.
     const bool capChosen = std::getenv("PS2X_FRAME_CAP") && *std::getenv("PS2X_FRAME_CAP");
     constexpr double kCyclesPerField = 294912000.0 * 1001.0 / 60000.0; // the EE clock over NTSC's 59.94 fields
-    uint64_t lastFrameCycles = 0;
+    uint64_t lastFrameCycles = 0, lastPaid = 0;
+    double chargedBefore = 0.0;
+    uint32_t usualFields = 2;
+    LongFrames longFrames;
     // SBC_THREADS_AT=<frame>: every thread's state and pc at that frame (where a loop spins).
     const uint64_t threadsAt = std::getenv("SBC_THREADS_AT") ? std::strtoull(std::getenv("SBC_THREADS_AT"), nullptr, 0) : 0;
     host.onFrame = [&](uint64_t f, const R5900Context *ctx)
@@ -282,13 +348,27 @@ int main(int argc, char **argv)
             }
         }
         sbc::cheats::apply(d.runtime().memory.ram(), f); // the frame boundary: the game thread
-        if (const uint64_t cycles = d.now(); !capChosen)
         {
-            const double fields = cycles > lastFrameCycles ? (cycles - lastFrameCycles) / kCyclesPerField : 1.0;
-            pacer.setCap(60u / static_cast<uint32_t>(std::clamp(std::lround(fields), 1l, 4l)));
+            const uint64_t cycles = d.now(), paid = host.hostTimePaid();
+            const double all = cycles > lastFrameCycles ? (cycles - lastFrameCycles) / kCyclesPerField : 1.0;
+            const double charged = (paid - lastPaid) / kCyclesPerField, own = std::max(0.0, all - charged);
+            longFrames.ended(f, own, d.runtime().memory.ram());
+            // The fields the game waited for. What the frame end before charged for a slow PC (hostTimeClock) counts
+            // in its wait; what this one charged doesn't. Around a charge a frame counts as many fields as the last one
+            // without (usualFields) at most: the time is made up, not waited for again.
+            uint32_t fields = static_cast<uint32_t>(std::clamp(std::lround(own + chargedBefore), 1l, 4l));
+            if (charged > 0.0 || chargedBefore > 0.0)
+                fields = std::min(fields, usualFields);
+            else
+                usualFields = fields;
+            chargedBefore = charged;
             lastFrameCycles = cycles;
+            lastPaid = paid;
+            if (!capChosen)
+                pacer.setCap(60u / fields);
         }
         pacer.frameEnd();
+        longFrames.next();
         if (f % 60 == 0)
             std::printf("[sbc] frame=%llu kick=%llu pc=%x cycles=%llu\n", (unsigned long long)f,
                         (unsigned long long)sbc::render::frames(), ctx->pc, (unsigned long long)d.now());
@@ -350,6 +430,15 @@ int main(int argc, char **argv)
         if (recording.isOpen())
             recording.write(pcm, count);
 #ifdef SBC_WITH_WINDOW
+        // SBC_AUDIO_SILENT=1 (tests): silence to the sound device, as much of it as there is sound: the queue's figures
+        // on a real device's clock, nothing heard.
+        static const bool silent = std::getenv("SBC_AUDIO_SILENT") != nullptr;
+        if (silent)
+        {
+            static std::vector<int16_t> zeros;
+            zeros.assign(2u * count, 0);
+            pcm = zeros.data();
+        }
         if (window && !mute)
             audio.push(pcm, count);
 #endif

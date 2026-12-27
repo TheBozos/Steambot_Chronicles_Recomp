@@ -167,7 +167,19 @@ namespace sbc::draw2d
         {
             uint64_t hash = 0;
             std::shared_ptr<const Texture> texture;
+            uint64_t frame = ~0ull, glance = 0; // the frame that last hashed it all, and its glance() then
         };
+        // A quick look at a texture's data: its palette and 64 places spread over its texels. Within one frame it stands
+        // for the whole (hashed at the frame's first use): a texture is drawn with many times a frame.
+        uint64_t glance(const Transfer &t, uint32_t bytes, const Transfer &c)
+        {
+            const uint8_t *texels = ptr(t.data);
+            uint64_t words[66] = {(uint64_t(t.width) << 32) | t.height, t.psm};
+            for (uint32_t i = 0; i < 64 && bytes >= 8; ++i)
+                std::memcpy(&words[2 + i], texels + static_cast<uint64_t>(bytes - 8) * i / 63u, 8);
+            const uint64_t hash = bozo::hash::xxh64(words, sizeof words, 0);
+            return c.valid ? bozo::hash::xxh64(ptr(c.data), c.bytes, hash) : hash;
+        }
         std::unordered_map<uint64_t, CachedTexture> g_textures; // by (texel address, CLUT address)
         uint64_t g_textureVersion = 0;
 
@@ -203,11 +215,16 @@ namespace sbc::draw2d
             }
             const Transfer c = bpp <= 8 ? transferOf(rd32(image + 0x10)) : Transfer{};
             const uint32_t texelBytes = t.width * t.height * bpp / 8;
+            const uint64_t key = (static_cast<uint64_t>(t.data) << 32) | c.data;
+            CachedTexture &slot = g_textures[key];
+            const uint64_t look = glance(t, texelBytes, c);
+            if (slot.texture && slot.frame == render::frames() && slot.glance == look)
+                return slot.texture;
+            slot.frame = render::frames();
+            slot.glance = look;
             uint64_t hash = bozo::hash::xxh64(ptr(t.data), texelBytes, t.psm);
             if (c.valid)
                 hash = bozo::hash::xxh64(ptr(c.data), c.bytes, hash);
-            const uint64_t key = (static_cast<uint64_t>(t.data) << 32) | c.data;
-            CachedTexture &slot = g_textures[key];
             if (slot.texture && slot.hash == hash)
                 return slot.texture;
 
@@ -244,7 +261,8 @@ namespace sbc::draw2d
             if (trace())
                 std::printf("[sbc:2d] texture %08x: format %02x %ux%u texels %08x CLUT %08x (%02x) decoded\n", image, t.psm,
                             t.width, t.height, t.data, c.data, c.psm);
-            slot = {hash, tex};
+            slot.hash = hash;
+            slot.texture = tex;
             return slot.texture;
         }
 

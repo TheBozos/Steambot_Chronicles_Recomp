@@ -3607,3 +3607,28 @@ once played, so the first two samples of each half were the ring's old ones, 94 
 `lobster_inn_basil_thanks`) against STR.DAT's samples: 2 wrong in every 512 before, none within the lines after. Each
 line still jumps two halves (21 ms) near its start: the thread, a signal ahead, writes over halves not yet played. That
 follows from the driver's own code and was not checked on a console.
+
+## Slow moments: the sound, the processor and the near plane
+
+From a player's report on 0.1.4 (Intel UHD 630: sound cuts, 20-30 frames a second and flicker in Cuckoo Forest).
+
+- **The sound's clock.** The game makes its sound up to the EE clock at each frame's end, so a frame that took the PC
+  longer than its fields left the output queue (50 ms) short by as much. `FreeOptions::hostTimeClock` pays the lag back.
+  `sbc_main.cpp`'s frame cap reads a frame's length off the EE clock, so it leaves out what was charged
+  (`FreeHost::hostTimePaid`): counted, the time was waited for again. `SBC_NO_HOST_CLOCK=1`: as before. `holdLeaps` is
+  not used: it fills the queue until it drops sound (37-54 underruns over four loads, 5 without).
+- **The loads.** The loader waits with DelayThread, up to 90 ms at once; the engine's idle hold now serves the sound.
+- Over four loads (areas 11, 15, 16, 3): 4-8 underruns before, 0-2 after; with the game's thread held back to about half
+  speed, 146 before and 17 after. `SBC_AUDIO_SILENT=1` sends silence to a real device for such runs (SDL's dummy device
+  runs slow and skews the queue).
+- **`[long frame]`** in the log: a frame over 150 ms (`SBC_LONG_FRAME_MS`), its processor and disc time, area and map. The
+  report also had 152 pauses of 330-480 ms, about half with no EE time to account for them. 70 saved states played with
+  random input here had none; their cause is not known.
+- **The 3D's cost.** The DMA chain's reader copied 2 MB a frame, mostly geometry it skips and 140,000 NOPs: it reads the
+  pieces in place. The meshes' vertices share one buffer a frame, a corner goes through the clip matrix once for its six
+  planes, and a texture is hashed whole once a frame (`glance()` after that). The game's thread took 45-55 % fewer cycles
+  in Cuckoo Forest; the meshes' digest was the same over 5,191 frames of 30 scenes, and the pictures pixel for pixel.
+- **The near plane.** `keep()` cuts triangles at the VU's clip volume, w 0.2, where Z is 0xffffff. A cut corner's w can
+  come out at 0.19998 and its Z at 16,778,212: past 24 bits, wrapped to the farthest. The ground at the camera's feet then
+  lay behind the scene for that frame. The meshes' `Material::depthClamp` keeps it nearest. `SBC_3D_WRAP_DEPTH=1`: as
+  before (area 15 entrance 3, walking forward, kicks 180-190).
