@@ -4,6 +4,8 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-27
+
 ### Fixed
 - **Sound cutting on slower PCs and during loads**: when the game ran below its speed for a moment, the sound ran out.
   It now keeps up with the PC's clock, and goes on through the waits in a load.
