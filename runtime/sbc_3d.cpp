@@ -21,6 +21,7 @@
 #include "bozo/port.h"
 #include "bozo/render/renderer.h"
 #include "bozo/render/texture.h"
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -89,11 +90,30 @@ namespace sbc::draw3d
         uint32_t g_textureImage = 0; // the TEXimage the last material primitive took
         uint32_t g_currentPrim = 0;  // the primitive being drawn (traces)
 
+        // The frame's vertices, every mesh's in one buffer that keeps its room from frame to frame (a block of its own for
+        // each mesh, taken and given back each frame, was a tenth of the drawing's time in Cuckoo Forest).
+        std::vector<Vertex> g_vertices;
+        // A mesh's: its run of them. Two meshes may share one (the failing texels' second draw).
+        class VertexRun
+        {
+        public:
+            template <class List> void take(const List &v)
+            {
+                first_ = g_vertices.size();
+                count_ = v.size();
+                g_vertices.insert(g_vertices.end(), v.begin(), v.end());
+            }
+            const Vertex *data() const { return g_vertices.data() + first_; }
+            size_t size() const { return count_; }
+
+        private:
+            size_t first_ = 0, count_ = 0;
+        };
         struct Mesh
         {
             Material material;
             float matrix[16];
-            std::vector<Vertex> vertices;
+            VertexRun vertices;
             std::shared_ptr<const Texture> texture;
             uint32_t bucket = 0; // the packet bucket its driver wrote into (gp-0x7e80): the kick sends them in order
             uint32_t prim = 0;   // the primitive (traces)
@@ -133,6 +153,15 @@ namespace sbc::draw3d
 
         // A 4x4 in the VU's order (rows: x, y, z, translation) from the scratchpad, at a byte offset.
         void matrixAt(const uint8_t *spr, uint32_t offset, Matrix m) { std::memcpy(m, spr + (offset & 0x3FFFu), 64); }
+        // Four floats handled at once (the compiler's vectors: SSE, NEON).
+        typedef float Four __attribute__((vector_size(16)));
+        // A matrix by its rows, and a corner through it: x, y, z, w.
+        struct Rows
+        {
+            Four r[4];
+            explicit Rows(const Matrix m) { std::memcpy(r, m, sizeof r); }
+            Four operator()(const Vertex &v) const { return v.x * r[0] + v.y * r[1] + v.z * r[2] + r[3]; }
+        };
         // Row vectors: (p x A) x B = p x (A B).
         void multiply(const Matrix a, const Matrix b, Matrix out)
         {
@@ -273,17 +302,93 @@ namespace sbc::draw3d
             return (a & 0x1FFFFFFu) + static_cast<uint64_t>(len) <= 0x2000000u ? g_ram + (a & 0x1FFFFFFu) : nullptr;
         }
         bool traceChain();
-        void vifStream(const std::vector<uint8_t> &s)
+        // The VIF's stream as the DMA sends it, read where its pieces lie (tags, packets, the primitives' own data): most of
+        // it is geometry the VU's memory shadow has no use for, passed over unread.
+        class ChainStream
+        {
+        public:
+            void clear() { pieces_.clear(), size_ = 0, at_ = 0; }
+            void add(const uint8_t *data, size_t bytes)
+            {
+                pieces_.push_back({data, size_, bytes});
+                size_ += bytes;
+            }
+            void addZeros(size_t bytes) { add(nullptr, bytes); }
+            size_t size() const { return size_; }
+            // The first word from `at` on that is not 0, or the end of the piece that holds `at` (no earlier than the last
+            // read's place): the packets carry over 100,000 NOPs a frame.
+            size_t pastZeros(size_t at)
+            {
+                find(at);
+                const Piece &piece = pieces_[at_];
+                const size_t end = piece.from + piece.bytes;
+                if (!piece.data)
+                    return end;
+                const uint8_t *p = piece.data + (at - piece.from);
+                uint32_t word;
+                std::memcpy(&word, p, 4);
+                if (word)
+                    return at;
+                for (uint64_t two[2]; at + 16 <= end; at += 16, p += 16)
+                {
+                    std::memcpy(two, p, 16);
+                    if (two[0] | two[1])
+                        break;
+                }
+                for (; at + 4 <= end; at += 4, p += 4)
+                {
+                    std::memcpy(&word, p, 4);
+                    if (word)
+                        break;
+                }
+                return at;
+            }
+            // `bytes` from `at` on (no earlier than the last read's place, and inside the stream).
+            void read(size_t at, void *out, size_t bytes)
+            {
+                find(at);
+                uint8_t *to = static_cast<uint8_t *>(out);
+                for (size_t k = at_; bytes; ++k)
+                {
+                    const size_t skip = at - pieces_[k].from, part = std::min(bytes, pieces_[k].bytes - skip);
+                    if (pieces_[k].data)
+                        std::memcpy(to, pieces_[k].data + skip, part);
+                    else
+                        std::memset(to, 0, part);
+                    to += part, at += part, bytes -= part;
+                }
+            }
+
+        private:
+            struct Piece
+            {
+                const uint8_t *data; // null: zeros
+                size_t from, bytes;
+            };
+            void find(size_t at)
+            {
+                while (at >= pieces_[at_].from + pieces_[at_].bytes)
+                    ++at_;
+            }
+            std::vector<Piece> pieces_;
+            size_t size_ = 0, at_ = 0;
+        };
+        void vifStream(ChainStream &s)
         {
             uint32_t cl = 1, wl = 1;
             size_t i = 0;
             const auto word = [&](size_t at) {
                 uint32_t v;
-                std::memcpy(&v, s.data() + at, 4);
+                s.read(at, &v, 4);
                 return v;
             };
             while (i + 4 <= s.size())
             {
+                if (const size_t past = s.pastZeros(i); past != i) // NOPs
+                {
+                    i = past;
+                    continue;
+                }
                 const uint32_t code = word(i);
                 i += 4;
                 const uint32_t cmd = (code >> 24) & 0x7Fu, num = (code >> 16) & 0xFFu, imm = code & 0xFFFFu;
@@ -297,7 +402,7 @@ namespace sbc::draw3d
                         {
                             const uint32_t at = ((imm & 0x3FFu) + (wl ? (k / wl) * cl + k % wl : k)) & 0x3FFu;
                             VuShadow &vu = g_vuBuckets[g_parseBucket];
-                            std::memcpy(vu.q[at], s.data() + i + 16u * k, 16);
+                            s.read(i + 16u * k, vu.q[at], 16);
                             vu.stamp[at] = g_vuFrame;
                             ++g_chainUnpacks;
                             if (at >= 56u && at <= 59u && traceChain())
@@ -356,7 +461,8 @@ namespace sbc::draw3d
                 if (!usable(p))
                     return;
             }
-            std::vector<uint8_t> s;
+            static ChainStream s; // keeps its room
+            s.clear();
             while (p + 16 <= now && s.size() < (4u << 20))
             {
                 const uint8_t *tag = bytesAt(p);
@@ -367,12 +473,12 @@ namespace sbc::draw3d
                 const uint32_t qwc = static_cast<uint32_t>(t & 0xFFFFu), id = static_cast<uint32_t>(t >> 28) & 7u;
                 const uint32_t addr = static_cast<uint32_t>(t >> 32);
                 // The tag's upper half goes to the VIF (TTE): its two codes, aligned as a qword with NOPs before them.
-                s.insert(s.end(), 8, 0);
-                s.insert(s.end(), tag + 8, tag + 16);
+                s.addZeros(8);
+                s.add(tag + 8, 8);
                 const bool inline_ = id == 1 || id == 2 || id == 5 || id == 6 || id == 7;
                 const uint8_t *data = qwc ? (inline_ ? bytesAt(p + 16, 16u * qwc) : bytesAt(addr, 16u * qwc, true)) : nullptr;
                 if (data && qwc)
-                    s.insert(s.end(), data, data + 16u * qwc);
+                    s.add(data, 16u * qwc);
                 p += 16u + (inline_ ? 16u * qwc : 0u);
             }
             vifStream(s);
@@ -621,12 +727,10 @@ namespace sbc::draw3d
         }
         uint32_t withMaterial(uint32_t rgba, const MaterialColour &m, bool colour)
         {
-            uint32_t out = 0;
-            for (int c = 0; c < 4; ++c)
+            uint32_t out = colour ? 0u : rgba & 0xFFFFFFu;
+            for (int c = colour ? 0 : 3; c < 4; ++c)
             {
-                float v = static_cast<float>((rgba >> (8 * c)) & 0xFFu);
-                if (c == 3 || colour)
-                    v *= m.rgba[c];
+                const float v = static_cast<float>((rgba >> (8 * c)) & 0xFFu) * m.rgba[c];
                 out |= static_cast<uint32_t>(v < 0 ? 0 : v > 255 ? 255 : v) << (8 * c);
             }
             return out;
@@ -887,7 +991,12 @@ namespace sbc::draw3d
                         std::printf("\n");
                     }
                 }
-            std::vector<Vertex> s(count);
+            static std::vector<Vertex> s; // the strip's vertices (keeps its room)
+            s.assign(count, Vertex{});
+            static const bool noStw = std::getenv("SBC_3D_NO_STW") != nullptr; // a diagnostic
+            static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
+            static const bool noVertexColour = std::getenv("SBC_3D_NO_VERTEX_COLOUR") != nullptr; // a diagnostic
+            const bool tellStw = traceStw() && lights.on;
             for (uint32_t i = 0; i < count; ++i)
             {
                 const uint32_t v = at + i * bytes;
@@ -898,12 +1007,9 @@ namespace sbc::draw3d
                 o.u = field(v, stVector, 0, 1.0f / 4096.0f) * t.uScale;
                 o.v = field(v, stVector, 1, 1.0f / 4096.0f) * t.vScale;
                 // The s, t vector's w (ITOF12): the kernels scale the lit colour by it (L_1f70: VU56 x w; the toon's too).
-                static const bool noStw = std::getenv("SBC_3D_NO_STW") != nullptr; // a diagnostic
                 const float stw = noStw ? 1.0f : field(v, stVector, 3, 1.0f / 4096.0f);
-                if (static int traced = 0; traceStw() && lights.on && traced++ < 4000)
+                if (static int traced = 0; tellStw && traced++ < 4000)
                     std::printf("[sbc:stw] %08x %g\n", g_currentPrim, stw);
-                static const bool noPrelit = std::getenv("SBC_3D_NO_PRELIT") != nullptr; // a diagnostic
-                static const bool noVertexColour = std::getenv("SBC_3D_NO_VERTEX_COLOUR") != nullptr; // a diagnostic
                 if (stride == 4 && !noPrelit) // type 73's (65's) prelit colour: 0x80 is 1.0, up to 0xFF (2.0) and past it
                 {
                     // Mode 0 (L_15c8, entries 0x370 for type 73 and 0x2d0 for 65) lights it: the colour times (ambient + the
@@ -1260,7 +1366,7 @@ namespace sbc::draw3d
             // so the cut vertices interpolate in the object's space as the VU's do in clip space. Without the scratchpad
             // (the outline copies, the water sites): the near plane alone, at w SBC_3D_NEAR (0.5).
             // SBC_3D_CLIP_NEAR_ONLY=1: the near plane alone everywhere (a diagnostic, the earlier choice).
-            Matrix toClip;
+            Matrix toClip = {};
             bool clipVolume = false;
             if (spr && !SBC_ENV("SBC_3D_CLIP_NEAR_ONLY"))
             {
@@ -1274,6 +1380,7 @@ namespace sbc::draw3d
                     clipVolume = true;
                 }
             }
+            const Rows clipRows(toClip);
             const int planes = clipVolume ? 6 : 1;
             // Frames drawn between the game's (Renderer::interpolating): the screen's edges pushed out by half the screen
             // on each side, so a picture drawn back toward the older frame's camera shows no cut edge (a guard band);
@@ -1289,17 +1396,25 @@ namespace sbc::draw3d
                 const float reach = axis < 2 ? w * edge : w;
                 return (p & 1) ? reach - c : reach + c;
             };
-            std::vector<Vertex> pieces;
+            static std::vector<Vertex> pieces; // keeps its room (not used across the calls below)
+            pieces.clear();
             size_t kept = 0;
             for (size_t i = 0; i + 2 < triangles.size(); i += 3)
             {
-                const Vertex tri[3] = {triangles[i], triangles[i + 1], triangles[i + 2]};
+                const Vertex *const tri = &triangles[i];
                 uint32_t out = 0, allOut = (1u << planes) - 1u;
-                for (const Vertex &v : tri)
+                for (int k = 0; k < 3; ++k)
                 {
                     uint32_t bits = 0;
-                    for (int p = 0; p < planes; ++p)
-                        bits |= (inside(v, p) < 0 ? 1u : 0u) << p;
+                    if (clipVolume) // inside() for the six planes, the corner through the matrix once
+                    {
+                        const Four c = clipRows(tri[k]);
+                        const float side = c[3] * edge;
+                        bits = (side + c[0] < 0 ? 1u : 0u) | (side - c[0] < 0 ? 2u : 0u) | (side + c[1] < 0 ? 4u : 0u) |
+                               (side - c[1] < 0 ? 8u : 0u) | (c[3] + c[2] < 0 ? 16u : 0u) | (c[3] - c[2] < 0 ? 32u : 0u);
+                    }
+                    else
+                        bits = inside(tri[k], 0) < 0 ? 1u : 0u;
                     out |= bits;
                     allOut &= bits;
                 }
@@ -1532,7 +1647,7 @@ namespace sbc::draw3d
                     c.stencilClear = g_slabFresh;
                     g_slabFresh = false;
                     g_triangles += faces.size() / 3;
-                    count.vertices = faces;
+                    count.vertices.take(faces);
                     g_meshes.push_back(std::move(count));
                 }
                 triangles = std::move(toward);
@@ -1629,7 +1744,7 @@ namespace sbc::draw3d
                             v.rgba = pass == 0 ? 0x80000030u : 0x80300000u;
                     }
                     g_triangles += faces.size() / 3;
-                    volume.vertices = std::move(faces);
+                    volume.vertices.take(faces);
                     g_meshes.push_back(std::move(volume));
                 }
                 return;
@@ -1793,9 +1908,9 @@ namespace sbc::draw3d
                     }
                     f.depthWrite = false;
                     f.colourMask = failMask;
-                    failing.vertices = triangles;
+                    mesh.vertices.take(triangles);
+                    failing.vertices = mesh.vertices;
                     g_triangles += triangles.size() / 3;
-                    mesh.vertices = std::move(triangles);
                     g_meshes.push_back(std::move(mesh));
                     g_meshes.push_back(std::move(failing)); // after the passing texels: the faint tips over them
                     g_triangles += g_meshes.back().vertices.size() / 3;
@@ -1803,7 +1918,7 @@ namespace sbc::draw3d
                 }
             }
             g_triangles += triangles.size() / 3;
-            mesh.vertices = std::move(triangles);
+            mesh.vertices.take(triangles);
             g_meshes.push_back(std::move(mesh));
         }
 
@@ -1882,18 +1997,15 @@ namespace sbc::draw3d
         // A triangle's facing on screen: the determinant of its corners' (x, y, w) after the matrix, which is the screen
         // area (positive for the front faces) times the three w. Unlike the area of the divided corners its sign holds
         // when corners lie behind the camera (w < 0): the camera's side of the triangle's plane, as the VU's test.
+        // The determinant of the corners' x, y, w.
+        float facing(const Rows &matrix, const Vertex *v)
+        {
+            const Four a = matrix(v[0]), b = matrix(v[1]), c = matrix(v[2]);
+            return a[0] * (b[1] * c[3] - b[3] * c[1]) - a[1] * (b[0] * c[3] - b[3] * c[0]) + a[3] * (b[0] * c[1] - b[1] * c[0]);
+        }
         float facing(const Matrix matrix, const Vertex *v)
         {
-            static const int columns[3] = {0, 1, 3}; // x, y, w
-            float h[3][3];
-            for (int c = 0; c < 3; ++c)
-                for (int j = 0; j < 3; ++j)
-                {
-                    const int col = columns[j];
-                    h[c][j] = v[c].x * matrix[0][col] + v[c].y * matrix[1][col] + v[c].z * matrix[2][col] + matrix[3][col];
-                }
-            return h[0][0] * (h[1][1] * h[2][2] - h[1][2] * h[2][1]) - h[0][1] * (h[1][0] * h[2][2] - h[1][2] * h[2][0]) +
-                   h[0][2] * (h[1][0] * h[2][1] - h[1][1] * h[2][0]);
+            return facing(Rows(matrix), v);
         }
 
         void keepAll(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> (&lists)[4], const uint8_t *spr,
@@ -1990,13 +2102,15 @@ namespace sbc::draw3d
             for (uint32_t k = 0; k < 4 && !noCull && !primBothSides && !volume; ++k)
             {
                 std::vector<Vertex> &list = lists[k];
+                const Rows rows(matrix);
                 size_t kept = 0;
                 for (size_t i = 0; i + 2 < list.size(); i += 3)
                 {
-                    if (facing(matrix, &list[i]) <= 0)
+                    if (facing(rows, &list[i]) <= 0)
                         continue;
-                    for (int c = 0; c < 3; ++c)
-                        list[kept + c] = list[i + c];
+                    if (kept != i)
+                        for (int c = 0; c < 3; ++c)
+                            list[kept + c] = list[i + c];
                     if (g_posed)
                         pose[k][kept / 3] = pose[k][i / 3];
                     kept += 3;
@@ -2180,7 +2294,9 @@ namespace sbc::draw3d
                                 sent ? sent[1] : 0.0f, sent ? sent[2] : 0.0f, sent ? sent[3] : 0.0f);
                 }
             const MaterialColour material = materialColourOf(spr, ctx->r[28].uw[0]);
-            std::vector<Vertex> lists[4];
+            static std::vector<Vertex> lists[4]; // the game's thread only; they keep their room from draw to draw
+            for (std::vector<Vertex> &list : lists)
+                list.clear();
             batches(prim + 0x10, [&](uint32_t count, uint32_t stride, uint32_t at, uint32_t gsPrim) {
                 if (static const char *e = std::getenv("SBC_TRACE_UNTEXTURED");
                     e && !(gsPrim & 0x10u) && render::frames() == std::strtoull(e, nullptr, 0))
@@ -2549,8 +2665,8 @@ namespace sbc::draw3d
             o.x = x, o.y = y, o.z = z, o.u = u, o.v = v, o.rgba = rgba;
             return o;
         };
-        mesh.vertices = {corner(x0, y0, 0, 0), corner(x1, y0, 1, 0), corner(x0, y1, 0, 1),
-                         corner(x1, y0, 1, 0), corner(x1, y1, 1, 1), corner(x0, y1, 0, 1)};
+        mesh.vertices.take(std::array<Vertex, 6>{corner(x0, y0, 0, 0), corner(x1, y0, 1, 0), corner(x0, y1, 0, 1),
+                                                 corner(x1, y0, 1, 0), corner(x1, y1, 1, 1), corner(x0, y1, 0, 1)});
         g_triangles += 2;
         if (blend < 2)
         {
@@ -3863,23 +3979,34 @@ namespace sbc::draw3d
 
     void submit(Renderer &renderer, const bozo::render::Screen &screen)
     {
+        static const bool wrapDepth = SBC_ENV("SBC_3D_WRAP_DEPTH") != nullptr; // a diagnostic: the earlier choice
         for (size_t i = 0; i < g_meshes.size(); ++i)
+        {
             g_meshes[i].created = i;
+            // The scene's triangles are cut at the camera's near plane here (keep()): a corner there a step past the
+            // depth range is the nearest, not the farthest it would wrap to.
+            g_meshes[i].material.depthClamp = !wrapDepth;
+        }
         // The game's order: its packets go out bucket by bucket (the sky and the opaque world before the translucent
         // layers that blend over them), each bucket in the order its drivers wrote it.
         static const bool callOrder = std::getenv("SBC_3D_CALL_ORDER") != nullptr; // a diagnostic: the drivers' order
+        // Their places sorted, not the meshes themselves (a mesh is most of a kilobyte).
+        static std::vector<Mesh *> ordered;
+        ordered.clear();
+        for (Mesh &m : g_meshes)
+            ordered.push_back(&m);
         if (!callOrder)
-            std::stable_sort(g_meshes.begin(), g_meshes.end(), [](const Mesh &a, const Mesh &b) { return a.bucket < b.bucket; });
-        for (size_t i = 0; i < g_meshes.size(); ++i)
-            g_meshes[i].order = i;
+            std::stable_sort(ordered.begin(), ordered.end(), [](const Mesh *a, const Mesh *b) { return a->bucket < b->bucket; });
+        for (size_t i = 0; i < ordered.size(); ++i)
+            ordered[i]->order = i;
         if (const char *e = SBC_ENV("SBC_TRACE_HAZE_ORDER"); e && !g_meshes.empty() && pickKick(std::strtoull(e, nullptr, 0)))
             {
                 std::printf("[sbc:order] haze bucket %u after %zu of %zu meshes, its packets from %08x (kick %llu)\n",
                             g_hazeBucket, g_hazeAt, g_meshes.size(), g_hazePacket,
                             static_cast<unsigned long long>(render::frames()));
-                for (const Mesh &m : g_meshes)
-                    std::printf("[sbc:order]   mesh %zu bucket %u prim %08x %s\n", m.order, m.bucket, m.prim,
-                                m.order == g_hazeAt ? "<- haze before this one" : "");
+                for (const Mesh *m : ordered)
+                    std::printf("[sbc:order]   mesh %zu bucket %u prim %08x %s\n", m->order, m->bucket, m->prim,
+                                m->order == g_hazeAt ? "<- haze before this one" : "");
             }
         if (trace() && !g_meshes.empty())
         {
@@ -3913,8 +4040,9 @@ namespace sbc::draw3d
         const auto before = [](const EffectCall &e, const Mesh &m) {
             return e.bucket < m.bucket || (e.bucket == m.bucket && e.created <= m.created);
         };
-        for (const Mesh &m : g_meshes)
+        for (const Mesh *mesh : ordered)
         {
+            const Mesh &m = *mesh;
             while (!effectsLast && next < g_effectCalls.size() && before(g_effectCalls[next], m))
             {
                 const EffectCall &call = g_effectCalls[next++];
@@ -3993,6 +4121,7 @@ namespace sbc::draw3d
                         static_cast<unsigned long long>(render::frames()), g_meshes.size(),
                         static_cast<unsigned long long>(g_skinned), static_cast<unsigned long long>(g_triangles));
         g_meshes.clear();
+        g_vertices.clear();
         g_instances.clear();
         g_primitives = g_triangles = g_skinned = 0;
     }

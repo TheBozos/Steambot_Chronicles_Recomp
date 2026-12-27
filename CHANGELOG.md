@@ -4,6 +4,19 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- **Sound cutting on slower PCs and during loads**: when the game ran below its speed for a moment, the sound ran out.
+  It now keeps up with the PC's clock, and goes on through the waits in a load.
+- **Flickering up close**: ground or scenery right at the camera could drop behind everything else for a frame, with
+  the haze showing over it (seen in Cuckoo Forest).
+
+### Changed
+- **Less processor work for the 3D**: about half as much in Cuckoo Forest, less everywhere, with the same picture.
+- Intel graphics blend colours another way, in case the flickering reported there has a second cause. Not tested on such
+  a card: tell us how it looks. `PS2X_SHADER_BLEND=0` goes back.
+- The log has a line for each long pause, with what the game was doing, so a report shows its cause.
+- BozoEngine 0.7.106 (from 0.7.96).
+
 ## [0.1.5] - 2026-12-27
 
 ### Added
