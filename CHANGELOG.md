@@ -4,6 +4,8 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-30
+
 ### Added
 - **An AppImage for the Steam Deck** and other Linux systems, `Steambot_Chronicles_Recomp-<version>-x86_64.AppImage`: the
   Linux version with the compiler and everything else the build needs inside, so nothing has to be installed. It unpacks
