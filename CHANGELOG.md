@@ -4,6 +4,12 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- **An AppImage for the Steam Deck** and other Linux systems, `Steambot_Chronicles_Recomp-<version>-x86_64.AppImage`: the
+  Linux version with the compiler and everything else the build needs inside, so nothing has to be installed. It unpacks
+  beside itself once, then opens the launcher; with `--play` it starts the game, for Steam's Gaming Mode. Not tried on a
+  real Steam Deck yet.
+
 ## [0.1.6] - 2026-12-27
 
 ### Fixed

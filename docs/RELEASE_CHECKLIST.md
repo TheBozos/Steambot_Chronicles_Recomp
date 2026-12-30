@@ -16,5 +16,7 @@
 7. Push the scoped branch, open a PR, wait for all checks, review and merge. Tag the merged version on main.
 8. Wait for the version-tag release workflow; check the draft's player ZIP, checksum and toolchain source ZIP/checksum.
    Publish after the player checks pass. Download the published artifacts, verify hashes and install outside the checkout.
+   The AppImage goes with its `-sources.tar` (its GCC, binutils and glibc are GPL or LGPL). Try it on a system without a
+   compiler: it unpacks, builds from the disc and plays; `--play` starts the game; a newer one updates the folder.
 9. Confirm installed launcher `--version`, `source/release.ini`, game `built_from.ini` and release version agree.
    Record checked routes and remaining acceptance limits; do not claim a full story playthrough from smoke tests.

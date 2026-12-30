@@ -87,6 +87,9 @@ The release (2026-12-11, 0.1.0): the team's launcher and build kit, from Shinobi
   attract demo.
 - `tools/make_release.py` makes the Windows zip (launcher, kit, source), the sources zip for the kit's GPL/LGPL parts
   and the Linux tar.gz. `.github/workflows/release.yml` runs it on a `v*` tag and leaves a draft release.
+- The AppImage (2026-12-30) is that tar.gz with a compiler set in `kit/toolchain` and a static FFmpeg in `kit/ffmpeg`,
+  made by BozoEngine's `tools/appimage` at the commit `tools/appimage.json` names (it need not be the pinned engine).
+  `tools/sbc_build.py` uses `kit/toolchain` when it is there and drops the player's compiler settings.
 - The launcher has no Textures tab: the port does not feed the engine's texture dump.
 - RecompLauncher's manifest checks the disc by its boot executable only. Redump's size and CRC32 for the US disc are
   not recorded (redump.org could not be reached).

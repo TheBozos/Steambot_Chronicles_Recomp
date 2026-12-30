@@ -354,6 +354,12 @@ a `.iso`, or a `.bin` with its `.cue`).
 - **Linux**: `tar xzf Steambot_Chronicles_Recomp-<version>-linux.tar.gz` and run
   `Steambot_Chronicles_Recomp_Bozo/steambot-launcher`. The game is built with the system's GCC, CMake, Ninja and Python;
   the launcher names the packages to install when one is missing.
+- **Steam Deck, or Linux without installing packages**: `Steambot_Chronicles_Recomp-<version>-x86_64.AppImage`, the same
+  Linux version with the compiler and everything else the build needs inside. Put it in a folder with about 10 GB free
+  (on a Steam Deck, in Desktop Mode), make it executable (`chmod +x`, or its Properties) and open it: it unpacks
+  `Steambot_Chronicles_Recomp_Bozo/` beside itself, once, and starts the launcher. For Gaming Mode, add the AppImage to
+  Steam as a non-Steam game with `--play` as its launch options. In the game, hold Select + R3 for a second to open the
+  settings. Not tried on a real Steam Deck yet: tell us how it goes.
 
 Select your disc image, **Prepare the game** (a few minutes, once), then **Play**. The launcher offers later releases
 (Update) and builds the game again after one; saves and settings stay in your user folder. The game also works from
