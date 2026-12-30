@@ -17,8 +17,9 @@ without building. PROGRESS/PERCENT/SKIP/DONE/ERROR/RESULT lines use the same lau
 --progress-lines adds RecompLauncher's "progress <0 to 1> <text>" (recomplauncher.json at the repo's top).
 
 On Linux the game is steambot and play_steambot.sh (steambot.exe and "Play Steambot.cmd" on Windows). The Linux
-release's kit has deps/ only: the compiler, Python and FFmpeg are the system's. The build first checks for GCC, CMake,
-Ninja, pkg-config and the FFmpeg, X11 or Wayland, OpenGL and audio development files, and names the packages to
+release's kit has deps/ only: the compiler, Python and FFmpeg are the system's. The AppImage's has them too (toolchain/,
+ffmpeg/: BozoEngine's tools/appimage), and then nothing of the system's is used. Else the build first checks for GCC,
+CMake, Ninja, pkg-config and the FFmpeg, X11 or Wayland, OpenGL and audio development files, and names the packages to
 install (ERROR verify) when one is missing.
 """
 import argparse
@@ -250,7 +251,18 @@ def runtime_dlls(exe, search_dirs):
 
 # ---- the build ----
 
+def use_linux_kit(env):
+    """The compiler set an AppImage brings (kit/toolchain) finds its own headers and libraries: none of the player's
+    settings may point it at others."""
+    for name in ('CC', 'CXX', 'CFLAGS', 'CXXFLAGS', 'CPPFLAGS', 'LDFLAGS', 'CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH',
+                 'LIBRARY_PATH', 'LD_LIBRARY_PATH', 'LD_PRELOAD', 'GCC_EXEC_PREFIX', 'COMPILER_PATH', 'PKG_CONFIG_PATH',
+                 'PKG_CONFIG_LIBDIR', 'PKG_CONFIG_SYSROOT_DIR', 'CMAKE_PREFIX_PATH', 'CMAKE_TOOLCHAIN_FILE', 'CMAKE_GENERATOR'):
+        env.pop(name, None)
+
+
 class Build:
+    linux_kit = None  # the AppImage's compiler set (kit/toolchain)
+
     def __init__(self, args):
         self.args = args
         self.out = os.path.abspath(args.out)
@@ -274,7 +286,11 @@ class Build:
         self.kit = find_kit(args)
         self.ffmpeg_root = None
         if self.kit:
-            # The kit's parts unless the command line names others. A Linux kit has deps/ only.
+            # The kit's parts unless the command line names others. A Linux kit has deps/ only, the AppImage's all.
+            bundled = os.path.join(self.kit, 'toolchain')
+            if os.name != 'nt' and not args.toolchain and os.path.isfile(os.path.join(bundled, LINUX_KIT_CMAKE)):
+                self.linux_kit = args.toolchain = bundled
+                use_linux_kit(self.env)
             if os.path.isdir(os.path.join(self.kit, 'ucrt64')):
                 args.toolchain = args.toolchain or os.path.join(self.kit, 'ucrt64')
             args.fetch_cache = args.fetch_cache or os.path.join(self.kit, 'deps')
@@ -618,6 +634,8 @@ class Build:
             # The configuration's own flags without -g: the same code (GCC's -g never changes it).
             flags = {'RelWithDebInfo': '-O2 -DNDEBUG', 'Debug': '-O0'}[self.args.build_type]
             cmd += ['-DCMAKE_%s_FLAGS_%s=%s' % (lang, self.args.build_type.upper(), flags) for lang in ('C', 'CXX')]
+        if self.linux_kit:
+            cmd.append('-DCMAKE_TOOLCHAIN_FILE=' + os.path.join(self.linux_kit, LINUX_KIT_CMAKE))
         if self.ffmpeg_root:
             cmd.append('-DSBC_FFMPEG_ROOT=' + fwd(self.ffmpeg_root))
         else:
@@ -732,7 +750,7 @@ class Build:
 
     def main(self):
         if os.name != 'nt':
-            missing = linux_missing(self.args.toolchain)
+            missing = [] if self.linux_kit else linux_missing(self.args.toolchain)
             if missing:
                 emit('ERROR', 'verify', linux_missing_message(missing))
                 return 1
@@ -801,6 +819,7 @@ def find_kit(args):
     return None
 
 
+LINUX_KIT_CMAKE = 'bozo_toolchain.cmake'  # in the AppImage's kit/toolchain (BozoEngine's tools/appimage)
 LINUX_TOOLS = ('gcc', 'g++', 'cmake', 'ninja', 'pkg-config')
 LINUX_MODULES = (('FFmpeg', ('libavcodec', 'libavutil')),
                  ('X11 or Wayland', ('x11|wayland-client',)),
@@ -860,7 +879,19 @@ def linux_missing(toolchain=None):
     return missing
 
 
+def steamos():
+    try:
+        with open('/etc/os-release', encoding='utf-8') as f:
+            return re.search(r'^ID="?steamos"?$', f.read(), re.M) is not None
+    except OSError:
+        return False
+
+
 def linux_missing_message(missing):
+    if steamos():  # its system is read-only: naming packages would not help
+        return ('the build needs %s, which SteamOS does not have. Use the AppImage instead (the file ending in '
+                '-x86_64.AppImage on https://github.com/TheBozos/Steambot_Chronicles_Recomp/releases/latest): it brings its '
+                'own compiler.' % ', '.join(missing))
     family = linux_family()
     install = LINUX_PACKAGES.get(family)
     return ('the build needs %s. %s' % (', '.join(missing),
@@ -910,6 +941,37 @@ def check_disc(path):
     return 0
 
 
+# One of the game's files takes the AppImage's GCC 15.3 about 420 MB (6.7 GB with 16 at once), some more than others.
+MB_PER_JOB = 700
+
+
+def linux_free_mb(root='/'):
+    """The memory a Linux build can use, in MB: what is free, or less in a container with a limit; None if not told."""
+    def number(path, pattern):
+        try:
+            with open(os.path.join(root, path), encoding='ascii', errors='replace') as f:
+                m = re.search(pattern, f.read(), re.M)
+        except OSError:
+            return None
+        return int(m.group(1)) if m else None
+
+    kb = number('proc/meminfo', r'^MemAvailable:\s+(\d+) kB')
+    limits = [None if kb is None else kb // 1024]
+    for path in ('sys/fs/cgroup/memory.max', 'sys/fs/cgroup/memory/memory.limit_in_bytes'):
+        limit = number(path, r'^(\d+)$')
+        limits.append(None if limit is None else limit // (1024 * 1024))
+    return min((n for n in limits if n is not None), default=None)
+
+
+def default_jobs():
+    """A compiler per CPU thread; on Linux no more than the free memory holds, else they only swap."""
+    if not sys.platform.startswith('linux'):
+        return os.cpu_count() or 4
+    threads = len(os.sched_getaffinity(0))
+    free = linux_free_mb()
+    return threads if free is None else max(1, min(threads, free // MB_PER_JOB))
+
+
 def main():
     ap = argparse.ArgumentParser(description='Builds Steambot Chronicles (USA) as a native PC game from your own disc.')
     ap.add_argument('--disc', help='the disc image (.iso, .bin, .cue) or an extracted disc folder (default: the '
@@ -929,7 +991,8 @@ def main():
     ap.add_argument('--build-type', default='Release', choices=['Release', 'RelWithDebInfo', 'Debug'])
     ap.add_argument('--debug-info', choices=['yes', 'no'], help='debug information in the game (default: no with '
                     'the build kit, a player build; yes without it)')
-    ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
+    ap.add_argument('--jobs', type=int, default=default_jobs(), help='files compiled at once (default: the CPU\'s '
+                    'threads, on Linux fewer when little memory is free)')
     ap.add_argument('--redo', choices=STEPS, help='run this step and the ones after it again')
     ap.add_argument('--stop-after', choices=STEPS, help='stop once this step is done')
     ap.add_argument('--progress-lines', action='store_true', help='also print "progress <0 to 1> <text>" lines, for '

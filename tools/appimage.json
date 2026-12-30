@@ -1,0 +1,8 @@
+{
+  "name": "Steambot_Chronicles_Recomp",
+  "title": "Steambot Chronicles",
+  "launcher": "steambot-launcher",
+  "play": "game/play_steambot.sh",
+  "icon": "source/launcher/steambot.ico",
+  "engine_commit": "a7d1aafbcd18ec60fa70a7e318a2b30c64fb3b57"
+}

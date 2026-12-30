@@ -337,6 +337,10 @@ class LinuxBuildTests(unittest.TestCase):
             self.assertIn('sudo dnf install', sbc_build.linux_missing_message(missing))
         with patch.object(sbc_build, 'linux_family', lambda: None):
             self.assertIn('sudo apt install', sbc_build.linux_missing_message(missing))
+        with patch.object(sbc_build, 'steamos', lambda: True):  # nothing can be installed there
+            message = sbc_build.linux_missing_message(missing)
+            self.assertIn('x86_64.AppImage', message)
+            self.assertNotIn('pacman', message)
 
     def test_a_linux_kit_gives_the_libraries_sources_and_keeps_the_system_toolchain(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -350,6 +354,33 @@ class LinuxBuildTests(unittest.TestCase):
             self.assertIsNone(args.toolchain)
             self.assertIsNone(build.ffmpeg_root)
             self.assertEqual(args.fetch_cache, str(kit / 'deps'))
+
+    @unittest.skipIf(sys.platform == 'win32', 'the AppImage is for Linux')
+    def test_a_linux_kit_with_a_compiler_uses_it_and_nothing_of_the_players(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kit = Path(folder) / 'kit'
+            (kit / 'deps').mkdir(parents=True)
+            (kit / 'ffmpeg').mkdir()
+            (kit / 'toolchain' / 'bin').mkdir(parents=True)
+            (kit / 'toolchain' / sbc_build.LINUX_KIT_CMAKE).write_text('')
+            (kit / 'kit_manifest.json').write_text('{"platform": "linux"}')
+            args = SimpleNamespace(out=str(Path(folder) / 'out'), game=None, toolchain=None, fetch_cache=None,
+                                   debug_info=None, kit=str(kit), no_kit=False)
+            with patch.dict(sbc_build.os.environ, {'CXXFLAGS': '-O0', 'CPATH': '/x', 'PKG_CONFIG_PATH': '/y'}):
+                build = sbc_build.Build(args)
+            self.assertEqual(build.linux_kit, str(kit / 'toolchain'))
+            self.assertEqual(args.toolchain, build.linux_kit)
+            self.assertEqual(build.ffmpeg_root, str(kit / 'ffmpeg'))
+            for name in ('CXXFLAGS', 'CPATH', 'PKG_CONFIG_PATH'):
+                self.assertNotIn(name, build.env)
+
+    def test_the_appimage_names_files_the_release_has(self):
+        port = json.loads((ROOT / 'tools/appimage.json').read_text(encoding='utf-8'))
+        self.assertEqual(port['name'], make_release.NAME)
+        self.assertEqual(port['launcher'], make_release.LINUX_LAUNCHER)
+        self.assertTrue((ROOT / port['icon'].split('/', 1)[1]).is_file())
+        self.assertIn("'%s'" % port['play'].split('/', 1)[1], (ROOT / 'tools/sbc_build.py').read_text(encoding='utf-8'))
+        self.assertRegex(port['engine_commit'], r'^[0-9a-f]{40}$')
 
 
 class DiscBuildTests(unittest.TestCase):
@@ -430,6 +461,25 @@ class RecompLauncherTests(unittest.TestCase):
 
     def manifest(self):
         return json.loads((ROOT / 'recomplauncher.json').read_text(encoding='utf-8'))
+
+    def test_linux_compiles_no_more_files_at_once_than_memory_holds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertIsNone(sbc_build.linux_free_mb(folder))
+            (root / 'proc').mkdir()
+            (root / 'proc/meminfo').write_text('MemTotal: 16000000 kB\nMemAvailable:   12288000 kB\n', encoding='ascii')
+            self.assertEqual(sbc_build.linux_free_mb(folder), 12000)
+            (root / 'sys/fs/cgroup').mkdir(parents=True)
+            limit = root / 'sys/fs/cgroup/memory.max'
+            limit.write_text('max\n', encoding='ascii')
+            self.assertEqual(sbc_build.linux_free_mb(folder), 12000)
+            limit.write_text('%d\n' % (6 << 30), encoding='ascii')
+            self.assertEqual(sbc_build.linux_free_mb(folder), 6144)
+        with patch.object(sbc_build.sys, 'platform', 'linux'), \
+                patch.object(sbc_build.os, 'sched_getaffinity', lambda pid: set(range(16)), create=True):
+            for free, jobs in ((6144, 8), (12000, 16), (300, 1), (None, 16)):
+                with patch.object(sbc_build, 'linux_free_mb', lambda: free):
+                    self.assertEqual(sbc_build.default_jobs(), jobs)
 
     def test_progress_lines_follow_the_steps(self):
         self.assertEqual(sbc_build.progress_line(('PROGRESS', 'verify', '1/7', 'Checking the disc')),
