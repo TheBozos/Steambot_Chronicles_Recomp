@@ -941,6 +941,37 @@ def check_disc(path):
     return 0
 
 
+# One of the game's files takes the AppImage's GCC 15.3 about 420 MB (6.7 GB with 16 at once), some more than others.
+MB_PER_JOB = 700
+
+
+def linux_free_mb(root='/'):
+    """The memory a Linux build can use, in MB: what is free, or less in a container with a limit; None if not told."""
+    def number(path, pattern):
+        try:
+            with open(os.path.join(root, path), encoding='ascii', errors='replace') as f:
+                m = re.search(pattern, f.read(), re.M)
+        except OSError:
+            return None
+        return int(m.group(1)) if m else None
+
+    kb = number('proc/meminfo', r'^MemAvailable:\s+(\d+) kB')
+    limits = [None if kb is None else kb // 1024]
+    for path in ('sys/fs/cgroup/memory.max', 'sys/fs/cgroup/memory/memory.limit_in_bytes'):
+        limit = number(path, r'^(\d+)$')
+        limits.append(None if limit is None else limit // (1024 * 1024))
+    return min((n for n in limits if n is not None), default=None)
+
+
+def default_jobs():
+    """A compiler per CPU thread; on Linux no more than the free memory holds, else they only swap."""
+    if not sys.platform.startswith('linux'):
+        return os.cpu_count() or 4
+    threads = len(os.sched_getaffinity(0))
+    free = linux_free_mb()
+    return threads if free is None else max(1, min(threads, free // MB_PER_JOB))
+
+
 def main():
     ap = argparse.ArgumentParser(description='Builds Steambot Chronicles (USA) as a native PC game from your own disc.')
     ap.add_argument('--disc', help='the disc image (.iso, .bin, .cue) or an extracted disc folder (default: the '
@@ -960,7 +991,8 @@ def main():
     ap.add_argument('--build-type', default='Release', choices=['Release', 'RelWithDebInfo', 'Debug'])
     ap.add_argument('--debug-info', choices=['yes', 'no'], help='debug information in the game (default: no with '
                     'the build kit, a player build; yes without it)')
-    ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
+    ap.add_argument('--jobs', type=int, default=default_jobs(), help='files compiled at once (default: the CPU\'s '
+                    'threads, on Linux fewer when little memory is free)')
     ap.add_argument('--redo', choices=STEPS, help='run this step and the ones after it again')
     ap.add_argument('--stop-after', choices=STEPS, help='stop once this step is done')
     ap.add_argument('--progress-lines', action='store_true', help='also print "progress <0 to 1> <text>" lines, for '

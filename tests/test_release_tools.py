@@ -462,6 +462,25 @@ class RecompLauncherTests(unittest.TestCase):
     def manifest(self):
         return json.loads((ROOT / 'recomplauncher.json').read_text(encoding='utf-8'))
 
+    def test_linux_compiles_no_more_files_at_once_than_memory_holds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertIsNone(sbc_build.linux_free_mb(folder))
+            (root / 'proc').mkdir()
+            (root / 'proc/meminfo').write_text('MemTotal: 16000000 kB\nMemAvailable:   12288000 kB\n', encoding='ascii')
+            self.assertEqual(sbc_build.linux_free_mb(folder), 12000)
+            (root / 'sys/fs/cgroup').mkdir(parents=True)
+            limit = root / 'sys/fs/cgroup/memory.max'
+            limit.write_text('max\n', encoding='ascii')
+            self.assertEqual(sbc_build.linux_free_mb(folder), 12000)
+            limit.write_text('%d\n' % (6 << 30), encoding='ascii')
+            self.assertEqual(sbc_build.linux_free_mb(folder), 6144)
+        with patch.object(sbc_build.sys, 'platform', 'linux'), \
+                patch.object(sbc_build.os, 'sched_getaffinity', lambda pid: set(range(16)), create=True):
+            for free, jobs in ((6144, 8), (12000, 16), (300, 1), (None, 16)):
+                with patch.object(sbc_build, 'linux_free_mb', lambda: free):
+                    self.assertEqual(sbc_build.default_jobs(), jobs)
+
     def test_progress_lines_follow_the_steps(self):
         self.assertEqual(sbc_build.progress_line(('PROGRESS', 'verify', '1/7', 'Checking the disc')),
                          'progress 0.000 Checking the disc')

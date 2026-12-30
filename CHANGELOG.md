@@ -10,6 +10,10 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
   beside itself once, then opens the launcher; with `--play` it starts the game, for Steam's Gaming Mode. RecompLauncher
   can set the game up from it too. Not tried on a real Steam Deck yet.
 
+### Changed
+- **Building on Linux with little memory**: the build compiles fewer files at once when memory is short, instead of
+  slowing to a crawl.
+
 ## [0.1.6] - 2026-12-27
 
 ### Fixed
