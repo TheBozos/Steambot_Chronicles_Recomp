@@ -6,6 +6,7 @@
 // docs/RECOMP_NOTES.md says why each one is there.
 #include "sbc_port.h"
 #include "sbc_steer.h"
+#include "sbc_camera.h"
 #include "bozo/ee/dispatcher.h"
 #include "bozo/libs/guest.h"
 #include <cstdio>
@@ -185,6 +186,8 @@ namespace sbc
             case 0x0021be48u: // native site: mult a1,s3,s3, the machine's other control loop, its sticks read (s3, s2, s5, s6)
             case 0x0021d548u: // native site: lw v0,0xec(sp), the ground machine's sticks read (sp + 0xe0 to 0xec)
                 return steer::site(rdram, ctx, rt, pc);
+            case 0x00139938u: // native site: mult v1,s4,s4, the camera on foot, its right stick read (s4 across, s3 down)
+                return camera::site(rdram, ctx, rt, pc);
             case 0x00261a20u: // native site: addiu sp,sp,-0x50, TexLoadImagePacket2's first instruction (the image it loads)
                 draw3d::textureLoadSite(rdram, ctx, rt, pc);
                 return probe::site(rdram, ctx, rt, pc);

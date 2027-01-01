@@ -558,7 +558,7 @@ class RecompLauncherTests(unittest.TestCase):
         configs = {c.get('id', 'main'): c for c in m['config']}
         self.assertEqual(configs['main'], {'format': 'ini', 'file': [{'path': '{data}/video.ini'}]})
         self.assertEqual(set(configs), {'main'})  # Steambot has no settings file of its own
-        engine = ROOT / 'BozoEngine' / 'runtime' / 'app' / 'video_settings.cpp'
+        engine = ROOT / 'BozoEngine' / 'runtime' / 'app' / 'video_config.cpp'
         if not engine.is_file():
             self.skipTest('BozoEngine not fetched (cmake -P cmake/bozo_engine_fetch.cmake)')
         # video.ini: BozoEngine's writer, keys in [video] (the widescreen too: Steambot offers the engine's).

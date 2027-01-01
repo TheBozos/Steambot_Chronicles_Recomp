@@ -8,22 +8,13 @@
 // the left stick alone would lose). Only the machine's own reads change: the pad stays as it is for everything else
 // (on foot, the menus, the towns' destination list, the cameras). docs/RECOMP_NOTES.md, "The Trotmobile's steering".
 #include "sbc_steer.h"
+#include "sbc_options.h"
 #include "sbc_port.h"
 
-#ifdef SBC_WITH_WINDOW
-#include "bozo/app/app.h"
-#endif
-
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <mutex>
-#include <string>
 
 namespace sbc::steer
 {
@@ -71,55 +62,13 @@ namespace sbc::steer
                 right = stick(kPairs[way][1], push);
             }
         }
-
-        std::atomic<bool> &state()
-        {
-            static std::atomic<bool> on = [] {
-                const char *e = std::getenv("SBC_SIMPLE_STEERING");
-                return e && *e && *e != '0';
-            }();
-            return on;
-        }
-
-        std::mutex g_mutex;
-        std::filesystem::path g_file; // empty: nothing kept
     } // namespace
-
-    bool simple() { return state().load(std::memory_order_relaxed); }
-
-    void setSimple(bool on)
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        if (state().exchange(on) == on || g_file.empty())
-            return;
-        std::ofstream out(g_file, std::ios::trunc);
-        out << "# Steambot Chronicles' own options (the Game tab, F2)\nsimple_steering=" << (on ? 1 : 0) << "\n";
-        if (!out.flush())
-            std::fprintf(stderr, "[sbc] cannot write %s\n", g_file.string().c_str());
-    }
-
-    void useFile()
-    {
-#ifdef SBC_WITH_WINDOW
-        const std::filesystem::path &dir = bozo::app::userDirectory();
-        if (dir.empty())
-            return;
-        std::lock_guard<std::mutex> lock(g_mutex);
-        g_file = dir / "steambot.ini";
-        if (std::getenv("SBC_SIMPLE_STEERING"))
-            return; // the environment's choice for this run
-        std::ifstream in(g_file);
-        for (std::string line; std::getline(in, line);)
-            if (line.rfind("simple_steering=", 0) == 0)
-                state() = line.size() > 16 && line[16] == '1';
-#endif
-    }
 
     // Before the instruction after the reads; the instruction then runs as it is.
     bool site(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t pc)
     {
         const bool traced = SBC_ENV("SBC_TRACE_STEERING") != nullptr;
-        const bool on = simple();
+        const bool on = options::get(options::kSimpleSteering) != 0;
         if (!on && !traced)
             return false;
         const auto word = [&](uint32_t address) { return rdram + (address & 0x1FFFFFCu); };

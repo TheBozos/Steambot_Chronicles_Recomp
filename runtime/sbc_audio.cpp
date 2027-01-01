@@ -7,6 +7,7 @@
 // sceSifSetDma and starts it with sceSifLoadModuleBuffer(block, 0, 0). The override below finds which module the block
 // holds (its size and FNV-1a hash, listed by the generator) and starts the compiled image of that name.
 #include "sbc_audio_modules.h"
+#include "sbc_music.h"
 #include "sbc_port.h"
 #include "bozo/libs/guest.h"
 #include "bozo/libs/libraries.h"
@@ -78,7 +79,11 @@ namespace sbc
 
     void installState(bozo::state::Sections &sections)
     {
-        sections.add({"sbc", [](bozo::state::Archive &a) { sound->serialize(a); },
+        sections.add({"sbc", [](bozo::state::Archive &a)
+                      {
+                          sound->serialize(a);
+                          music::stateLoaded();
+                      },
                       [] { return sound ? sound->unsaveable() : std::string(); }});
     }
 
@@ -86,6 +91,7 @@ namespace sbc
     {
         sound = std::make_unique<bozo::native::irx::CompiledLibraries>(libraries, kSbcAudioHeapStart);
         addSbcAudioImages(*sound);
+        music::install(*sound); // the player's music volume
         // IREMSND and CDVDSTM read the disc through cdvdman: the ISO's bytes, copied synchronously.
         sound->useNativeDiscFiles();
         // IREMSND streams the voice lines through sceSdBlockTrans, refilling a 4 KB ring one half ahead of the half the

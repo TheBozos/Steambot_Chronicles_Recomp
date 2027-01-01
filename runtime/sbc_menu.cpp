@@ -8,10 +8,11 @@
 // game's font, size, colour and pulse:
 // - Video Settings.: widescreen, then the window's settings (resolution, display, render scale, anti-aliasing,
 //   texture filtering, texture upscale, frame rate), applied at once and saved to video.ini (the window build only);
-// - Controls.: the Trotmobile's steering (sbc_steer.h);
+// - Controls.: the Trotmobile's steering, the camera on foot (sbc_options.h);
+// - Sound.: the music's volume;
 // - Cheats.: the Cheats tab's toggles (sbc_cheats.h);
 // - Quit Game.: No / Yes.
-// Video Settings, Controls and Cheats are pages of their own (the game's rows and "~PAUSE~" hidden, a title and the page's rows
+// Video Settings, Controls, Sound and Cheats are pages of their own (the game's rows and "~PAUSE~" hidden, a title and the page's rows
 // in their place, each with its value; Left / Right change it, the last row "Back." or Circle / Triangle go back).
 //
 // Input: the pad is wrapped. With the game's cursor on its last row, a newly pressed Down (the d-pad or the left stick)
@@ -21,7 +22,7 @@
 // (it resumes the game); the port lets go of the menu when the pause screen goes. SBC_MENU_TRACE=1 prints the moves.
 #include "sbc_port.h"
 #include "sbc_cheats.h"
-#include "sbc_steer.h"
+#include "sbc_options.h"
 
 #ifdef SBC_WITH_WINDOW
 #include "bozo/app/video_settings.h"
@@ -52,6 +53,7 @@ namespace sbc::menu
             Rows,     // the port's rows, under the game's
             Video,    // Video Settings' page
             Controls, // Controls' page
+            Sound,    // Sound's page
             Cheats,   // Cheats' page
             Quit,     // Quit Game's page
         };
@@ -93,6 +95,7 @@ namespace sbc::menu
             if (g_host.video)
                 out.push_back("Video Settings.");
             out.push_back("Controls.");
+            out.push_back("Sound.");
             out.push_back("Cheats.");
             out.push_back("Quit Game.");
             return out;
@@ -216,7 +219,20 @@ namespace sbc::menu
 
         std::vector<Choice> controlRows()
         {
-            return {{"Trotmobile", {"Two Sticks", "Left Stick"}, steer::simple() ? 1 : 0}};
+            const auto on = [](options::Option o) { return options::get(o) ? 1 : 0; };
+            return {{"Trotmobile", {"Two Sticks", "Left Stick"}, on(options::kSimpleSteering)},
+                    {"Camera Turn", {"Normal", "Swapped"}, on(options::kCameraSide)},
+                    {"Camera Height", {"Normal", "Swapped"}, on(options::kCameraHeight)}};
+        }
+        constexpr options::Option kControls[] = {options::kSimpleSteering, options::kCameraSide, options::kCameraHeight};
+
+        // The music's volume by tenths (a value set between two in F2 shows as the nearest).
+        std::vector<Choice> soundRows()
+        {
+            Choice volume{"Music Volume", {"Off"}, (options::get(options::kMusicVolume) + 5) / 10};
+            for (int tenth = 1; tenth <= 10; ++tenth)
+                volume.values.push_back(std::to_string(tenth * 10) + "%");
+            return {volume};
         }
 
         // A page's rows, "Back." last (Quit Game's: No, Yes).
@@ -225,7 +241,8 @@ namespace sbc::menu
             std::vector<Choice> out;
             if (mode == Mode::Quit)
                 return {{"No", {}, 0}, {"Yes", {}, 0}};
-            out = mode == Mode::Video ? videoRows() : mode == Mode::Controls ? controlRows() : cheatRows();
+            out = mode == Mode::Video ? videoRows() : mode == Mode::Controls ? controlRows()
+                  : mode == Mode::Sound ? soundRows() : cheatRows();
             out.push_back({"Back.", {}, 0});
             return out;
         }
@@ -234,6 +251,7 @@ namespace sbc::menu
         {
             return mode == Mode::Video      ? "Video Settings"
                    : mode == Mode::Controls ? "Controls"
+                   : mode == Mode::Sound    ? "Sound"
                    : mode == Mode::Cheats   ? "Cheats"
                                             : "Quit the game?";
         }
@@ -283,6 +301,7 @@ namespace sbc::menu
                     g.topRow = g.row;
                     select(row == "Video Settings." ? Mode::Video
                            : row == "Controls."     ? Mode::Controls
+                           : row == "Sound."        ? Mode::Sound
                            : row == "Cheats."       ? Mode::Cheats
                                                     : Mode::Quit,
                            0);
@@ -321,11 +340,15 @@ namespace sbc::menu
                     return;
                 }
                 const int n = static_cast<int>(c.values.size());
-                const int value = (pressed & kPadLeft) ? (c.value + n - 1) % n : (c.value + 1) % n;
+                int value = (pressed & kPadLeft) ? (c.value + n - 1) % n : (c.value + 1) % n;
+                if (g.mode == Mode::Sound && !(pressed & kPadCross)) // a volume stops at its ends
+                    value = std::clamp(c.value + ((pressed & kPadLeft) ? -1 : 1), 0, n - 1);
                 if (g.mode == Mode::Video)
                     setVideo(g.row, value);
                 else if (g.mode == Mode::Controls)
-                    steer::setSimple(value == 1);
+                    options::set(kControls[g.row], value);
+                else if (g.mode == Mode::Sound)
+                    options::set(options::kMusicVolume, value * 10);
                 else
                     cheats::setEnabled(kCheats[g.row], value == 1);
                 if (g_traced)

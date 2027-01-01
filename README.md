@@ -46,8 +46,11 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
 | Smooth frame rates above the game's 30 (F2, Video: Frame rate "Match the monitor"): pictures drawn between the game's frames (the characters' poses too), its logic still 30 steps a second | ✅ |
 | Widescreen (F2, Video: Widescreen; `PS2X_WIDESCREEN=1`): the game's own view 4/3 wider (its cameras' projection, so its culling and particles too), shown 16:9; the HUD and side menus kept in their shapes at the 16:9 edges, dialogue and prompts in the middle, the book menu and the title as their 4:3 pictures in the middle (the wide scene beside the book), the movies 4:3 | ✅ |
 | Simple steering (START, Controls; or F2, Game; off by default): the Trotmobile driven with the left stick alone, the right stick sidestepping, instead of a stick for each side of the machine | ✅ |
+| The camera on foot swapped, left and right or up and down (START, Controls; or F2, Game; off by default) | ✅ |
+| Music volume, down to off, the voices, effects and ambient sounds unchanged (START, Sound; or F2, Game) | ✅ |
+| Texture packs made for PCSX2, read as they are ([docs/TEXTURE_PACKS.md](docs/TEXTURE_PACKS.md)) | ✅ |
 | Cheats tab (F2): infinite HP, fuel, boost, money, never hungry, one-hit kills, position bookmarks, map warp | ✅ |
-| The port's menu in the game's pause menu (START, then Down past Resume): Video Settings (widescreen and the window's settings, applied at once and saved), Controls, Cheats, Quit Game, drawn in the game's own font; no F2 needed | ✅ |
+| The port's menu in the game's pause menu (START, then Down past Resume): Video Settings (widescreen and the window's settings, applied at once and saved), Controls, Sound, Cheats, Quit Game, drawn in the game's own font; no F2 needed | ✅ |
 | Save states (F5 / F7; `--save-state FILE --save-state-at N`, `--load-state FILE`): the game, its picture and its sound | ✅ |
 | Memory-card saves (beside your Trotmobile, CROSS: Save Data; title: CONTINUE), kept between sessions in `%APPDATA%\Steambot_Chronicles_Recomp` on Windows, `~/.local/share/steambot-recomp` on Linux (`mc0`, `mc1`; `--card-dir` elsewhere) | ✅ |
 | Linux build (GCC, the same scripts; checked on Ubuntu 26.04 under WSL2): the same game state as Windows frame for frame, the same pictures on the same GPU | ✅ |
@@ -348,6 +351,13 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <img src="docs/screenshots/2027-01-01-town-shadow.png" width="400" alt="The town in the morning mist, a soft dark shadow over the ground around Vanilla">
   <img src="docs/screenshots/2027-01-01-town-shadow-before.png" width="400" alt="The same view before: the ground in the shadow pale grey">
   <br><sub>2027-01-01: the town's shadows. At 30 frames a second the game's second pass, patches of light, was laid over the shadow: a pale sheet on the ground and on Vanilla (right). Now the shadow is dark (left), and the same above 30, where it was missing.</sub>
+  <br><br>
+  <img src="docs/screenshots/2027-01-01-controls-page.png" width="400" alt="The Controls page in the pause menu: Trotmobile, Two Sticks; Camera Turn, Swapped; Camera Height, Swapped">
+  <img src="docs/screenshots/2027-01-01-sound-page.png" width="400" alt="The Sound page in the pause menu: Music Volume, 70%">
+  <br><sub>2027-01-01: two options players asked for. The camera on foot swapped, left and right or up and down (left), and the music's volume alone (right). Both are in F2's Game tab too.</sub>
+  <br><br>
+  <img src="docs/screenshots/2027-01-01-texture-pack-test.png" width="400" alt="The tutorial's quay, its ground, walls, Trotmobile and text tinted purple">
+  <br><sub>2027-01-01: texture packs made for PCSX2. A test pack: the textures PCSX2 saved from the game, tinted purple, under the names PCSX2 gave them.</sub>
 </div>
 
 ## Playing
