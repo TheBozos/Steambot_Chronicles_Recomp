@@ -503,10 +503,13 @@ namespace sbc::draw2d
             // that come with it, textured from the frame at 0x2300). Here everything goes to the one frame, so the bare
             // page went over the content, which the warped grid would have put back: the text washed out. The page from
             // 0x281e50 (its call returns to 0x281efc) is left out; what stays is the PS2's picture without the sway.
-            if (ctx->r[31].uw[0] == 0x281efcu)
+            // A new game's questions have the same node, 0x2ae390 (registered by 0x2ae4d0), the same code but for its
+            // table: there the whole page went blank each time it swayed (#156). Its call returns to 0x2ae43c.
+            if (const uint32_t from = ctx->r[31].uw[0]; from == 0x281efcu || from == 0x2ae43cu)
             {
                 if (trace())
-                    std::printf("[sbc:2d] sprite %08x: the book's sway page (0x281e50), not drawn\n", sprite);
+                    std::printf("[sbc:2d] sprite %08x: the book's sway page (%s), not drawn\n", sprite,
+                                from == 0x281efcu ? "0x281e50" : "0x2ae390");
                 return;
             }
             const int16_t id = rd16s(desc);
