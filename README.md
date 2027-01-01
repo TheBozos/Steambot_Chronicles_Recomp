@@ -340,6 +340,14 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine), The Bozos' own to
   <br><br>
   <img src="docs/screenshots/2026-12-11-linux-attract.png" width="400" alt="The attract demo's arena battle, the ring girl holding up the BATTLE 1 card between two machines, captured from the Linux build">
   <br><sub>2026-12-11: the Linux build, from the same sources and scripts. Its game state matches Windows frame for frame, and on the same GPU its pictures match pixel for pixel (here the attract demo's arena, Ubuntu under WSL2).</sub>
+  <br><br>
+  <img src="docs/screenshots/2027-01-01-ghosting.png" width="400" alt="Vanilla running through Nefroburg, a bare wall beside the steps of a house">
+  <img src="docs/screenshots/2027-01-01-ghosting-before.png" width="400" alt="The same moment before: a second flight of steps stands against the wall">
+  <br><sub>2027-01-01: no more ghosting above 30 frames a second. In the pictures drawn between the game's frames, steps, windows and shadows that look alike were mixed up while the camera turned: before (right), another house's steps on their way across the street. Each now keeps its own place (left).</sub>
+  <br><br>
+  <img src="docs/screenshots/2027-01-01-town-shadow.png" width="400" alt="The town in the morning mist, a soft dark shadow over the ground around Vanilla">
+  <img src="docs/screenshots/2027-01-01-town-shadow-before.png" width="400" alt="The same view before: the ground in the shadow pale grey">
+  <br><sub>2027-01-01: the town's shadows. At 30 frames a second the game's second pass, patches of light, was laid over the shadow: a pale sheet on the ground and on Vanilla (right). Now the shadow is dark (left), and the same above 30, where it was missing.</sub>
 </div>
 
 ## Playing

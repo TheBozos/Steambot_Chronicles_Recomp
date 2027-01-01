@@ -485,7 +485,13 @@ both with stencilDepthFail, no colour, no depth write (the first of a batch clea
 0x11ce20 (the `addiu a0, zero, 0xa` before the darkening's 0x265290) records the colour and ALPHA, and the darkening
 is a full-screen quad with that blend where the stencil is not 0. `SBC_3D_NO_SHADOW_VOLUMES` turns them off,
 `SBC_3D_SHADOW_DIAG=1|2|3|3a` shows the darkening (red, with / without the stencil) or the faces,
-`SBC_TRACE_SHADOW=<kick>` the extents and darkenings.
+`SBC_TRACE_SHADOW=<kick>` the extents and darkenings. The two callers run one after the other every frame, each with
+its own casters: 0x11c820 the shadows, 0x11c7a0 patches of light (0x48 adds). Most places have no caster for the
+second, whose count is then 0 on the PS2, as 0x264c50 clears it first; the port clears the stencil with the first
+volume, so the second pass found the first one's count and laid its light over the shadow (issue 161: the town's ground
+pale, with a hard edge). A darkening with no volume of its own since the last one is now left out. The frames between
+the game's (above 30 a second) take the camera's part of the matrix apart from the object's: it had the inverted z
+column still, so no volume passed the depth test and the shadow was missing there; `sceneDepth` turns both back.
 
 Shadow slabs (the Trotmobile's soft shadow, a few nested closed meshes under it): a geometry primitive with flags
 0x10000000 goes to 0x2379d0 (a0 the primitive + 0x10, a1 the colour program from the entry table at (flags | 8) &
@@ -987,7 +993,7 @@ code that uses them:
   logic is a fixed step per frame (making it flip every field, `fieldsPerFrame` 1, ran its narration at the same frame
   counts, twice as fast), so a faster game is not possible. Instead BozoEngine draws pictures between the game's two
   latest frames (one game frame behind), and the 3D submitter (sbc_3d.cpp) tells it what each mesh is: its key (the
-  draw's primitive or water descriptor, that id's instance this frame, the mesh's place in the draw: keepAll's lists
+  draw's primitive or water descriptor, which of that id's places it is, the mesh's place in the draw: keepAll's lists
   and the four outline passes tag their own) and its matrix as the screen's (VU 48-51) times the object's (VU 0-3), so
   the renderer can turn the object along an arc and blend the camera. The particles (screen-space quads) are tracked
   by their own address, corner by corner. Turning and walking in Nefroburg, 99% of the keyed draws are drawn in
@@ -998,6 +1004,15 @@ code that uses them:
   running; the rest faces turned toward the camera that frame). The 2D is the newest frame's. The VU program's clip at the screen's edges is pushed out by half the screen while
   interpolating: cut at the newer frame's edges, a picture drawn toward the older camera showed the sky down the
   screen's edge when turning.
+  Which place (issue 159): an id was first numbered by its draws' order in the frame. A model stands at many places,
+  each drawn only while in view, so as one left the view and another came in, the numbers shifted and the pictures
+  between drew steps, windows and shadows on their way across the town (home.state, running and turning for 370 game
+  frames: 2979 draws moved by 2 to 90 units in a frame; Vanilla runs 0.2). `instanceOf` goes by the object's place in
+  the world instead (VU 0-3 has no view): the one of the last frame at that place, or a step from it. What stood still
+  or is new may start by half a unit; what moves may go twice its last step; a new one's leap of up to 5 units is
+  remembered as its step, so a fast object is followed from its second frame. None slides now. The camera's turn is
+  known from VU 48-51, and BozoEngine (0.7.130) tells a cut from it: the concert's three cuts turn 59 to 138 degrees in
+  a frame, its fastest pan 16. An object new in the frame is drawn through the camera between the two, not the newer.
   Not comparable at that warp: M_03_02 and M_12_01 were PCSX2 at the title screen (its Start press missed: the posted
   keys are not always taken); recaptured, both match (M_12_01's pit-stop menu within 1.4 levels in every cell, M_03_02
   the same arena fly-by a little further on). M_09_01, M_14_02 and M_19_01 differ in the game's state, the same in two
@@ -1225,7 +1240,10 @@ Two more from issue #140 (the Item page hard to read), settled with a PCSX2 GS d
   chain shows it as 12 more MSCALs and a 17920-qw upload of the page's texels (they don't change: re-sent because
   the icons' uploads overwrote them in GS memory). The port drew the bare page over the content in its one frame,
   washing the text out. The sprite from 0x281e50 (return 0x281efc) is now left out: the picture is the PS2's without
-  the sway. Drawing the sway means finding where the strips' grid is built on the EE (not done).
+  the sway. Drawing the sway means finding where the strips' grid is built on the EE (not done). The new game's
+  questions have a copy of their own (0x2ae390, added by 0x2ae4d0; return 0x2ae43c), left out the same way: their text
+  and picture vanished every few seconds (issue 156). No other copy in the 56 ELFs; four functions alike in shape
+  (0x2ae830, 0x2b1bc0, 0x2b2030, 0x2b24a0) draw real pictures.
 - `SBC_TRACE_2D` now also prints the FRAME_1 calls (0x2629a0).
 
 From the ravine to the Trotmobile (M_01_01, overlay at 0x664700), played on the port and on PCSX2 and matching frame
