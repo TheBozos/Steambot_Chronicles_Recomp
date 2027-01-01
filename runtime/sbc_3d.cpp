@@ -170,7 +170,7 @@ namespace sbc::draw3d
                     out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
         }
         // A draw's object for interpolation (ObjectScope): its id (the primitive, or the water's descriptor), its instance
-        // this frame (the id's draws so far), its camera and object parts (Mesh::camera, object) and the tag of the next
+        // (instanceOf: the same number from one frame to the next), its camera and object parts (Mesh::camera, object) and the tag of the next
         // mesh keep() makes for it (keepAll's lists and outlines tag their own, so a list left empty shifts no other).
         struct Parts
         {
@@ -179,7 +179,91 @@ namespace sbc::draw3d
             float camera[16], object[16];
         };
         Parts g_parts;
-        std::unordered_map<uint32_t, uint32_t> g_instances;
+        // The places one id was drawn at, in the last frame and in this one. A model stands at many places (the town's
+        // windows, lamps, fences), each drawn only while in view: numbered by their order in the frame, one leaving the view
+        // as another came in were taken for one object, and the frames between the game's drew it on its way across the
+        // town (#159: 20 to 90 units in a frame, hundreds of pieces a second while the camera turned). So a draw goes by
+        // where it is (the object's part is in the world): the place it was drawn at, or a step away from it.
+        struct Instance
+        {
+            float object[16];
+            uint32_t number = 0;
+            float step = -1.0f; // how far it came since the frame before (-1: not known, new)
+            bool taken = false; // (in the last frame's list: this frame has it)
+        };
+        struct Places
+        {
+            std::vector<Instance> last, now;
+        };
+        std::unordered_map<uint32_t, Places> g_places;
+        uint32_t g_instanceNumber = 0;
+        uint32_t instanceOf(uint32_t id, const Matrix object)
+        {
+            // What stood still, or is new, does not leap (it starts to move by less than half a unit a frame; Vanilla
+            // runs 0.2); what moves goes on by up to twice its last step. A new one's leap may be a fast object's first
+            // (a train, a shot), or another model coming into view: taken for a new one again, but its step kept, so the
+            // next one like it is known for a movement.
+            constexpr float kSame = 1e-3f, kStart = 0.5f, kLeap = 5.0f;
+            Places &places = g_places[id];
+            Instance *found = nullptr;
+            float best = 0.0f, leap = -1.0f;
+            for (Instance &i : places.last)
+            {
+                if (i.taken)
+                    continue;
+                const float *t = &i.object[12];
+                float step = std::hypot(object[3][0] - t[0], object[3][1] - t[1], object[3][2] - t[2]);
+                if (step > std::max(kStart, 2.0f * i.step))
+                {
+                    if (i.step < 0.0f && step < kLeap && (leap < 0.0f || step < leap))
+                        leap = step;
+                    continue;
+                }
+                // (Of several at one place, the one turned alike: a wheel, a pair of shutters.)
+                float turn = 0.0f;
+                for (int k = 0; k < 12; ++k)
+                    turn += std::fabs(object[k / 4][k % 4] - i.object[k]);
+                if (const float apart = step + 0.1f * turn; !found || apart < best)
+                {
+                    found = &i;
+                    best = apart;
+                    if (apart < kSame)
+                        break;
+                }
+            }
+            Instance now;
+            std::memcpy(now.object, object, sizeof now.object);
+            if (found)
+            {
+                found->taken = true;
+                now.number = found->number;
+                const float *t = &found->object[12];
+                now.step = std::hypot(object[3][0] - t[0], object[3][1] - t[1], object[3][2] - t[2]);
+            }
+            else
+            {
+                now.number = g_instanceNumber++;
+                now.step = leap;
+            }
+            places.now.push_back(now);
+            return now.number;
+        }
+        // At a frame's end: this frame's places are the last frame's.
+        void nextPlaces()
+        {
+            for (auto it = g_places.begin(); it != g_places.end();)
+            {
+                Places &places = it->second;
+                if (places.now.empty())
+                {
+                    it = g_places.erase(it);
+                    continue;
+                }
+                std::swap(places.last, places.now);
+                places.now.clear();
+                ++it;
+            }
+        }
         // A posed draw (PoseScope: the skinned and morphed sites): keepAll numbers its triangles, and keep() carries the
         // numbers (g_keepPose, parallel to the triangles it is given) through its clip into the meshes.
         bool g_posed = false;
@@ -204,9 +288,11 @@ namespace sbc::draw3d
         {
             ObjectScope(uint32_t id, const Matrix object, const Matrix screen)
             {
-                g_parts.on = true;
+                g_parts.on = Renderer::instance().interpolating(); // (the keys serve the frames between the game's only)
+                if (!g_parts.on)
+                    return;
                 g_parts.id = id;
-                g_parts.instance = g_instances[id]++;
+                g_parts.instance = instanceOf(id, object);
                 g_parts.tag = 0;
                 std::memcpy(g_parts.camera, screen, sizeof g_parts.camera);
                 std::memcpy(g_parts.object, object, sizeof g_parts.object);
@@ -1148,8 +1234,8 @@ namespace sbc::draw3d
                     {
                         Mesh &m = g_meshes[i];
                         const uint64_t what = mixKey((uint64_t(g_parts.id) << 32) ^ (uint64_t(tag) << 8) ^ (i - before));
-                        m.base = what | 1u;
-                        m.key = mixKey(what ^ g_parts.instance) | 1u;
+                        m.key = mixKey(what ^ (uint64_t(g_parts.instance) << 20)) | 1u;
+                        m.base = m.key; // each object its own: nothing alike for the renderer to tell apart
                         m.parts = true;
                         std::memcpy(m.camera, g_parts.camera, sizeof m.camera);
                         std::memcpy(m.object, g_parts.object, sizeof m.object);
@@ -4135,7 +4221,7 @@ namespace sbc::draw3d
                         static_cast<unsigned long long>(g_skinned), static_cast<unsigned long long>(g_triangles));
         g_meshes.clear();
         g_vertices.clear();
-        g_instances.clear();
+        nextPlaces();
         g_primitives = g_triangles = g_skinned = 0;
     }
 } // namespace sbc::draw3d

@@ -4,6 +4,17 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+- **Ghosting above 30 frames a second**: while the camera moved, pieces of scenery that look alike (steps, windows, lamps,
+  fences) could be drawn for a moment on their way from one place to another, and a walking person's shadow could leave
+  them. Each now keeps its own place. A camera cut in a scene is a clean cut, and a quick turn stays smooth (#159).
+- **The opening questions no longer disappear**: the book's page covered its text and picture whenever it swayed (#156).
+- **Shadows in town**: at 30 frames a second a pale sheet lay over the ground and the people near it; above 30 the same
+  shadows were missing. Both now show the same soft shadow (#161).
+
+### Changed
+- BozoEngine 0.7.130 (from 0.7.106).
+
 ## [0.1.7] - 2026-12-30
 
 ### Added
