@@ -237,9 +237,10 @@ namespace sbc::draw2d
             tex->asset = true;
             const uint8_t *src = ptr(t.data);
             const size_t count = tex->rgba.size();
+            std::vector<uint32_t> palette;
             if (bpp == 8 || bpp == 4)
             {
-                const std::vector<uint32_t> palette = paletteOf(c, bpp == 8 ? 256u : 16u);
+                palette = paletteOf(c, bpp == 8 ? 256u : 16u);
                 for (size_t i = 0; i < count; ++i)
                 {
                     const uint32_t index = bpp == 8 ? src[i] : (i & 1 ? src[i / 2] >> 4 : src[i / 2] & 15u);
@@ -258,6 +259,7 @@ namespace sbc::draw2d
                     std::memcpy(&v, src + i * 2, 2);
                     tex->rgba[i] = colour16(v);
                 }
+            tex->pcsx2 = pcsx2Name(t.psm, t.width, t.height, src, palette);
             if (trace())
                 std::printf("[sbc:2d] texture %08x: format %02x %ux%u texels %08x CLUT %08x (%02x) decoded\n", image, t.psm,
                             t.width, t.height, t.data, c.data, c.psm);

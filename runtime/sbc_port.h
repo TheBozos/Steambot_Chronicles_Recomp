@@ -54,6 +54,10 @@ namespace sbc
         void publish(uint8_t *rdram, uint32_t gp);
         // A TEXimage's texture, decoded from the game's TIM2 data (null when it is not decodable).
         std::shared_ptr<const bozo::render::Texture> textureOfImage(uint8_t *rdram, uint32_t image);
+        // The name PCSX2 gives a texture of this data (format, size, texels as uploaded, palette in index order; empty
+        // without one), for Texture::pcsx2; 0 when it cannot be told from the data alone (sbc_pcsx2_names.cpp).
+        uint64_t pcsx2Name(uint32_t psm, uint32_t width, uint32_t height, const uint8_t *texels,
+                           const std::vector<uint32_t> &palette);
         // The town minimap's build (0x301e70): its first instruction and its end (sbc_2d.cpp).
         bool minimapSite(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t pc);
         // FRAME_1's frame mask (0x2629a0) and TEST_1's destination-alpha test (0x262aac, after its ZTE branch), set for

@@ -9,7 +9,8 @@
 #include "bozo/port.h"
 #include "bozo/render/renderer.h"
 #include "sbc_cheats.h"
-#include "sbc_steer.h"
+#include "sbc_music.h"
+#include "sbc_options.h"
 #include "sbc_functions.h"
 #include "sbc_port.h"
 #include <algorithm>
@@ -321,6 +322,7 @@ int main(int argc, char **argv)
     const uint64_t threadsAt = std::getenv("SBC_THREADS_AT") ? std::strtoull(std::getenv("SBC_THREADS_AT"), nullptr, 0) : 0;
     host.onFrame = [&](uint64_t f, const R5900Context *ctx)
     {
+        sbc::music::frame(d.runtime().memory.ram());
         if (threadsAt && f == threadsAt)
             for (const auto &[id, t] : d.kernel().threads())
                 std::printf("[sbc:threads] %d state=%u wait=%u object=%u entry=%x pc=%x %s\n", id, unsigned(t->state),
@@ -380,10 +382,10 @@ int main(int argc, char **argv)
         return 2;
     }
 #ifdef SBC_WITH_WINDOW
-    sbc::steer::registerMenu();
+    sbc::options::registerMenu();
     sbc::cheats::registerMenu();
-    if (played || std::getenv("PS2X_USER_DIR")) // the player's choice of steering, kept (a test gives its own folder)
-        sbc::steer::useFile();
+    if (played || std::getenv("PS2X_USER_DIR")) // the player's own options, kept (a test gives its own folder)
+        sbc::options::useFile();
     bozo::app::DevicePad devices;
     // SBC_AUDIO_STATS=1: the sound device's queue, underruns and drops every 2 s on stderr.
     bozo::app::AudioOptions audioOptions;
