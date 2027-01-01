@@ -4,6 +4,8 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.1.8] - 2027-01-01
+
 ### Added
 - **The camera on foot, swapped** if you like: left and right, up and down, each on its own. In the pause menu (Controls:
   Camera Turn, Camera Height) or F2, Game (#157).
