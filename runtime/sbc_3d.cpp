@@ -1118,6 +1118,13 @@ namespace sbc::draw3d
             return v;
         }
 
+        // The shadow volumes' screen matrix (0x264c50's inverted Z buffer, Z' = 0xffffff - Z) with the scene's depth back:
+        // z / w = 0xffffff - Z'. The matrix by its rows, flattened.
+        void sceneDepth(float matrix[16])
+        {
+            for (int i = 0; i < 4; ++i)
+                matrix[4 * i + 2] = 16777215.0f * matrix[4 * i + 3] - matrix[4 * i + 2];
+        }
         void keep(const Matrix matrix, const MaterialTexture &t, std::vector<Vertex> &&triangles, bool textured,
                   const uint8_t *spr, bool fogged, bool lit = false)
         {
@@ -1146,6 +1153,10 @@ namespace sbc::draw3d
                         m.parts = true;
                         std::memcpy(m.camera, g_parts.camera, sizeof m.camera);
                         std::memcpy(m.object, g_parts.object, sizeof m.object);
+                        // A shadow volume's camera has the inverted depth (below): back to the scene's here as in its
+                        // matrix, or the frames drawn between the game's count nothing and have no shadow (#161).
+                        if (m.material.stencilDepthFail)
+                            sceneDepth(m.camera);
                         if (!pose.empty() && pose.size() * 3u == m.vertices.size())
                             m.pose = pose;
                     }
@@ -1713,12 +1724,8 @@ namespace sbc::draw3d
                     // The volumes' depth is the inverted buffer's (0x264c50 before them: the Z buffer drawn as a
                     // PSMCT32 frame, Cs 0xff - Cd per byte, FBMSK the top byte: Z becomes 0xffffff - Z): back to the
                     // scene's, z / w = 0xffffff - Z.
-                    for (int i = 0; i < 4; ++i)
-                    {
-                        for (int j = 0; j < 4; ++j)
-                            volume.matrix[4 * i + j] = matrix[i][j];
-                        volume.matrix[4 * i + 2] = 16777215.0f * matrix[i][3] - matrix[i][2];
-                    }
+                    std::memcpy(volume.matrix, matrix, sizeof volume.matrix);
+                    sceneDepth(volume.matrix);
                     Material &s = volume.material;
                     s.textured = false;
                     s.directColour = true;
@@ -2539,6 +2546,12 @@ namespace sbc::draw3d
     bool shadowSite(uint8_t *rdram, R5900Context *ctx, Runtime *, uint32_t)
     {
         g_ram = rdram;
+        // 0x11c8a0 runs twice a frame, each with its own list: the shadows (0x11c820) and the light patches (0x11c7a0,
+        // ALPHA 0x48, added). Each empties the count first (0x265290's green fill), so a list whose volumes draw nothing
+        // changes nothing. Here the count is emptied by the first volume: with none since the last darkening it is still
+        // the other list's, and the light was added all over the shadow, a grey sheet (#161).
+        if (g_stencilFresh)
+            return false;
         const uint32_t sp = ctx->r[29].uw[0];
         EffectCall call{0, rd32(ctx->r[28].uw[0] - 0x7e80u), g_meshes.size()};
         call.shadow = true;
