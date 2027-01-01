@@ -10,7 +10,7 @@ namespace bozo::native::irx
 
 namespace sbc::music
 {
-    // IREMSND's and MODHSYN's three functions that set a volume, answered natively with the option applied (before the
+    // IREMSND's and MODHSYN's functions that set a volume, answered natively with the option applied (before the
     // modules start).
     void install(bozo::native::irx::CompiledLibraries &sound);
     // Once a frame: which stream plays, and the volumes set again when the option or the stream's kind changed.

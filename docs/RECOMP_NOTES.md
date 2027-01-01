@@ -3493,7 +3493,7 @@ Checked on `port_motors_garage_822503` (Body Frames, Back Frames), in 4:3 and wi
 ## The port's menu in the pause menu
 
 START's pause menu ("~PAUSE~", then "Return to Title Screen." and "Resume.") gets the port's rows under the game's:
-Video Settings., Controls., Cheats. and Quit Game. (`runtime/sbc_menu.cpp`; the drawing in `runtime/sbc_2d.cpp`). Nothing in
+Video Settings., Controls., Sound., Cheats. and Quit Game. (`runtime/sbc_menu.cpp`; the drawing in `runtime/sbc_2d.cpp`). Nothing in
 the game is changed: the port reads the menu from what the frame draws and from two words of RAM, and draws its rows
 with the game's own font.
 
@@ -3522,7 +3522,7 @@ with the game's own font.
   from a texture of its own, so packed edge to edge, filtering would show a sliver of the neighbouring glyph beside
   some characters. Its glyphs are drawn as the game's are: the same material, size,
   colour and pulse.
-- **The pages.** Video Settings, Controls and Cheats are pages of their own. The game's rows and "~PAUSE~" are hidden; a title
+- **The pages.** Video Settings, Controls, Sound and Cheats are pages of their own. The game's rows and "~PAUSE~" are hidden; a title
   and the page's rows, each with its value, take their place. Left / Right change a value; the last row, "Back.",
   or Circle / Triangle go back.
   - Video Settings: widescreen, then the window's settings (resolution, display, render scale, anti-aliasing,
@@ -3582,6 +3582,50 @@ does what the left stick points at. Nothing else of the machine changes.
   in flight and in three fights (the Neuhafen arena, Dudley, the Sabbia deck). At the end of each run the whole RAM is
   the same but for the game's record of the raw pad (0x5d4700 to 0x5d4980). With the same input and the option on or
   off, the RAM is identical on foot, in a town with its destination list, in the menu book and in the pause menu.
+
+## The camera on foot, swapped
+
+`runtime/sbc_camera.cpp`, off by default, each axis on its own. The routine 0x1396f0 reads the right stick (0x164ae0, axes
+4 and 5) and has X - 0x80 in s4 and Y - 0x80 in s3 from 0x139938 on; a native site there gives them the other sign. It
+uses only their sign and the sum of their squares: pushed right, the camera's angle (+0x28 of *0x57d370) loses 0.0873 a
+frame, and down, its height (+0x2c, -3 to 0.5) gains 0.15. `SBC_CAMERA_INVERT_X` and `SBC_CAMERA_INVERT_Y` set it for a
+run, `SBC_TRACE_CAMERA=1` prints both. Checked with the same pushes: the angle and the height go the other way by the
+same steps, within the same limits. The Trotmobile's camera and the first-person view are not touched.
+
+## The music's volume
+
+`runtime/sbc_music.cpp`. The game has no such setting, but it keeps its music apart from its other sounds.
+
+- **Sequenced music** (most of it) plays on MODHSYN's input port 0. With one port heard at a time in nine places (towns,
+  Connie's home, the park, the station, two songs on stage, one with the harmonica played), port 0 had the music and the songs' backing,
+  ports 2 to 15 the effects and the crowds, and port 1, the second sequencer's, nothing. Ports 0 and 1 follow the option.
+- **Streamed files** (STR.DAT) all go through core 0's block input, one at a time: songs and voices. The stream that plays is
+  the id at 0x63599c, its entry in the table at 0x3da050 (from 1232 on, in the scene's overlay: its own voice lines). A song is an
+  entry of type 8, or a one-channel one whose file name starts as the songs' do (BT_, IYV_, LST_ ...: the lines sung on
+  stage, the radio).
+- The option multiplies what IREMSND gives the sound chip and the synthesizer, in the three functions that set it
+  (MODHSYN 0x4f078, IREMSND 0x6c844 and 0x6c89c), so the game's own volumes and fades stay as they are. When it
+  changes, the records are set again at the module's next tick.
+- `SBC_MUSIC_VOLUME=0..100` sets it for a run; `SBC_TRACE_MUSIC=1` prints the streams and the volumes.
+- **Checked** on the sound written to a file: at 0 the town, the title and the songs are silent but for their effects, crowds
+  and movies; at 50 the town's level is half.
+
+## PCSX2's texture packs
+
+`runtime/sbc_pcsx2_names.cpp` gives each texture the name PCSX2 gives it (BozoEngine's `bozo/render/pcsx2_names.h`), and the
+engine finds the pack's file by it (docs/TEXTURE_PACKS.md).
+
+- PCSX2 hashes the texture as the GS holds it: 256-byte blocks in the GS's pixel order. The port keeps no GS memory, so it
+  arranges the uploaded rows that way. The TEXimage's TEX0 (+0x20) has the size the GS sees, a power of two.
+- **Regions.** The 2D sprites clamp to the part they show (CLAMP_1), and PCSX2 takes that part for the texture: its size is in
+  the name, and its texels are hashed row by row, an index a byte. A region of the whole width is hashed by blocks, all those
+  it touches (found on the title's "PUSH START BUTTON", 256 x 24). So a sheet's pieces are replaced one by one: with a
+  pack on, a sprite that shows a part of its texture is drawn from a texture of that part when the pack has it.
+- **Checked** against PCSX2's own texture dump of the title, the tutorial and the menus (221 names): 180 are the same.
+  Of the other 41, 14 are the book's page, drawn as 640 x 480 from a 640 x 448 picture with the memory after it, 1 is a
+  frame, and the rest are the Trotmobile's HUD, ground and letters that run did not reach (the HUD's sheet has the same
+  palette hash). Then a pack made of that dump, tinted: the title, the text, the HUD and the world took it.
+- `SBC_TRACE_PCSX2_NAMES=1` prints each name.
 
 ## Movies
 

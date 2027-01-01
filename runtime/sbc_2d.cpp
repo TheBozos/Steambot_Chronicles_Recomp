@@ -19,6 +19,7 @@
 #include "bozo/port.h"
 #include "bozo/render/renderer.h"
 #include "bozo/render/texture.h"
+#include "bozo/render/texture_replace.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -27,6 +28,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -168,6 +170,7 @@ namespace sbc::draw2d
             uint64_t hash = 0;
             std::shared_ptr<const Texture> texture;
             uint64_t frame = ~0ull, glance = 0; // the frame that last hashed it all, and its glance() then
+            bool named = false;                 // decoded with its PCSX2 name
         };
         // A quick look at a texture's data: its palette and 64 places spread over its texels. Within one frame it stands
         // for the whole (hashed at the frame's first use): a texture is drawn with many times a frame.
@@ -179,6 +182,11 @@ namespace sbc::draw2d
                 std::memcpy(&words[2 + i], texels + static_cast<uint64_t>(bytes - 8) * i / 63u, 8);
             const uint64_t hash = bozo::hash::xxh64(words, sizeof words, 0);
             return c.valid ? bozo::hash::xxh64(ptr(c.data), c.bytes, hash) : hash;
+        }
+        // Whether textures need the names PCSX2 gives them: a texture pack is on.
+        bool pcsx2Names()
+        {
+            return SBC_ENV("SBC_TRACE_PCSX2_NAMES") || bozo::render::TextureReplacements::instance().active();
         }
         std::unordered_map<uint64_t, CachedTexture> g_textures; // by (texel address, CLUT address)
         uint64_t g_textureVersion = 0;
@@ -218,14 +226,15 @@ namespace sbc::draw2d
             const uint64_t key = (static_cast<uint64_t>(t.data) << 32) | c.data;
             CachedTexture &slot = g_textures[key];
             const uint64_t look = glance(t, texelBytes, c);
-            if (slot.texture && slot.frame == render::frames() && slot.glance == look)
+            const bool named = pcsx2Names(), known = slot.named || !named;
+            if (slot.texture && known && slot.frame == render::frames() && slot.glance == look)
                 return slot.texture;
             slot.frame = render::frames();
             slot.glance = look;
             uint64_t hash = bozo::hash::xxh64(ptr(t.data), texelBytes, t.psm);
             if (c.valid)
                 hash = bozo::hash::xxh64(ptr(c.data), c.bytes, hash);
-            if (slot.texture && slot.hash == hash)
+            if (slot.texture && known && slot.hash == hash)
                 return slot.texture;
 
             auto tex = std::make_shared<Texture>();
@@ -259,13 +268,61 @@ namespace sbc::draw2d
                     std::memcpy(&v, src + i * 2, 2);
                     tex->rgba[i] = colour16(v);
                 }
-            tex->pcsx2 = pcsx2Name(t.psm, t.width, t.height, src, palette);
+            if (named)
+                tex->pcsx2 = pcsx2Name(t.psm, t.width, t.height, src, palette, rd64(image + 0x20u));
             if (trace())
                 std::printf("[sbc:2d] texture %08x: format %02x %ux%u texels %08x CLUT %08x (%02x) decoded\n", image, t.psm,
                             t.width, t.height, t.data, c.data, c.psm);
             slot.hash = hash;
+            slot.named = named;
             slot.texture = tex;
             return slot.texture;
+        }
+
+        // A texture pack made for PCSX2 replaces a sheet's parts one by one: each sprite clamps to its own (CLAMP_1, region),
+        // and PCSX2 takes that region for the texture. So with a pack on, a sprite that shows a part of its texture is
+        // drawn from a texture of that part alone, when the pack has one for it; otherwise from the whole, as ever.
+        std::shared_ptr<const Texture> packPart(const std::shared_ptr<const Texture> &texture, uint32_t image, const Part &part)
+        {
+            auto &pack = bozo::render::TextureReplacements::instance();
+            if (!pcsx2Names())
+                return nullptr;
+            struct Cut
+            {
+                uint64_t version = 0;
+                std::shared_ptr<const Texture> texture;
+            };
+            static std::map<std::tuple<uint64_t, uint64_t, uint64_t>, Cut> cuts; // by texture and part
+            if (cuts.size() > 4096) // a part that moves over its sheet is a new one each time
+                cuts.clear();
+            Cut &cut = cuts[{texture->key, uint64_t(part.x) << 32 | part.y, uint64_t(part.width) << 32 | part.height}];
+            if (!cut.texture || cut.version != texture->version)
+            {
+                const Transfer t = transferOf(rd32(image));
+                if (!t.valid || t.width != texture->width || t.height != texture->height)
+                    return nullptr;
+                const uint32_t bpp = bitsPerPixel(t.psm);
+                const Transfer c = bpp <= 8 ? transferOf(rd32(image + 0x10)) : Transfer{};
+                auto made = std::make_shared<Texture>();
+                made->width = part.width;
+                made->height = part.height;
+                made->rgba.reserve(static_cast<size_t>(part.width) * part.height);
+                for (uint32_t y = part.y; y < part.y + part.height; ++y)
+                {
+                    const auto row = texture->rgba.begin() + static_cast<size_t>(y) * texture->width + part.x;
+                    made->rgba.insert(made->rgba.end(), row, row + part.width);
+                }
+                made->version = ++g_textureVersion;
+                made->key = bozo::hash::xxh64(&part, sizeof part, texture->key);
+                made->asset = true;
+                made->pcsx2 = pcsx2Name(t.psm, t.width, t.height, ptr(t.data),
+                                        bpp <= 8 ? paletteOf(c, bpp == 8 ? 256u : 16u) : std::vector<uint32_t>{},
+                                        rd64(image + 0x20u), part);
+                cut.version = texture->version;
+                cut.texture = made;
+            }
+            bool loading = false;
+            return pack.active() && pack.find(cut.texture, loading) ? cut.texture : nullptr;
         }
 
         // ---- The frame's quads ---------------------------------------------------------------------------------------
@@ -570,7 +627,20 @@ namespace sbc::draw2d
 
             const uint32_t flags = rd32(sprite + 8);
             const float w = rd16s(desc + 2), h = rd16s(desc + 4);
-            const float u0 = rd16s(desc + 8), v0 = rd16s(desc + 0xa), u1 = rd16s(desc + 0xc), v1 = rd16s(desc + 0xe);
+            float u0 = rd16s(desc + 8), v0 = rd16s(desc + 0xa), u1 = rd16s(desc + 0xc), v1 = rd16s(desc + 0xe);
+            if (texture && texture != g_minimap && !g_minimapBuilding && std::min({u0, v0, u1, v1}) >= 0.0f)
+            {
+                const Part part{static_cast<uint32_t>(std::min(u0, u1)), static_cast<uint32_t>(std::min(v0, v1)),
+                                static_cast<uint32_t>(std::abs(u1 - u0)), static_cast<uint32_t>(std::abs(v1 - v0))};
+                if (part.width && part.height && part.x + part.width <= texture->width && part.y + part.height <= texture->height &&
+                    (part.width < texture->width || part.height < texture->height))
+                    if (auto cut = packPart(texture, image, part))
+                    {
+                        texture = cut;
+                        u0 -= static_cast<float>(part.x), u1 -= static_cast<float>(part.x);
+                        v0 -= static_cast<float>(part.y), v1 -= static_cast<float>(part.y);
+                    }
+            }
             const float px = rd16s(sprite + 0xc), py = rd16s(sprite + 0xe);
             const float sx = rdf(sprite + 0x10), sy = rdf(sprite + 0x14);
             const float x = rd16s(sprite), y = rd16s(sprite + 2);

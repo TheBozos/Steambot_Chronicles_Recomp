@@ -57,25 +57,33 @@ namespace sbc::draw2d
             {401, 409, 433, 441, 465, 473, 497, 505, 403, 411, 435, 443, 467, 475, 499, 507, 405, 413, 437, 445, 469, 477, 501, 509, 407, 415, 439, 447, 471, 479, 503, 511}};
     } // namespace
 
-    uint64_t pcsx2Name(uint32_t psm, uint32_t width, uint32_t height, const uint8_t *texels, const std::vector<uint32_t> &palette)
+    uint64_t pcsx2Name(uint32_t psm, uint32_t width, uint32_t height, const uint8_t *texels, const std::vector<uint32_t> &palette,
+                       uint64_t registers, const Part &part)
     {
-        // A size that is no power of two is drawn from a larger TEX0: PCSX2's hash then takes in what lies beside it.
-        if (!std::has_single_bit(width) || !std::has_single_bit(height))
-            return 0;
-        const uint64_t tex0 = (uint64_t(psm) << 20) | (uint64_t(std::countr_zero(width)) << 26) |
-                              (uint64_t(std::countr_zero(height)) << 30);
         const uint32_t bits = psm == 0x14 ? 4u : psm == 0x13 ? 8u : psm == 0x00 ? 32u : 0u;
         if (bits == 0)
             return 0;
+        // The size the GS draws it with, a power of two each way. Where less than that is drawn the game clamps to it
+        // (CLAMP_1, region): PCSX2 then hashes the region's texels alone, and has the region's size in the name. A region of
+        // the whole width is still hashed by blocks, all those it touches.
+        uint32_t tw = static_cast<uint32_t>(registers >> 26) & 15u, th = static_cast<uint32_t>(registers >> 30) & 15u;
+        if ((1u << tw) < width || (1u << th) < height)
+            tw = std::bit_width(width - 1), th = std::bit_width(height - 1);
+        const uint64_t tex0 = (uint64_t(psm) << 20) | (uint64_t(tw) << 26) | (uint64_t(th) << 30);
+        const uint32_t w = part.width ? part.width : width, h = part.height ? part.height : height;
+        bozo::render::Pcsx2Name name;
+        name.regionWidth = w == (1u << tw) ? 0u : w;
+        name.regionHeight = h == (1u << th) ? 0u : h;
         static std::vector<uint8_t> bytes; // what is hashed, in one piece
-        if (bozo::render::Pcsx2Name::hashedByBlocks(tex0))
+        if (!name.regionWidth && bozo::render::Pcsx2Name::hashedByBlocks(tex0))
         {
-            bytes.assign(static_cast<size_t>(width) * height * bits / 8, 0);
             const uint32_t bw = bits == 4 ? 32u : bits == 8 ? 16u : 8u, bh = bits == 32 ? 8u : 16u;
+            const uint32_t top = part.y / bh * bh, bottom = (part.y + h + bh - 1) / bh * bh;
+            bytes.assign(static_cast<size_t>(w) * (bottom - top) * bits / 8, 0);
             uint8_t *block = bytes.data();
-            for (uint32_t y = 0; y < height; y += bh)
-                for (uint32_t x = 0; x < width; x += bw, block += 256)
-                    for (uint32_t r = 0; r < bh; ++r)
+            for (uint32_t y = top; y < bottom; y += bh)
+                for (uint32_t x = 0; x < w; x += bw, block += 256)
+                    for (uint32_t r = 0; r < bh && y + r < height; ++r)
                     {
                         const uint8_t *row = texels + (static_cast<size_t>(y + r) * width + x) * bits / 8;
                         if (bits == 32)
@@ -92,25 +100,25 @@ namespace sbc::draw2d
                             }
                     }
         }
-        else // smaller than a block: its texels row by row, an index a byte
+        else // a region, or smaller than a block: its texels row by row, an index a byte
         {
-            const size_t count = static_cast<size_t>(width) * height;
-            if (bits == 4)
-            {
-                bytes.resize(count);
-                for (size_t i = 0; i < count; ++i)
-                    bytes[i] = (i & 1) ? texels[i / 2] >> 4 : texels[i / 2] & 15u;
-            }
-            else
-                bytes.assign(texels, texels + count * bits / 8);
+            bytes.clear();
+            for (uint32_t y = part.y; y < part.y + h; ++y)
+                for (uint32_t x = part.x; x < part.x + w; ++x)
+                {
+                    const size_t i = static_cast<size_t>(y) * width + x;
+                    if (bits == 4)
+                        bytes.push_back((i & 1) ? texels[i / 2] >> 4 : texels[i / 2] & 15u);
+                    else
+                        bytes.insert(bytes.end(), texels + i * bits / 8, texels + (i + 1) * bits / 8);
+                }
         }
-        bozo::render::Pcsx2Name name;
         name.texture = bozo::hash::xxh3_64(bytes.data(), bytes.size());
         name.palette = palette.empty() ? 0u : bozo::hash::xxh3_64(palette.data(), palette.size() * 4);
         name.format = bozo::render::Pcsx2Name::formatOf(tex0, 0);
         // SBC_TRACE_PCSX2_NAMES=1: each name, to compare with PCSX2's own dump.
         if (SBC_ENV("SBC_TRACE_PCSX2_NAMES"))
-            std::printf("[sbc:pcsx2] %s %ux%u\n", name.text().c_str(), width, height);
+            std::printf("[sbc:pcsx2] %s %ux%u\n", name.text().c_str(), w, h);
         return name.key();
     }
 } // namespace sbc::draw2d

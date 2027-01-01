@@ -30,15 +30,17 @@ namespace sbc::music
         // IREMSND (base 0x6c100) and MODHSYN, at the addresses tools/sbc_bozo_audio.py gives them.
         constexpr uint32_t kSynthVolume = 0x4f078u, kSynthContext = 0x72f50u; // sceHSyn_VolumeChange, IREMSND's context
         constexpr uint32_t kSetLeft = 0x6c844u, kSetRight = 0x6c89cu, kSetParam = 0x6c338u;
+        constexpr uint32_t kSequencers = 0x70a0cu, kSequencerContext = 0x8f528u, kSequencerTick = 0x6c46cu; // each tick
         constexpr uint32_t kParamLeft = 0x72650u, kParamRight = 0x72660u, kParamRange = 0x72670u; // tables by kind
         constexpr uint32_t kPortRecords = 0x72a40u, kCoreRecords = 0x72740u;
         constexpr uint32_t kInput = 1u;      // the kind of record: 0 MVOL, 1 BVOL, 2 EVOL
         constexpr uint32_t kMusicPorts = 2u; // ports 0 and 1
 
-        constexpr uint32_t kStream = 0x63599cu, kStreamTable = 0x3da050u, kStreams = 1232u; // the game's (EE)
+        // The game's (EE). From 1232 on the table's entries are in the scene's overlay, its own voice lines (Sn_...).
+        constexpr uint32_t kStream = 0x63599cu, kStreamTable = 0x3da050u, kStreams = 5000u;
 
         bozo::native::irx::CompiledLibraries *g_sound = nullptr;
-        const uint8_t *g_iop = nullptr; // the modules' memory, from their first volume on
+        const uint8_t *g_iop = nullptr; // the modules' memory, from their first tick on
         bool g_songPlays = false;       // the stream on core 0 is music
         int g_setVolume = -1;           // the option and the kind the volumes were last set with (-1: none yet)
         bool g_setSong = false;
@@ -55,7 +57,6 @@ namespace sbc::music
         // sceHSyn_VolumeChange(context, port, volume): the port's volume, in its input buffer's record.
         void synthVolume(Env &e)
         {
-            g_iop = e.ramBase();
             const uint32_t context = e.cpu.gpr[4], port = e.cpu.gpr[5];
             uint32_t volume = e.cpu.gpr[6] & 0xFFFFu;
             e.tick(30);
@@ -76,7 +77,6 @@ namespace sbc::music
         // (core, kind, record): the record's volume now x its scale, to the SPU2's parameter (a tail call of sceSdSetParam).
         void coreVolume(Env &e, uint32_t now, uint32_t scale, uint32_t parameters)
         {
-            g_iop = e.ramBase();
             auto &r = e.cpu.gpr;
             const uint32_t core = r[4], kind = r[5], record = r[6];
             const int32_t range = static_cast<int32_t>(e.r32(kParamRange + kind * 4));
@@ -135,6 +135,14 @@ namespace sbc::music
     {
         g_sound = &sound;
         sound.bindNative(kSynthVolume, synthVolume);
+        // IREMSND's tick calls its sequencers' (a tail call of MODMIDI's): where the modules' memory is found.
+        sound.bindNative(kSequencers, [](Env &e)
+                         {
+                             g_iop = e.ramBase();
+                             e.cpu.gpr[4] = kSequencerContext;
+                             e.tick(3);
+                             e.cpu.pc = kSequencerTick;
+                         });
         sound.bindNative(kSetLeft, [](Env &e) { coreVolume(e, 0x8, 0x20, kParamLeft); });
         sound.bindNative(kSetRight, [](Env &e) { coreVolume(e, 0xc, 0x24, kParamRight); });
     }

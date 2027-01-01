@@ -4,6 +4,14 @@ All notable changes for players. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- **The camera on foot, swapped** if you like: left and right, up and down, each on its own. In the pause menu (Controls:
+  Camera Turn, Camera Height) or F2, Game (#157).
+- **Music volume**, from 100% to off, in the pause menu (Sound) or F2, Game. Only the music changes, the songs played on
+  stage included; voices, effects and the sounds around you stay as they are (#158).
+- **Texture packs made for PCSX2** are read as they are: copy the pack into the `texture_pack` folder (docs/TEXTURE_PACKS.md).
+  For the US game, `SLUS-21344`. Tried with a pack made from PCSX2's own texture dump, not with a published one yet (#160).
+
 ### Fixed
 - **Ghosting above 30 frames a second**: while the camera moved, pieces of scenery that look alike (steps, windows, lamps,
   fences) could be drawn for a moment on their way from one place to another, and a walking person's shadow could leave

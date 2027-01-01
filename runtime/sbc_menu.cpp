@@ -221,8 +221,8 @@ namespace sbc::menu
         {
             const auto on = [](options::Option o) { return options::get(o) ? 1 : 0; };
             return {{"Trotmobile", {"Two Sticks", "Left Stick"}, on(options::kSimpleSteering)},
-                    {"Camera Left / Right", {"Normal", "Swapped"}, on(options::kCameraSide)},
-                    {"Camera Up / Down", {"Normal", "Swapped"}, on(options::kCameraHeight)}};
+                    {"Camera Turn", {"Normal", "Swapped"}, on(options::kCameraSide)},
+                    {"Camera Height", {"Normal", "Swapped"}, on(options::kCameraHeight)}};
         }
         constexpr options::Option kControls[] = {options::kSimpleSteering, options::kCameraSide, options::kCameraHeight};
 
